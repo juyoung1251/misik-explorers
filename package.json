@@ -1,0 +1,13 @@
+{
+  "name": "misik-explorers",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "package": "node tools/release.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": { "three": "0.180.0" },
+  "devDependencies": { "esbuild": "0.25.12", "wrangler": "4.50.0" }
+}
