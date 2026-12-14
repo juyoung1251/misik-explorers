@@ -8,7 +8,7 @@ const inRoot = (...parts) => join(root,...parts);
 const version = JSON.parse(await readFile(inRoot("package.json"),"utf8")).version;
 const projectAssets = [
   "assets/castle-title.png", "assets/castle-keeper.png", "assets/castle-regent.png",
-  "assets/castle-glass.js", "assets/world-3d.js"
+  "assets/castle-glass.js", "assets/world-3d.js", "assets/lantern-expedition.webp"
 ];
 const runtime = ["style.css","exam-data.js","field-data.js","castle.js","scene.js","learning.js","battle.js","interface.js","game.js"];
 
@@ -45,6 +45,7 @@ for (const kind of ["offline","web"]) {
   const dir=inRoot("dist",kind);
   await clearOutput(dir);
   let html=entry;
+  html=html.replace('<meta name="theme-color"', '<meta name="game-version" content="'+version+'">\n  <meta name="theme-color"');
   for (const source of [...runtime,...projectAssets]) {
     const content=await readFile(inRoot(source));
     if(content.byteLength>25*1024*1024)throw Error("배포 파일 크기 초과 "+source);

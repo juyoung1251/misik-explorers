@@ -125,6 +125,20 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .route-arrow{color:var(--gold);font-size:1.25rem;padding-right:3px}
 .region{position:relative;overflow:hidden;min-height:117px;background:linear-gradient(140deg,#3b455e,#2f3756);border-left:2px solid var(--region)}
 .region.active,.crew-card.active{border-color:var(--gold)}
+.expedition-board{padding:0 0 13px;margin:0 0 12px;border:1px solid #e8bc7f58;border-radius:11px;overflow:hidden;background:#172a38}
+.expedition-cover{min-height:136px;display:flex;flex-direction:column;justify-content:flex-end;padding:16px 18px;background:linear-gradient(90deg,#101d31f5 11%,#17283538 75%),url("assets/lantern-expedition.webp") center 58%/cover #233651;color:#fff3d6}
+.expedition-cover h2{margin:0 0 3px;font-size:clamp(1.65rem,5vw,2.45rem);line-height:1.07;letter-spacing:-.045em;text-shadow:0 2px 12px #15121a}
+.expedition-cover p{margin:2px 0;font-size:.88rem;font-weight:650}
+.expedition-routes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:11px 11px 0}
+.expedition-routes .region{background:linear-gradient(150deg,#334453,#223145);border-color:#8e9ba07c;border-left-color:var(--region)}
+.expedition-routes .region:hover:not(:disabled),.expedition-routes .region.active{background:#40546a;border-color:var(--region)}
+.expedition-routes .region:disabled{opacity:.62;cursor:not-allowed}
+.expedition-routes .route-icon{font-size:1.1rem;color:var(--region)}
+@media(max-width:530px){
+ .expedition-cover{min-height:115px}
+ .expedition-routes{grid-template-columns:1fr}
+ .expedition-routes .region{min-height:auto}
+}
 .crew-card.active{background:#46546a}
 .crew-card.locked{filter:saturate(.4);color:#dddbec}
 .help-list{display:grid;gap:8px}
@@ -178,6 +192,9 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .move small{display:block;color:#e5e2ef;font-size:.66rem;margin-top:2px;line-height:1.21}
 .move-icon{display:grid;place-items:center;flex:none;width:29px;height:28px;background:var(--move);border:1px solid #e7dae1;border-bottom-width:2px;border-radius:3px;color:#26314a;font-size:1.04rem;font-weight:900}
 .move.recruit{background:#584359}
+.move.effective{background:linear-gradient(125deg,#324d51,#24374a);border-color:var(--move);box-shadow:inset 0 0 11px #a5d8bc27}
+.move.effective small{color:#d8f4ce;font-weight:760}
+.weakness-tip{border-left:2px solid var(--stance,#a9e0c5);padding:4px 8px;margin:4px 0 6px;color:#eef2dc;background:#1d3244c9;font-size:.76rem;line-height:1.35}
 .battle-actions{margin-top:7px;display:flex;gap:5px;flex-wrap:wrap}
 .answers{display:grid;gap:5px}
 .battle-deck .answers{grid-template-columns:repeat(2,minmax(0,1fr))}

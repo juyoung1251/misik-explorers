@@ -751,6 +751,12 @@ function createFieldScene(canvas) {
     }
 
     for (const point of field.points) {
+      if(point.kind==="routeMark"){
+        const marked=field.trail.sequence.indexOf(point.mark)<frame.routeStep;
+        piece("disk",point.x,.09,point.z,.76,.18,.76,"#ad9484");
+        piece("rock",point.x,.69+Math.sin(frame.time*2)*.11,point.z,.25,.34,.25,marked?"#81d4b0":field.accent,frame.time*1.3);
+        continue;
+      }
       if(point.kind==="seal"){
         const solved = frame.flags[point.seal+"Seal"];
         const tint = solved ? "#91d5ca" : point.seal==="ink" ? "#c0a4ed" : "#f4d9a1";
@@ -1119,6 +1125,19 @@ function createFallbackScene(canvas) {
         ellipse(sx,sy-cameraScale*.44,cameraScale*.28,cameraScale*.57,"#376773");
         ellipse(sx,sy-cameraScale*.92,cameraScale*.24,cameraScale*.28,"#664359");
       }
+    } else if (field.route) {
+      ctx.strokeStyle = field.path;
+      ctx.lineWidth = cameraScale * 2.8;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      field.route.forEach(([x,z],i) => i ? ctx.lineTo(...map(x,z)) : ctx.moveTo(...map(x,z)));
+      ctx.stroke();
+      if (field.id==="ridge" && frame.gustActive) {
+        const [gx,gz]=map(-10.6,-1.57);
+        ctx.fillStyle="#e7b87c91";
+        ctx.fillRect(gx,gz,21.2*cameraScale,1.91*cameraScale*.6);
+      }
     } else {
       ctx.fillStyle = field.path;
       ctx.fillRect(road-cameraScale*2,0,cameraScale*4,h);
@@ -1127,6 +1146,14 @@ function createFallbackScene(canvas) {
       const [px,py] = map(x,z);
       const size = ["grove","pond","house","falls"].includes(kind) ? cameraScale*1.5 : cameraScale*.52;
       ellipse(px,py,size, size*.62, kind === "pond" ? "#68a4b3" : field.trees);
+    }
+    if (!frame.battle && field.trail) {
+      for (const point of field.points.filter(item=>item.kind==="routeMark")) {
+        const [px,py]=map(point.x,point.z);
+        const marked=field.trail.sequence.indexOf(point.mark)<frame.routeStep;
+        ellipse(px,py,cameraScale*.42,cameraScale*.22,"#25314d");
+        ellipse(px,py-cameraScale*.20,cameraScale*.20,cameraScale*.30,marked?"#91e2ba":field.accent);
+      }
     }
     function animal(key,x,z,scale) {
       const [px,py] = map(x,z);

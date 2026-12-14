@@ -48,7 +48,13 @@ const SPECIES = {
   gGarden: { name: "꽃갓 왕관새", model: "bird", color: "#b86c87", pale: "#ffd4cc", detail: "#f9c771", hp: 126, guardian: true, note: "열한 가지 한식 조리의 봉인을 지키는 생물." },
   moonFawn: { name: "은달사슴", model: "goat", color: "#677f9d", pale: "#e6edf0", detail: "#acbaf5", hp: 74, move: "water", note: "백은 회랑에서 달빛을 모아요." },
   sootMoth: { name: "흑등나방", model: "moth", color: "#68507a", pale: "#c5acd9", detail: "#f4b77e", hp: 69, move: "local", note: "흑광 회랑의 등불을 따라 날아요." },
-  gCastle: { name: "월영 성주", model: "regent", color: "#403452", pale: "#f2dfc4", detail: "#e9b875", hp: 120, guardian: true, note: "흑광과 백은의 봉인을 함께 지키는 성채의 수호 생물." }
+  gCastle: { name: "월영 성주", model: "regent", color: "#403452", pale: "#f2dfc4", detail: "#e9b875", hp: 120, guardian: true, note: "흑광과 백은의 봉인을 함께 지키는 성채의 수호 생물." },
+  gustFinch: { name:"솔바람 솔개",model:"bird",color:"#b56c58",pale:"#f6d4ac",detail:"#8eb4c6",hp:84,move:"leaf",note:"바위 사이를 타고 부는 바람에 올라타요." },
+  jarCrab: { name:"옹기집게",model:"crab",color:"#765a70",pale:"#e8ad7e",detail:"#75c6a3",hp:91,move:"water",note:"숨어들기 좋은 작은 옹기를 등껍질처럼 지고 다녀요." },
+  cometFox: { name:"별빛꼬리",model:"rabbit",color:"#57619e",pale:"#f5e5be",detail:"#e5a9cb",hp:96,move:"ember",note:"비탈에 찍힌 발자국이 잠시 별처럼 반짝여요." },
+  gRidge: { name:"바람갈기 수호자",model:"goat",color:"#916451",pale:"#f5c28a",detail:"#c5e6d1",hp:126,guardian:true,note:"고개의 종소리를 조율하는 수호자예요." },
+  gJangyard: { name:"달옹기 장로",model:"crab",color:"#63476c",pale:"#ffcc9b",detail:"#80dfb4",hp:156,guardian:true,note:"수백 개 옹기에 한 가지씩 다른 향을 담아요." },
+  gObservatory: { name:"별솥 지기",model:"regent",color:"#303b7c",pale:"#d6f5e5",detail:"#cf9ee7",hp:228,guardian:true,note:"별의 궤도를 따라 여섯 가지 시련을 돌려요." }
 };
 
 const STARTERS = ["current", "pebble", "acorn"];
@@ -129,7 +135,89 @@ const REGIONS = [
       {kind:"seal", seal:"ink", area:"safety", x:-7.7,z:-6.1,label:"흑광 회랑",action:"흑광 봉인 풀기"},
       {kind:"seal", seal:"ivory", area:"basics", x:7.7,z:-6.1,label:"백은 회랑",action:"백은 봉인 풀기"}],
     boss: { key:"gCastle",x:0,z:-14,area:"menu" }
+  },
+  {
+    id:"ridge",name:"솔바람 고개",number:"08",area:"buying",tier:1,
+    sky:"#d7ae89",grass:"#a99a62",path:"#d2ab80",trees:"#716c5c",accent:"#ffd49b",
+    bounds:{left:-22,right:22,front:18,back:-27},entry:14,
+    route:[[0,16],[-6.6,8],[-3.6,4],[-2.8,-1],[4,-7],[6,-14],[0,-22]],
+    goal:"서낭종 두 개를 울려 길잡이의 노래를 완성해요.",
+    trail:{sequence:["ridge-south","ridge-north"],hint:"입구 작은 종 → 고개 큰 종"},
+    props:[["grove",-12,8],["rock",5,9],["ridgeGrass",-8,2],["ridgeGrass",10,-4],["lantern",3,5],["ridgeArch",0,-19],["ridgeCliff",-11,-16],["ridgeCliff",13,-14],["ridgeCliff",14,-22],["ridgeGrass",-9,-11],["flowers",6,3],["rock",-8,-12]],
+    points:[
+      {kind:"routeMark",mark:"ridge-south",x:-6.6,z:8,label:"입구 작은 종",action:"작은 종 울리기"},
+      {kind:"routeMark",mark:"ridge-north",x:6,z:-14,label:"고개 큰 종",action:"큰 종 울리기"},
+      {kind:"chest",x:-14,z:-9,label:"바람길 보물함",action:"보물함 열기"}
+    ],
+    wild:[{key:"gustFinch",x:8,z:3,mode:"roam"},{key:"finch",x:-11,z:-5,mode:"hide"}],
+    boss:{key:"gRidge",x:0,z:-22,area:"buying"}
+  },
+  {
+    id:"jangyard",name:"옹기 달뜰",number:"09",area:"ingredients",tier:2,
+    sky:"#746181",grass:"#725c65",path:"#976f60",trees:"#634e69",accent:"#ffd29d",
+    bounds:{left:-24,right:24,front:18,back:-28},entry:14,
+    route:[[0,16],[0,9],[-9,4],[0,1],[9,-2],[1,-7],[-5,-12],[0,-22]],
+    goal:"매화, 물결, 달 순서로 문양 옹기를 조사해요.",
+    trail:{sequence:["jar-plum","jar-wave","jar-moon"],hint:"매화 → 물결 → 달"},
+    props:[["jarCourt",-9,4],["jarCourt",9,-2],["jarCourt",-5,-12],["jarCourt",10,-13],["jarCourt",-13,-4],["jarCourt",3,8],["stall",-7,8],["stall",7,8],["lantern",-2,9],["lantern",2,9],["lantern",-5,-9],["lantern",5,-10],["ridgeArch",0,-19]],
+    points:[
+      {kind:"routeMark",mark:"jar-plum",x:-9,z:4,label:"매화 옹기",action:"매화 옹기 조사"},
+      {kind:"routeMark",mark:"jar-wave",x:9,z:-2,label:"물결 옹기",action:"물결 옹기 조사"},
+      {kind:"routeMark",mark:"jar-moon",x:-5,z:-12,label:"달 옹기",action:"달 옹기 조사"},
+      {kind:"chest",x:12,z:-15,label:"옹기뜰 보물함",action:"보물함 열기"}
+    ],
+    wild:[{key:"jarCrab",x:12,z:5,mode:"roam"},{key:"sootMoth",x:-12,z:-8,mode:"hide"}],
+    boss:{key:"gJangyard",x:0,z:-22,area:"ingredients"}
+  },
+  {
+    id:"observatory",name:"별솥 전당",number:"10",area:"menu",tier:3,
+    sky:"#344d87",grass:"#40567a",path:"#779caf",trees:"#3a567b",accent:"#d7f8de",
+    bounds:{left:-25,right:25,front:19,back:-30},entry:15,
+    route:[[0,17],[-6,8],[-8,4],[0,-4],[8,-9],[3,-16],[0,-24]],
+    goal:"별등 두 개를 켜고 전당에서 여섯 영역의 결전에 도전해요.",
+    trail:{sequence:["star-west","star-east"],hint:"서쪽 별등 → 동쪽 별등"},
+    requires:["ridge","jangyard"],
+    props:[["starPlinth",-8,4],["starPlinth",8,-9],["starGate",0,-25],["starPlinth",-10,-14],["starPlinth",11,-18],["ridgeCliff",-16,-15],["ridgeCliff",15,-16],["pond",-13,1,8,6],["pond",12,-6,8,6],["lantern",-2,11],["lantern",2,11]],
+    points:[
+      {kind:"routeMark",mark:"star-west",x:-8,z:4,label:"서쪽 별등",action:"서쪽 별등 밝히기"},
+      {kind:"routeMark",mark:"star-east",x:8,z:-9,label:"동쪽 별등",action:"동쪽 별등 밝히기"}
+    ],
+    wild:[{key:"cometFox",x:-12,z:7,mode:"roam"},{key:"cometFox",x:14,z:-16,mode:"hide"}],
+    boss:{key:"gObservatory",x:0,z:-24,area:"menu"}
   }
 ];
 
 const FIELDS = Object.fromEntries([VILLAGE, ...REGIONS].map(region => [region.id, region]));
+
+const EXPEDITION_STYLES = {
+  ridge:[
+    ["솔바람 장막","leaf","buying",9,"바람을 따라 잎날 회전으로 맞서면 피해를 줄일 수 있어요.","#ffd095"],
+    ["돌벼랑 울림","water","safety",11,"물결치기로 울림을 눌러요.","#97e4df"],
+    ["노을의 질주","ember","menu",13,"불씨 돌진으로 마지막 장막을 돌파해요.","#ffa779"]
+  ],
+  jangyard:[
+    ["잠든 옹기","water","ingredients",10,"물결치기로 옹기 겉의 기운을 흩뜨려요.","#99e4e0"],
+    ["매화 메아리","leaf","hygiene",12,"잎날 회전으로 메아리의 결을 맞춰요.","#edb4d6"],
+    ["발효의 숨","ember","basics",14,"불씨 돌진으로 기운이 응집되기 전에 끊어요.","#ffb383"],
+    ["달빛 항아리","water","buying",15,"물결치기로 마지막 파문을 가라앉혀요.","#bad9ff"]
+  ],
+  observatory:[
+    ["첫별 점화","water","hygiene",10,"물결치기로 별등의 숨결을 잠재워요.","#91e4e6"],
+    ["혜성의 궤도","leaf","safety",11,"잎날 회전으로 혜성이 그린 궤도를 끊어요.","#b3dbc2"],
+    ["솥의 반월","ember","ingredients",12,"불씨 돌진으로 반월의 빛을 가로질러요.","#ffb07e"],
+    ["별무리 교차","leaf","buying",13,"잎날 회전으로 교차하는 별의 방향을 바꿔요.","#aee0ba"],
+    ["밤의 수평선","water","basics",14,"물결치기로 정면 파동을 눌러요.","#accaee"],
+    ["새벽의 일격","ember","menu",16,"불씨 돌진이 새벽의 마지막 봉인을 깨뜨려요.","#ffe6a1"]
+  ]
+};
+
+function expeditionStance(id,round) {
+  const stages=EXPEDITION_STYLES[id];
+  if(!stages) return null;
+  const [name,move,area,power,tip,ink]=stages[Math.min(round,stages.length-1)];
+  return {name,move,area,power,tip,ink,total:stages.length};
+}
+
+function routeProgress(field,flags) {
+  return field.trail ? Math.min(field.trail.sequence.length, Math.max(0, Math.floor(Number(flags["trail:" + field.id]) || 0))) : 0;
+}

@@ -8,10 +8,13 @@ const FIELD_TEMPER = {
   market:{ high:"#3c3c67", low:"#d48aa4", fog:"#9d86a6", sun:"#f7bf9b", grass:"#9f89a1" },
   valley:{ high:"#6d8ea9", low:"#d5e0dc", fog:"#acc9ca", sun:"#e2e8bf", grass:"#83b6a1" },
   garden:{ high:"#9886b5", low:"#f4c8bd", fog:"#cdb8c5", sun:"#f9d5a5", grass:"#b6b88a" },
-  castle:{ high:"#172939", low:"#395457", fog:"#536664", sun:"#f0ddb2", grass:"#758274" }
+  castle:{ high:"#172939", low:"#395457", fog:"#536664", sun:"#f0ddb2", grass:"#758274" },
+  ridge:{ high:"#738caf", low:"#edba8e", fog:"#bca795", sun:"#ffe3ad", grass:"#b8a26e" },
+  jangyard:{ high:"#3c355f", low:"#c17b7e", fog:"#937b85", sun:"#ffcb9c", grass:"#95736d" },
+  observatory:{ high:"#18274b", low:"#5a779a", fog:"#657f9c", sun:"#c5ecff", grass:"#668591" }
 };
 
-const FIELD_MARKS = { village:"⌂", forest:"✿", forge:"△", pier:"≈", market:"◇", valley:"✦", garden:"✤", castle:"♜" };
+const FIELD_MARKS = { village:"⌂", forest:"✿", forge:"△", pier:"≈", market:"◇", valley:"✦", garden:"✤", castle:"♜", ridge:"⌁", jangyard:"❃", observatory:"✧" };
 
 function titleScreen(state) {
   const count = state.cleared.length;
@@ -19,7 +22,7 @@ function titleScreen(state) {
     <div class="title-frame">
       <div class="title-kicker"><span aria-hidden="true">✦</span><span>한식조리기능사 필기 어드벤처</span></div>
       <h1 tabindex="-1" data-heading>미식 생물<br><span>탐험대</span></h1>
-      <p class="title-chapter"><span aria-hidden="true">◆</span> 월영성의 두 봉인 <span aria-hidden="true">◆</span></p>
+      <p class="title-chapter"><span aria-hidden="true">◆</span> 등불 원정 <span aria-hidden="true">◆</span></p>
       <div class="title-actions">
         ${control(state.active ? "탐험 이어서" : "새 탐험 시작", "begin", "", "gold title-start")}
         ${control("조작 방법", "help", "", "title-help")}
@@ -43,12 +46,13 @@ function helpScreen() {
     </dl>`;
 }
 
-function drawFieldMap(canvas, field, player, fauna, flags) {
+function drawFieldMap(canvas, field, player, fauna, flags, wind) {
   const ctx = canvas.getContext("2d");
   const w = canvas.width, h = canvas.height;
-  const x = value => Math.round((value + 22) * w / 44);
-  const z = value => Math.round((value + 23) * h / 40);
-  const ux = w/44, uz = h/40;
+  const {left=-20,right=20,front=15,back=-21} = field.bounds ?? {};
+  const ux = w/(right-left+4), uz = h/(front-back+4);
+  const x = value => Math.round((value-left+2)*ux);
+  const z = value => Math.round((value-back+2)*uz);
   ctx.fillStyle = "#162438";
   ctx.fillRect(0,0,w,h);
   ctx.fillStyle = "#27374b";
@@ -76,13 +80,17 @@ function drawFieldMap(canvas, field, player, fauna, flags) {
   }
   const route = field.id === "castle"
     ? [[0,14],[0,7],[0,1],[-7.7,-6.1],[0,1],[7.7,-6.1],[0,1],[0,-16]]
-    : [[0,14],[0,7],[-1,2],[1,-4],[0,-10],[0,-18]];
+    : field.route ?? [[0,14],[0,7],[-1,2],[1,-4],[0,-10],[0,-18]];
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.beginPath();
   route.forEach(([px,pz],i) => i ? ctx.lineTo(x(px),z(pz)) : ctx.moveTo(x(px),z(pz)));
   ctx.strokeStyle = "#0e1826";ctx.lineWidth = 12;ctx.stroke();
   ctx.strokeStyle = field.accent+"85";ctx.lineWidth = 4;ctx.stroke();
+  if (field.id === "ridge") {
+    ctx.fillStyle = wind ? "#edaa7070" : "#b2e2c251";
+    ctx.fillRect(x(-10.6),z(-1.57),21.2*ux,1.91*uz);
+  }
   for (const [kind,px,pz,width,depth] of field.props) {
     if (kind === "pond") {
       ctx.fillStyle = "#56849b70";
@@ -99,6 +107,13 @@ function drawFieldMap(canvas, field, player, fauna, flags) {
   for (const place of field.points) {
     if (place.seal && flags[place.seal+"Seal"]) continue;
     if (place.kind === "chest" && flags["chest:"+field.id]) continue;
+    if (place.kind === "routeMark") {
+      const done = field.trail.sequence.indexOf(place.mark) < routeProgress(field,flags);
+      ctx.fillStyle = done ? "#84e2c3" : field.accent;
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText(done ? "✓" : "◆",x(place.x)-5,z(place.z)+5);
+      continue;
+    }
     ctx.fillStyle = field.accent;
     ctx.fillRect(x(place.x)-2,z(place.z)-2,5,5);
   }

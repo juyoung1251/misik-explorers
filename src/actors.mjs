@@ -253,6 +253,42 @@ function sprout(body,spec,groups) {
   }
 }
 
+function expeditionDetails(key,spec,body,groups) {
+  if(key==="gustFinch") {
+    for(const [i,wing] of groups.wings.entries()) {
+      const side=i===0?-1:1;
+      for(let plume=0;plume<3;plume++) {
+        detail(wing,"jewel",[side*(.47+plume*.116),-.012,.30-plume*.044],[.22,.06,.52-plume*.064],plume%2?spec.pale:spec.detail,{turn:side*.45,finish:"skin"});
+      }
+    }
+  } else if(key==="jarCrab"||key==="gJangyard") {
+    const jar=joint(body,0,.72,.16);
+    detail(jar,"orb",[0,.29,0],[.93,.82,.84],spec.color,{finish:"stone"});
+    detail(jar,"disk",[0,.60,0],[.69,.095,.64],spec.detail,{finish:"metal"});
+    detail(jar,"disk",[0,.68,0],[.54,.087,.53],spec.pale,{finish:"stone"});
+    for(let i=0;i<8;i++) {
+      const angle=i*PI/4;
+      crystal(jar,[Math.sin(angle)*.432,.26,Math.cos(angle)*.403],[.13,.14,.11],spec.pale,angle);
+    }
+  } else if(key==="cometFox") {
+    groups.tail.rotation.x=-.47;
+    for(const side of [-1,1]) {
+      detail(groups.tail,"orb",[side*.135,.12,.35],[.19,.23,.73],spec.detail,{turn:side*.38,finish:"skin"});
+      crystal(groups.head,[side*.19,.27,-.078],[.13,.30,.11],spec.pale,side*.31);
+    }
+  } else if(key==="gRidge") {
+    for(let i=0;i<7;i++) {
+      const angle=i*PI/6;
+      crystal(groups.head,[Math.cos(angle)*.31,.10+Math.sin(angle)*.41,.08],[.14,.32,.13],i%2?spec.detail:spec.pale,angle);
+    }
+  } else if(key==="gObservatory") {
+    const crown=joint(groups.head,0,.77,.06);
+    detail(crown,"ring",[0,0,0],[.65,.62,.45],spec.detail,{turn:.52,finish:"metal"});
+    detail(crown,"ring",[0,0,0],[.65,.65,.45],spec.pale,{pitch:.79,finish:"metal"});
+    detail(crown,"jewel",[0,0,0],[.23,.28,.21],spec.pale,{finish:"glow"});
+  }
+}
+
 export function creature(key,spec) {
   const root=new T.Group();
   const body=joint(root);
@@ -265,6 +301,7 @@ export function creature(key,spec) {
   else if(heavy) crawler(body,spec,groups);
   else if(air) aerial(body,spec,groups);
   else sprout(body,spec,groups);
+  expeditionDetails(key,spec,body,groups);
   const crest=crystal(groups.head,[0,spec.model==="mushroom"?.70:.43,-.02],[.174,.245,.144],"#f1cf8e",.14);
   const crestAccent=detail(groups.head,"ring",[0,spec.model==="mushroom"?.62:.36,-.02],[.31,.31,.28],spec.detail,{pitch:PI/2,finish:"metal"});
   let gait=0;

@@ -29,7 +29,7 @@ function makeRenderer(modern) {
     try {
       const created = BistroWorld3D.createScene(canvas,{
         species: SPECIES,starterIds: STARTERS,castleLayout: buildCastle,
-        castleHeight: castleElevation,glassData: CASTLE_GLASS_DATA,materialForStance: castleStance,lamps: CASTLE_LAMPS
+        castleHeight: castleElevation,glassData: CASTLE_GLASS_DATA,materialForStance: castleStance,expeditionStance,lamps: CASTLE_LAMPS
       });
       if (created) return created;
     } catch {
@@ -157,7 +157,11 @@ function createSoundtrack() {
     castle: [57, 64, 69, 71, 68, 64, 62, null, 53, 60, 65, 69, 66, 64, 62, 59],
     battle: [57, 57, 64, 65, 69, 64, 62, 64, 53, 53, 60, 62, 65, 60, 59, 56],
     throne: [50, 62, 69, 72, 65, 62, 52, 64, 71, 77, 76, 68, 57, 69, 72, 76, 74, 69, 55, 67, 74, 77, 71, 68],
-    dawn: [62, null, 69, 74, 73, null, 69, 66, 67, null, 71, 76, 74, 71, 69, null]
+    dawn: [62, null, 69, 74, 73, null, 69, 66, 67, null, 71, 76, 74, 71, 69, null],
+    ridge: [57, null, 60, 64, 67, 64, null, 60, 55, 62, 67, null, 64, 62, 60, null],
+    jangyard: [57, 60, null, 64, 69, 67, null, 64, 53, 60, 65, null, 69, 67, 65, null],
+    observatory: [55, 62, null, 67, 74, null, 71, 69, 57, null, 64, 69, 76, 74, null, 62],
+    guardian: [45, 57, 60, 64, null, 69, 65, 64, 43, 55, 62, 67, null, 71, 69, 62]
   };
   const hz = midi => 440 * 2 ** ((midi - 69) / 12);
   const notes = {
@@ -191,8 +195,11 @@ function createSoundtrack() {
     if (timer) return;
     timer = setInterval(() => {
       if (!state.sound || audio.state !== "running" || document.hidden) return;
-      const nextMood = state.battle && panelMode !== "title" ? (state.battle.castle ? "throne" : "battle")
-        : state.field === "castle" ? (state.cleared.includes("castle") ? "dawn" : "castle") : panelMode === "title" ? "castle" : "village";
+      let nextMood = "village";
+      if (panelMode === "title") nextMood = "castle";
+      else if (state.battle) nextMood = state.battle.castle ? "throne" : state.battle.expedition ? "guardian" : "battle";
+      else if (state.field === "castle") nextMood = state.cleared.includes("castle") ? "dawn" : "castle";
+      else if (field.tier) nextMood = field.id;
       if (nextMood !== mood) { mood = nextMood; step = 0; }
       const motif = motifs[mood];
       const key = motif[step % motif.length];
@@ -200,6 +207,8 @@ function createSoundtrack() {
       if (key !== null) tone(hz(key), at, mood === "battle" ? .19 : .33, .012, "triangle");
       if (step % 4 === 0) tone(hz((key ?? 57)-17), at, .46, .011, "sine");
       if (mood === "battle" && step % 4 === 2 && key !== null) tone(hz(key-12),at+.09,.13,.006,"square");
+      if (mood === "observatory" && step % 4 === 0 && key !== null) tone(hz(key+19),at+.06,.40,.006,"sine");
+      if (mood === "guardian" && step % 4 === 2 && key !== null) tone(hz(key+7),at+.07,.19,.009,"triangle");
       if (mood === "throne" && key !== null) {
         const seals = state.battle.seal;
         if (step % 3 === 0) tone(hz(key - 12), at, .42, .018, "triangle");
@@ -254,10 +263,15 @@ function setField(id) {
 }
 
 function travel(id) {
-  if (!FIELDS[id] || state.battle || !state.active) return;
+  const region = FIELDS[id];
+  if (!region || state.battle || !state.active) return;
+  if (region.requires?.some(key => !state.cleared.includes(key))) {
+    toast("솔바람 고개와 옹기 달뜰의 수호자를 먼저 물리쳐요.");
+    return;
+  }
   state.field = id;
   player.x = 0;
-  player.z = id === "village" ? 8.4 : 10.7;
+  player.z = region.entry ?? (id === "village" ? 8.4 : 10.7);
   player.turn = 0;
   player.moving = false;
   companion = { x: -.9, z: player.z + 1.2 };
@@ -318,13 +332,24 @@ function introView() {
 
 function mapView() {
   const castle = FIELDS.castle;
-  const suggested = REGIONS.find(region => region.id !== "castle" && !state.cleared.includes(region.id));
+  const suggested = REGIONS.find(region => !region.tier && region.id !== "castle" && !state.cleared.includes(region.id));
   return `${sheetHead("바람솥 왕국", "탐험 지도", "지역을 선택하면 입구로 이동해요.")}
+    <section class="expedition-board" aria-labelledby="expedition-title">
+      <div class="expedition-cover"><h2 id="expedition-title">등불 원정</h2><p>세 지역을 탐험하고 심화 문제 24개에 도전해요.</p></div>
+      <div class="expedition-routes">${REGIONS.filter(region=>region.tier).map(region=>{
+        const locked=region.requires?.some(key=>!state.cleared.includes(key));
+        const cleared=state.cleared.includes(region.id);
+        return `<button type="button" class="region expedition-route${state.field===region.id?" active":""}" data-act="travel" data-value="${region.id}"
+          ${locked?"disabled":""} style="--region:${region.accent}"><span class="route-icon" aria-hidden="true">${FIELD_MARKS[region.id]}</span>
+          <small>${cleared?"수호자 격파":locked?"고개와 달뜰 완료 후 열림":["","도전","숙련","정예"][region.tier]}</small><strong>${region.name}</strong>
+          <p>${region.goal}</p></button>`;
+      }).join("")}</div>
+    </section>
     <button type="button" class="castle-route${state.field === "castle" ? " active" : ""}" data-act="travel" data-value="castle">
       <span class="route-icon" aria-hidden="true">♜</span><span><small>${state.cleared.includes("castle") ? "성주 격파" : "성채 결전"}</small>
       <strong>월영성</strong><span>${castle.goal}</span></span><span class="route-arrow" aria-hidden="true">↗</span>
     </button>
-    <div class="region-grid">${REGIONS.filter(region => region.id !== "castle").map(region => `<button type="button" class="region${state.field === region.id ? " active" : ""}"
+    <div class="region-grid">${REGIONS.filter(region => region.id !== "castle" && !region.tier).map(region => `<button type="button" class="region${state.field === region.id ? " active" : ""}"
       data-act="travel" data-value="${region.id}" style="--region:${region.accent}">
       <span class="route-icon" aria-hidden="true">${FIELD_MARKS[region.id]}</span><small>${AREA_LABELS[region.area]}${state.cleared.includes(region.id) ? " · 완료" : region === suggested ? " · 추천" : ""}</small>
       <strong>${region.name}</strong><p>${region.goal}</p></button>`).join("")}</div>
@@ -455,6 +480,23 @@ const steamActive = () => time % 5.8 < 2.9;
 const lowTide = () => areaTime() > 6.0;
 const range = (left, right) => Math.hypot(left.x - right.x, left.z - right.z);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const gustActive = () => time % 8.4 < 4.5;
+
+function examineRouteMark(point) {
+  const step = field.trail.sequence.indexOf(point.mark);
+  const progress = routeProgress(field,state.flags);
+  if (step < progress) return;
+  if (step > progress) {
+    toast(`순서를 확인해요. ${field.trail.hint}`);
+    return;
+  }
+  const done = step + 1 === field.trail.sequence.length;
+  state.flags["trail:" + field.id] = step + 1;
+  if (done) state.items.potion += 1;
+  save();
+  music.play(done ? "win" : "stanceShift");
+  toast(done ? "길이 열렸어요. 회복차를 얻었어요. 이제 수호자에게 도전할 수 있어요." : `${point.label} 확인!`);
+}
 
 function updateFauna(dt) {
   for (const entry of fauna) {
@@ -491,6 +533,7 @@ function getNearest() {
     if (point.kind === "ingredient") return !state.flags.ingredient;
     if (point.kind === "rescue") return !state.flags.rescue;
     if (point.kind === "seal") return !state.flags[point.seal + "Seal"];
+    if (point.kind === "routeMark") return field.trail.sequence.indexOf(point.mark) >= routeProgress(field,state.flags);
     return true;
   }).map(point => ({ ...point, distance: range(point, player) }));
   const sightings = fauna.filter(entry => entry.visible && time >= entry.waitUntil).map(entry => ({
@@ -505,6 +548,10 @@ function encounter(entry) {
   if (panelMode || state.battle || time < entry.waitUntil) return;
   if (field.id === "castle" && entry.guardian && !(state.flags.inkSeal && state.flags.ivorySeal)) {
     toast("성주에게 도전하려면 양쪽 회랑의 봉인을 먼저 풀어요.");
+    return;
+  }
+  if (entry.guardian && field.trail && routeProgress(field,state.flags) !== field.trail.sequence.length) {
+    toast(`길의 표식을 먼저 조사해요. ${field.trail.hint}`);
     return;
   }
   if (!state.seen.includes(entry.key)) state.seen.push(entry.key);
@@ -572,6 +619,7 @@ function interact() {
     case "study": openPanel("study"); break;
     case "exam": openPanel("exam"); break;
     case "seal": examineSeal(nearest); break;
+    case "routeMark": examineRouteMark(nearest); break;
     case "keeper": openCastleStory(state.cleared.includes("castle") && !state.flags.castleCurtain ? "ending" : "welcome"); break;
   }
   currentHud = "";
@@ -580,6 +628,8 @@ function interact() {
 
 function blocked(x, z) {
   if (field.id === "castle") return castleBoundary(x,z,state.flags);
+  if (field.id === "ridge" && gustActive() && Math.abs(x) < 10.6 && z > -1.57 && z < .34 &&
+    (player.z <= -1.57 || player.z >= .34)) return "강풍이에요. 바람이 잦아들 때 건너거나 서쪽 낙엽길로 돌아가요.";
   if (field.id === "forge" && steamActive() && Math.abs(x) < 2.35 &&
     field.steam.some(vent => Math.abs(z - vent.z) <= .40)) return "뜨거운 김이 사라질 때까지 잠시 기다려요.";
   if (field.id === "pier" && !lowTide() && x > 8.7 && z < -5 && z > -15) {
@@ -603,8 +653,9 @@ function walk(dt) {
   player.moving = Boolean(mx || mz);
   if (player.moving) {
     const speed = (player.running ? 8.8 : 5.35) * dt / Math.hypot(mx,mz);
-    const x = clamp(player.x + mx * speed, -17, 17);
-    const z = clamp(player.z + mz * speed, -18, 13);
+    const bounds = field.bounds;
+    const x = clamp(player.x + mx * speed, bounds?.left ?? -17, bounds?.right ?? 17);
+    const z = clamp(player.z + mz * speed, bounds?.back ?? -18, bounds?.front ?? 13);
     const obstruction = blocked(x,z);
     player.turn = Math.atan2(-mx,-mz);
     if (!obstruction || (field.id === "castle" && (!blocked(x,player.z) || !blocked(player.x,z)))) {
@@ -641,7 +692,10 @@ function renderField() {
     chapterRibbon.dataset.place = palace.name;
     chapterRibbon.innerHTML = `<span class="chapter-card"><small>월영성</small><strong>${palace.name}</strong></span>`;
   }
-  const condition = field.id === "forge" ? (steamActive() ? "증기 분출 중" : "지금 통로가 열렸어요")
+  const trailStatus = field.trail ? `${routeProgress(field,state.flags)}/${field.trail.sequence.length} · ${field.trail.hint}` : "";
+  const condition = field.id === "ridge" ? `${gustActive() ? "강풍" : "지금 건널 수 있어요"} · ${trailStatus}`
+    : field.trail ? trailStatus
+    : field.id === "forge" ? (steamActive() ? "증기 분출 중" : "지금 통로가 열렸어요")
     : field.id === "pier" ? (lowTide() ? "썰물 · 모래톱 열림" : "밀물 · 모래톱 닫힘")
     : field.id === "castle" ? `봉인 해제 ${Number(Boolean(state.flags.inkSeal))+Number(Boolean(state.flags.ivorySeal))}/2` : "";
   const guide = `<span class="field-tag"><span aria-hidden="true">${FIELD_MARKS[field.id]}</span>${palace ? field.name : field.area ? AREA_LABELS[field.area] : "탐험 거점"}</span>
@@ -651,7 +705,7 @@ function renderField() {
     fieldGuide.innerHTML = guide;
   }
   const action = nearest ? `<button type="button" data-act="interact" class="btn gold"><span class="control-mark">E</span>${html(nearest.action)}</button>`
-    : field.id === "village" ? control("월영성으로", "travel", "castle", "gold") : control("지역 지도 열기", "map");
+    : field.id === "village" ? control("등불 원정 지도", "map", "", "gold") : control("지역 지도 열기", "map");
   if (action !== currentHud) {
     fieldAction.innerHTML = action;
     currentHud = action;
@@ -661,7 +715,7 @@ function renderField() {
     indicator.textContent = currentIndicator ?? "";
   }
   if (!expeditionRoot.hidden) {
-    drawFieldMap(minimap, field, player, fauna, state.flags);
+    drawFieldMap(minimap, field, player, fauna, state.flags, gustActive());
     mapStamp.textContent = field.id === "castle" ? (state.cleared.includes("castle") ? "성주 격파" : "월영성") : `지역 완료 ${state.cleared.length} / ${REGIONS.length}`;
     const unit = state.crew[state.active];
     const max = companionMax(state.active, unit.xp);
@@ -871,7 +925,7 @@ function loop(now) {
     time, dt, interval, player,
     cameraYaw, friend: state.active ? { ...companion, key: state.active, level: companionLevel(state.crew[state.active].xp) } : null,
     intro: panelMode === "intro", story: sceneStory?.kind, battle: state.battle, fx, wild: fauna, flags: state.flags,
-    steamActive: steamActive(), lowTide: lowTide(), footprints, still: motionPreference.matches
+    steamActive: steamActive(), lowTide: lowTide(), gustActive: gustActive(), routeStep: routeProgress(field,state.flags), footprints, still: motionPreference.matches
   });
   requestAnimationFrame(loop);
 }

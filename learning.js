@@ -1,8 +1,12 @@
 "use strict";
 
-const QUESTION_BY_ID = new Map(STUDY_QUESTIONS.map(question => [question.id, question]));
+const PRACTICE_QUESTIONS = [...STUDY_QUESTIONS, ...ADVANCED_QUESTIONS];
+const QUESTION_BY_ID = new Map(PRACTICE_QUESTIONS.map(question => [question.id, question]));
 const QUESTIONS_BY_AREA = Object.fromEntries(Object.keys(AREA_LABELS).map(area => [
   area, STUDY_QUESTIONS.filter(question => question.stage === area)
+]));
+const ADVANCED_BY_AREA = Object.fromEntries(Object.keys(AREA_LABELS).map(area => [
+  area, ADVANCED_QUESTIONS.filter(question => question.stage === area).map(question => question.id)
 ]));
 
 function html(value) {
@@ -53,7 +57,7 @@ function recordAnswer(state, id, correct) {
 }
 
 function reviewQueue(state) {
-  return STUDY_QUESTIONS.filter(question => state.history[question.id]?.pending);
+  return PRACTICE_QUESTIONS.filter(question => state.history[question.id]?.pending);
 }
 
 function nextQuestion(state, area, recentlyUsed, restricted = null) {
@@ -83,18 +87,19 @@ function createLearning(state, io) {
     const pending = reviewQueue(state);
     return `${sheetHead("마을 정류장", "학습 기록", "틀린 문제는 오답노트에서 풀거나 이후 전투에서 다시 만나요.")}
     <div class="study-summary">
-      <div><strong>${Object.keys(state.history).length} / 60</strong><span>풀어 본 문제</span></div>
+      <div><strong>${PRACTICE_QUESTIONS.filter(q=>state.history[q.id]).length} / ${PRACTICE_QUESTIONS.length}</strong><span>기본·심화 문제</span></div>
       <div><strong>${attempts ? `${Math.round(correct * 100 / attempts)}%` : "—"}</strong><span>전체 정답률</span></div>
       <div><strong>${pending.length}개</strong><span>다시 풀 문제</span></div>
     </div>
     <div class="study-grid">${Object.entries(AREA_LABELS).map(([area, name]) => {
-      const records = QUESTIONS_BY_AREA[area].map(q => state.history[q.id]).filter(Boolean);
+      const ids = [...QUESTIONS_BY_AREA[area].map(q=>q.id), ...ADVANCED_BY_AREA[area]];
+      const records = ids.map(id => state.history[id]).filter(Boolean);
       const count = records.reduce((sum, record) => sum + record.attempts, 0);
       const hits = records.reduce((sum, record) => sum + record.correct, 0);
       const misses = records.filter(record => record.pending).length;
       return `<div class="stat-row"><strong>${name}<span>${count ? `${Math.round(hits * 100 / count)}%` : "아직 안 품"}</span></strong>
         <progress class="progress" max="100" value="${count ? hits * 100 / count : 0}" aria-label="${name} 정답률"></progress>
-        <span>${misses ? `복습 ${misses}개` : `${records.length}/${QUESTIONS_BY_AREA[area].length}문제`}</span></div>`;
+        <span>${misses ? `복습 ${misses}개` : `${records.length}/${ids.length}문제`}</span></div>`;
     }).join("")}</div>
     <div class="study-items"><h2>오답노트</h2>
     ${pending.length ? `<div class="actions">${control("틀린 문제 다시 풀기", "study-start", "", "gold")}</div>
@@ -115,7 +120,7 @@ function createLearning(state, io) {
 
   function examLobby() {
     return `${sheetHead("마을 시험 정류장", "60문항 모의고사", "60분 동안 4개 보기 중 하나를 골라요. 36개 이상 맞히면 목표 점수인 60점에 도달해요.")}
-      <p class="muted">전 영역의 연습문제 60개를 섞어서 출제해요. 시간은 시험을 나가거나 게임을 닫아도 계속 흘러요.</p>
+      <p class="muted">기본 연습문제 60개를 섞어서 출제해요. 심화 문제는 등불 원정에서 만나요. 시간은 게임을 닫아도 계속 흘러요.</p>
       <div class="actions">${control(state.exam ? "시험 이어 풀기" : "60분 시험 시작", state.exam ? "exam-resume" : "exam-start", "", "gold")}
       ${state.lastExam ? control(`최근 시험 결과 · ${examScore(state.lastExam)}점`, "exam-score") : ""}</div>`;
   }

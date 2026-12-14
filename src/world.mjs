@@ -81,7 +81,7 @@ function matchingMotion(actor, x,z,dt) {
 
 export function createScene(canvas, worldData) {
   const {
-    species,materialForStance,lamps,castleLayout,castleHeight,glassData,starterIds
+    species,materialForStance,expeditionStance,lamps,castleLayout,castleHeight,glassData,starterIds
   }=worldData;
   const context=canvas.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"high-performance"});
   if(!context) return null;
@@ -212,11 +212,20 @@ export function createScene(canvas, worldData) {
         put(node,"box",0,1.25,.02,1.37,.65,.105,"#906249",{finish:"wood"});
         put(node,"box",0,1.25,.09,1.20,.49,.038,"#ecce91",{finish:"fabric"});
         put(node,"roof",0,1.69,.045,1.17,.21,.52,"#548385",{finish:"stone",turn:PI/4});
+      } else if(point.kind==="routeMark") {
+        const tint=field.id==="ridge"?"#e4bd75":field.id==="jangyard"?"#f0af9e":"#a4dff4";
+        put(node,"disk",0,.07,0,.84,.14,.84,"#baa18c",{finish:"stone",cast:false});
+        if(field.id==="ridge") {
+          for(const side of [-1,1]) put(node,"trunk",side*.30,.63,0,.085,1.21,.085,"#795743",{finish:"wood"});
+          put(node,"box",0,1.17,0,.74,.10,.13,"#8a6351",{finish:"wood"});
+          put(node,"bowl",0,.89,0,.32,.34,.32,tint,{finish:"metal",pitch:PI});
+        }
       } else if (!seal) {
         put(node,"disk",0,.038,0,.63,.069,.61,"#c3ab7a",{finish:"stone",cast:false});
       }
       const ring=put(node,"ring",0,.079,0,seal?1.39:.67,seal?1.39:.67,.65,floorGlow,{pitch:-PI/2,cast:false,receive:false});
-      const gem=put(node,"jewel",0,seal?1.21:point.kind==="portal"?1.98:.75,0,seal?.31:.19,seal?.48:.28,.24,pinMat,{cast:false,receive:false});
+      const markerY=point.kind==="routeMark"?1.65:seal?1.21:point.kind==="portal"?1.98:.75;
+      const gem=put(node,"jewel",0,markerY,0,seal?.31:.19,seal?.48:.28,.24,pinMat,{cast:false,receive:false});
       entries.push({node,gem,ring,point,baseY:gem.position.y});
     }
     return entries;
@@ -276,11 +285,16 @@ export function createScene(canvas, worldData) {
     amb.color.set(art.shade); amb.groundColor.set(field.id==="castle"?"#847667":"#6c7c62");amb.intensity=art.ambient;
     sunlight.color.set(art.sun);sunlight.intensity=art.light;
     bounce.color.set(art.shade);bounce.intensity=field.id==="castle"?.81:.61;
-    hue.intensity=field.id==="castle"?27:field.id==="market"?16:0;
-    hue.position.set(3.1,4.2,-8.0);
+    setFieldLight();
     keeper.root.visible=field.id==="castle";
     gl.shadowMap.needsUpdate=true;
     groundLamps.clear();
+  }
+
+  function setFieldLight() {
+    hue.color.set(field.id==="observatory"?"#a9c4ff":"#d3ac75");
+    hue.intensity=field.id==="castle"?27:field.id==="jangyard"?31:field.id==="observatory"?22:field.id==="market"?16:0;
+    hue.position.set(3.1,4.2,-8.0);
   }
 
   function startersClear() {
@@ -302,19 +316,30 @@ export function createScene(canvas, worldData) {
       const bagged=point.kind==="ingredient"&&frame.flags.ingredient;
       const found=point.kind.toLowerCase().includes("chest")&&frame.flags["chest:"+field.id];
       node.visible=!bagged&&!found&&(!point.seal||!solved);
+      const marked=point.kind==="routeMark"&&field.trail.sequence.indexOf(point.mark)<frame.routeStep;
+      gem.visible=!marked;
+      ring.visible=!marked;
       gem.position.y=baseY+Math.sin(t*2.8+point.x)*.10;
       gem.rotation.y=t*.72;
       ring.rotation.z=t*.15;
     }
     const inArena=field.id==="castle"&&frame.battle;
+    const crosswind=field.id==="ridge"&&frame.gustActive&&!frame.battle;
+    dustMat.color.set(field.id==="observatory"?"#bde8fb":"#ffdab0");
     for(let i=0;i<32;i++) {
       const mote=dust.children[i];
       mote.visible=quality!=="light"&&(!inArena||i<21);
       const seed=i*2.399;
       const radius=inArena?5.2+(i%5)*.98:7+(i%3)*2.5;
-      mote.position.set(frame.player.x+Math.cos(seed+t*.14)*radius,
-        .46+(i%7)*.50+Math.sin(t*.82+seed)*.18,frame.player.z+Math.sin(seed+t*.13)*radius);
-      mote.scale.setScalar(.033+(i%4)*.014);
+      if(crosswind) {
+        const drift=((t*7+i*1.618)%29)-14.5;
+        mote.position.set(drift,.50+(i%6)*.24+fieldHeight(drift,0),-2.2+(i%11)*.32);
+        mote.scale.set(.16+(i%4)*.022,.026,.033);
+      } else {
+        mote.position.set(frame.player.x+Math.cos(seed+t*.14)*radius,
+          .46+(i%7)*.50+Math.sin(t*.82+seed)*.18,frame.player.z+Math.sin(seed+t*.13)*radius);
+        mote.scale.setScalar(.033+(i%4)*.014);
+      }
     }
     const activeVent=field.id==="forge"&&frame.steamActive;
     const waterfall=field.id==="valley";
@@ -516,6 +541,11 @@ export function createScene(canvas, worldData) {
       hue.color.set(stance.ink);
       hue.intensity=32+f.seal*6+(effect==="sealPulse"?hit*29:0);
       glass.material.uniforms.lit.value=f.seal;
+    } else if(f.expedition) {
+      const stance=expeditionStance(f.expedition,f.seal);
+      hue.position.set(bx-.2,feet+2.5,bz+.08);
+      hue.color.set(stance.ink);
+      hue.intensity=25+f.seal*3+hit*15;
     }
     battleFx(frame,ground,movedA,arcA,movedB,arcB,age);
     return { castleStage,hit,hostile };
@@ -604,9 +634,7 @@ export function createScene(canvas, worldData) {
     if(frame.battle&&friendKey) duel=battleActors(frame);
     else {
       leaveBattle();
-      hue.color.set("#d3ac75");
-      hue.position.set(3.1,4.2,-8.0);
-      hue.intensity=field.id==="castle"?27:field.id==="market"?16:0;
+      setFieldLight();
       glass.material.uniforms.lit.value=frame.flags.castleCurtain?6:Number(Boolean(frame.flags.inkSeal))+Number(Boolean(frame.flags.ivorySeal));
       worldActors(frame);
     }

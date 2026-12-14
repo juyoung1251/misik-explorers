@@ -9,7 +9,10 @@ export const ART = {
   market:{sky:"#383760",horizon:"#d78c8c",ground:"#70677b",stone:"#b39b87",sun:"#ffd79d",shade:"#9395da",fog:62,light:1.77,ambient:1.66},
   valley:{sky:"#6797bb",horizon:"#dfe6d8",ground:"#6e9b83",stone:"#aabad0",sun:"#f2ead2",shade:"#aacde9",fog:69,light:2.35,ambient:1.88},
   garden:{sky:"#8b83b7",horizon:"#f4c8b4",ground:"#8d9d60",stone:"#d5b18c",sun:"#fce2b7",shade:"#b9b7de",fog:68,light:2.47,ambient:1.94},
-  castle:{sky:"#243f62",horizon:"#67749e",ground:"#39484e",stone:"#9f8c67",sun:"#e6d9bb",shade:"#97acda",fog:76,light:2.28,ambient:1.44}
+  castle:{sky:"#243f62",horizon:"#67749e",ground:"#39484e",stone:"#9f8c67",sun:"#e6d9bb",shade:"#97acda",fog:76,light:2.28,ambient:1.44},
+  ridge:{sky:"#738caf",horizon:"#edba8e",ground:"#9e8c52",stone:"#d1a886",sun:"#ffe3ad",shade:"#c0bfd6",fog:85,light:2.85,ambient:1.60,grass:["#b29354","#c6ab68","#937b49","#b8a26e"]},
+  jangyard:{sky:"#3c355f",horizon:"#c17b7e",ground:"#715854",stone:"#ad8374",sun:"#ffcb9c",shade:"#abb0df",fog:65,light:2.04,ambient:1.57,grass:["#805c59","#a46c62","#95736d","#76697b"]},
+  observatory:{sky:"#18274b",horizon:"#5a779a",ground:"#3d5676",stone:"#8296a9",sun:"#c5ecff",shade:"#97baff",fog:72,light:2.04,ambient:1.78,grass:["#5d819b","#537891","#577981","#668591"]}
 };
 
 export function heightAt(field,x,z) {
@@ -17,7 +20,20 @@ export function heightAt(field,x,z) {
   const ripple=Math.sin(x*.23)*.20+Math.cos((z+1)*.18+x*.074)*.14;
   const hill=(Math.sin(x*.16+z*.15)*1.17+Math.cos(z*.27)*.64)*smooth(14,33,Math.abs(x));
   const back=(Math.sin(z*.17+x*.20)*1.12+1.01)*smooth(18,38,-z);
-  return ripple+hill+back;
+  const rise=field.tier ? smooth(6,27,-z)*(field.id==="ridge"?2.0:field.id==="observatory"?1.15:.48) : 0;
+  return ripple+hill+back+rise;
+}
+
+function trailDistance(field,x,z) {
+  if(!field.route) return Math.abs(x-Math.sin((z+5)*.19)*1.35);
+  let nearest=Infinity;
+  for(let i=1;i<field.route.length;i++) {
+    const [ax,az]=field.route[i-1], [bx,bz]=field.route[i];
+    const dx=bx-ax, dz=bz-az;
+    const along=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
+    nearest=Math.min(nearest,Math.hypot(x-ax-dx*along,z-az-dz*along));
+  }
+  return nearest;
 }
 
 export function dreamSky(art) {
@@ -56,7 +72,7 @@ function earth(group, field, art) {
   for(let i=0;i<pos.count;i++) {
     const x=pos.getX(i), z=pos.getZ(i);
     pos.setY(i,heightAt(field,x,z)-.028);
-    const track=Math.abs(x-Math.sin((z+5)*.19)*1.35);
+    const track=trailDistance(field,x,z);
     const route=1-smooth(1.44,3.13,track);
     const other=field.id==="pier" ? smooth(4,19,x)*.53 : 0;
     const value=.55+.16*Math.sin(x*.53+z*.39)+.14*Math.cos(x*.22-z*.73)+.05*Math.sin(x*2.93+z*2.18);
@@ -184,7 +200,8 @@ export function outdoor(root,field,art) {
   const batch=batches(root);
   const add=batch.add;
   const rand=seeded(field.name.charCodeAt(0)*117);
-  const randColor=() => ["#94ac66","#70944e","#5e8b50","#85a85d"][(rand()*4)|0];
+  const grass=art.grass??["#94ac66","#70944e","#5e8b50","#85a85d"];
+  const randColor=() => grass[(rand()*grass.length)|0];
   const waterClocks=[];
   const obstacles=[];
   const landmarks=[];
@@ -203,7 +220,7 @@ export function outdoor(root,field,art) {
   }
   for(let i=0;i<2900;i++) {
     const x=(rand()-.5)*51,z=14-rand()*53;
-    if(Math.abs(x-Math.sin((z+5)*.19)*1.35)<2.33 || (field.id==="pier"&&x>6.9)
+    if(trailDistance(field,x,z)<2.33 || (field.id==="pier"&&x>6.9)
       || field.props.some(([kind,px,pz,w,d])=>kind==="pond"&&Math.abs(x-px)<w*.53&&Math.abs(z-pz)<d*.53)) continue;
     const y=heightAt(field,x,z);
     const base=(field.id==="forest"?1.30:field.id==="market"?.61:1)*(.10+rand()*.43);
@@ -211,7 +228,7 @@ export function outdoor(root,field,art) {
   }
   for(let i=0;i<129;i++) {
     const z=14-rand()*38,x=(rand()-.5)*5.6;
-    if(rand()<.45) continue;
+    if(rand()<.45 || (field.tier && trailDistance(field,x,z)>3.3)) continue;
     const y=heightAt(field,x,z),c=rand();
     add("pebble",x,y-.022,z,.17+c*.35,.075+c*.064,.16+c*.36,art.stone,{turn:rand()*TAU,shadow:false});
   }
@@ -258,6 +275,57 @@ export function outdoor(root,field,art) {
       case "fence":
         for(let i=0;i<4;i++) add("box",x+(i-1.5)*.78,base+.40,z,.14,.89,.16,"#805e4c",{finish:"wood"});
         add("box",x,base+.51,z,2.72,.11,.13,"#ab825d",{finish:"wood"});
+        break;
+      case "ridgeGrass":
+        for(let i=0;i<52;i++) {
+          const px=x+(rand()-.5)*6, pz=z+(rand()-.5)*3.5;
+          add("dart",px,heightAt(field,px,pz),pz,.43,.45+rand()*.76,.63,randColor(),{finish:"herb",turn:rand()*TAU,shadow:false});
+        }
+        break;
+      case "ridgeCliff":
+        for(let i=0;i<7;i++) {
+          const px=x+(i-3)*.84,pz=z+(rand()-.5)*4,size=2+rand()*3.4;
+          add("rock",px,heightAt(field,px,pz)+size*.27,pz,1.9+rand()*1.5,size,2.2,field.id==="observatory"?"#596e89":"#8a7c76",{turn:rand()*TAU,finish:"stone"});
+        }
+        break;
+      case "ridgeArch":
+        for(const side of [-1,1]) {
+          add("box",x+side*2.3,base+.29,z,1.0,.58,1.04,"#a99a91",{finish:"stone"});
+          add("trunk",x+side*2.3,base+1.86,z,.50,3.3,.5,"#724f47",{finish:"wood"});
+          lamp(add,field,art,x+side*3.5,z+.75);
+        }
+        add("box",x,base+3.38,z,5.43,.45,.57,"#754d46",{finish:"wood"});
+        add("roof",x,base+3.80,z,5.52,.57,1.69,"#46636e",{finish:"stone"});
+        add("jewel",x,base+2.90,z,.33,.43,.33,"#ffd292",{finish:"glow",shadow:false});
+        break;
+      case "jarCourt":
+        add("disk",x,base+.06,z,5.3,.16,4.0,"#9a7774",{finish:"stone"});
+        for(let i=0;i<7;i++) {
+          const angle=i*.89, size=i===0?1.05:.54+rand()*.45;
+          const px=x+Math.cos(angle)*(i===0?0:1.8),pz=z+Math.sin(angle)*(i===0?0:1.48);
+          const h=heightAt(field,px,pz)+.15;
+          add("sphere",px,h+size*.48,pz,size,size*.9,size,i%2?"#885944":"#664a5c",{finish:"stone"});
+          add("disk",px,h+size*.86,pz,size*.64,size*.115,size*.64,"#b58063",{finish:"metal"});
+          add("disk",px,h+size*.96,pz,size*.82,size*.09,size*.82,"#805347",{finish:"stone"});
+          if(i===0) add("jewel",px,h+.57,pz+.53,.16,.22,.047,"#f2ca9e",{finish:"glow",shadow:false});
+        }
+        break;
+      case "starPlinth":
+        add("disk",x,base+.16,z,2.65,.32,2.65,"#61778b",{finish:"stone"});
+        add("disk",x,base+.33,z,1.75,.13,1.75,"#92aebe",{finish:"metal"});
+        add("trunk",x,base+.59,z,.4,.52,.4,"#485c78",{finish:"stone"});
+        add("jewel",x,base+1.03,z,.3,.49,.3,"#b2ddee",{finish:"glow",shadow:false});
+        break;
+      case "starGate":
+        add("disk",x,base+.05,z,11.7,.24,8.8,"#657e98",{finish:"stone"});
+        add("disk",x,base+.17,z,8.9,.14,7.2,"#a29492",{finish:"metal"});
+        for(const side of [-1,1]) {
+          add("box",x+side*3.45,base+1.47,z,1.24,2.95,1.35,"#63738d",{finish:"stone"});
+          add("jewel",x+side*3.45,base+3.30,z,.51,.82,.51,"#bad9fb",{finish:"glow",shadow:false});
+          add("box",x+side*2.07,base+.035,z+3.8,.16,.07,4.3,"#d1b891",{finish:"metal",shadow:false});
+        }
+        for(let i=0;i<3;i++) add("ring",x,base+3.6,z-.24,5.15-i*.31,5.15-i*.31,1.6,i%2?"#9bd5f0":"#dfb980",{turn:i===1?.9:i===2?-.9:0,pitch:i*.28,finish:"metal",shadow:false});
+        add("jewel",x,base+3.59,z-.23,.69,.97,.69,"#bde8fc",{finish:"glow",shadow:false});
         break;
       case "crate":
         add("box",x,base+.33,z,.89,.66,.72,"#b7875b",{finish:"wood",turn:.14});
@@ -309,6 +377,17 @@ export function outdoor(root,field,art) {
       add("box",0,heightAt(field,0,vent.z)+.025,vent.z,4.51,.10,.61,"#686461",{finish:"metal"});
       for(let i=0;i<13;i++) add("box",(i-6)*.33,.129,vent.z,.118,.075,.50,"#a5927a",{finish:"metal"});
       landmarks.push({kind:"steam",x:vent.x,z:vent.z,y:heightAt(field,vent.x,vent.z)});
+    }
+  } else if(field.id==="ridge") {
+    for(let i=0;i<12;i++) {
+      const x=(i-5.5)*1.62,z=-.7+Math.sin(i*.7)*.22;
+      add("box",x,heightAt(field,x,z),z,1.19,.09,.24,"#a87c65",{finish:"wood",turn:(i%3-1)*.17});
+    }
+    for(const x of [-10.6,10.6]) lamp(add,field,art,x,-.39);
+  } else if(field.id==="observatory") {
+    for(let i=0;i<52;i++) {
+      const x=-40+rand()*80,z=-37-rand()*34,y=12+rand()*26,size=.033+rand()*.091;
+      add("jewel",x,y,z,size,size,size,i%5?"#b4d6fa":"#f3c897",{finish:"glow",shadow:false});
     }
   }
   batch.flush();
