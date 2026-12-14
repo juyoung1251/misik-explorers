@@ -335,7 +335,7 @@ function mapView() {
   const suggested = REGIONS.find(region => !region.tier && region.id !== "castle" && !state.cleared.includes(region.id));
   return `${sheetHead("바람솥 왕국", "탐험 지도", "지역을 선택하면 입구로 이동해요.")}
     <section class="expedition-board" aria-labelledby="expedition-title">
-      <div class="expedition-cover"><h2 id="expedition-title">등불 원정</h2><p>세 지역을 탐험하고 심화 문제 24개에 도전해요.</p></div>
+      <div class="expedition-cover"><h2 id="expedition-title">등불 원정</h2><p>세 지역을 탐험하고 기록표와 작업 순서가 나오는 심화 전투에 도전해요.</p></div>
       <div class="expedition-routes">${REGIONS.filter(region=>region.tier).map(region=>{
         const locked=region.requires?.some(key=>!state.cleared.includes(key));
         const cleared=state.cleared.includes(region.id);
@@ -410,7 +410,7 @@ function deliver() {
 function sealView() {
   const { point, question, choice } = sealPuzzle;
   return `${sheetHead("월영성 · 연습문제", point.label, "정답을 맞히면 성문의 봉인 하나가 풀려요.")}
-    <div class="seal-quest"><span class="badge">${AREA_LABELS[question.stage]}</span><h2>${html(question.prompt)}</h2>
+    <div class="seal-quest"><div class="battle-bar"><span class="badge">${AREA_LABELS[question.stage]}</span>${questionTypeBadge(question)}</div><h2>${html(question.prompt)}</h2>${questionContext(question)}
     ${optionsFor(question, "seal-answer", choice)}${choice === null ? "" : explainQuestion(question, choice)}
     ${choice === null ? "" : `<div class="actions">${control(choice === question.answer ? "성채로 돌아가기" : "다른 문제에 도전", choice === question.answer ? "close" : "seal-retry", "", "gold")}</div>`}</div>`;
 }
@@ -786,9 +786,11 @@ window.addEventListener("keydown", event => {
     closePanel();
     return;
   }
-  if (!panelMode && state.battle?.phase === "question" && !event.repeat && /^[1-4]$/.test(key) && !event.altKey && !event.ctrlKey && !event.metaKey) {
+  const answering = panelMode === "study-practice" || !panelMode && state.battle?.phase === "question";
+  if (answering && !event.repeat && /^[1-4]$/.test(key) && !event.altKey && !event.ctrlKey && !event.metaKey) {
     event.preventDefault();
-    battle.answer(Number(key) - 1);
+    if (panelMode === "study-practice") learning.action("study-answer",Number(key)-1);
+    else battle.answer(Number(key) - 1);
     return;
   }
   if (panelMode || state.battle || !state.active || event.altKey || event.ctrlKey || event.metaKey) return;

@@ -4,6 +4,10 @@ const STUDY_EDITION = "hansik-2026";
 const STUDY_SOURCES = {
   standard: { name:"한국산업인력공단 · 한식조리기능사 2026–2028 출제기준", url:"https://www.q-net.or.kr/crf005.do?gSite=Q&id=crf00503s02&jmCd=7910&jmInfoDivCcd=B0" },
   prevention: { name:"식품의약품안전처 · 식중독 예방 6대 수칙", url:"https://www.foodsafetykorea.go.kr/portal/board/boardDetail.do?bbs_no=bbs404&menu_no=4422&ntctxt_no=1090599" },
+  foodservice: { name:"식품의약품안전처 · 음식점 안전조리 및 보관 안내", url:"https://www.mfds.go.kr/brd/m_827/view.do?seq=3609" },
+  sanitation: { name:"식품안전나라 · 조리 기구 세척과 살균·소독 방법", url:"https://www.foodsafetykorea.go.kr/portal/board/boardDetail.do?bbs_no=bbs401&menu_no=4419&ntctxt_no=1068743" },
+  foodCode: { name:"식품안전나라 · 식품공전 용어 풀이", url:"https://www.foodsafetykorea.go.kr/popup/safefoodlife/food/foodRvlv/foodRvlvDetail.do?rvlv_no=3" },
+  driedFish: { name:"식품안전나라 · 황태해장국과 황태 보관 방법", url:"https://www.foodsafetykorea.go.kr/upload/20170417/20170417053825_1492418305214.pdf#page=52" },
   safeKorea: { name:"국민안전24 · 식중독 예방 행동요령", url:"https://www.safekorea.go.kr/safekorea-kor/acts/nacts/action-guide.do?actsHeaderTitle=%EC%8B%9D%EC%A4%91%EB%8F%85&category=foodPoisoning&menuSn=4" },
   illness: { name:"질병관리청 · 식중독 원인과 예방", url:"https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5239" },
   inspection: { name:"국가법령정보센터 · 식품위생법 제31조", url:"https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lsJoLnkSeq=1031033955" },

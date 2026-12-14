@@ -1,12 +1,15 @@
 "use strict";
 
-const PRACTICE_QUESTIONS = [...STUDY_QUESTIONS, ...ADVANCED_QUESTIONS];
+const PRACTICE_QUESTIONS = [...STUDY_QUESTIONS, ...ADVANCED_QUESTIONS, ...VARIETY_QUESTIONS];
 const QUESTION_BY_ID = new Map(PRACTICE_QUESTIONS.map(question => [question.id, question]));
 const QUESTIONS_BY_AREA = Object.fromEntries(Object.keys(AREA_LABELS).map(area => [
-  area, STUDY_QUESTIONS.filter(question => question.stage === area)
+  area, [...STUDY_QUESTIONS, ...VARIETY_QUESTIONS].filter(question => question.stage === area)
 ]));
 const ADVANCED_BY_AREA = Object.fromEntries(Object.keys(AREA_LABELS).map(area => [
-  area, ADVANCED_QUESTIONS.filter(question => question.stage === area).map(question => question.id)
+  area, [...ADVANCED_QUESTIONS, ...VARIETY_QUESTIONS].filter(question => question.stage === area).map(question => question.id)
+]));
+const PRACTICE_BY_TYPE = Object.fromEntries(Object.keys(PRACTICE_TYPES).map(type=>[
+  type, VARIETY_QUESTIONS.filter(question=>question.type===type)
 ]));
 
 function html(value) {
@@ -38,9 +41,31 @@ function explainQuestion(question, choice) {
     <p>${html(question.explanation)}</p>${questionSources(question)}</div>`;
 }
 
+function questionTypeBadge(question) {
+  const type = PRACTICE_TYPES[question.type];
+  return type ? `<span class="badge question-type"><span aria-hidden="true">${type.mark}</span> ${type.name}</span>` : "";
+}
+
+function questionContext(question) {
+  const card = question.context;
+  if (!card) return "";
+  if (!card.columns) return `<dl class="question-card prompt-cards" aria-label="${html(card.title)}">
+    ${card.rows.map(([mark, text])=>`<div><dt>${html(mark)}</dt><dd>${html(text)}</dd></div>`).join("")}</dl>`;
+  return `<div class="question-card question-log"><table>
+    <caption>${html(card.title)}</caption>
+    <thead><tr>${card.columns.map(col=>`<th scope="col">${html(col)}</th>`).join("")}</tr></thead>
+    <tbody>${card.rows.map(([label,...cells])=>`<tr><th scope="row">${html(label)}</th>${cells.map(cell=>`<td>${html(cell)}</td>`).join("")}</tr>`).join("")}</tbody>
+  </table></div>`;
+}
+
+function optionText(question, option) {
+  if (question.type !== "order") return `<span>${html(option)}</span>`;
+  return `<span class="order-answer">${option.split(" → ").map(html).join('<span class="order-arrow"> → </span>')}</span>`;
+}
+
 function optionsFor(question, action, choice = null) {
   return `<div class="answers">${question.options.map((option, index) => {
-    const name = `<span class="answer-num">${index + 1}</span><span>${html(option)}</span>`;
+    const name = `<span class="answer-num">${index + 1}</span>${optionText(question, option)}`;
     if (choice === null) return `<button type="button" class="answer" data-act="${action}" data-value="${index}">${name}</button>`;
     const status = index === question.answer ? " correct" : index === choice ? " wrong" : "";
     return `<div class="answer static${status}">${name}${index === question.answer ? '<span class="badge">정답</span>' : index === choice ? '<span class="badge warn">내 답</span>' : ""}</div>`;
@@ -66,7 +91,10 @@ function nextQuestion(state, area, recentlyUsed, restricted = null) {
   const available = candidates.length ? candidates : all;
   const minimumAttempts = Math.min(...available.map(question => state.history[question.id]?.attempts ?? 0));
   const leastSeen = available.filter(question => (state.history[question.id]?.attempts ?? 0) === minimumAttempts);
-  return leastSeen[Math.floor(Math.random() * leastSeen.length)];
+  const lastType = QUESTION_BY_ID.get(recentlyUsed.at(-1))?.type;
+  const variety = leastSeen.filter(question => question.type !== lastType);
+  const pool = variety.length ? variety : leastSeen;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 function shuffleQuestions(ids) {
@@ -78,50 +106,95 @@ function shuffleQuestions(ids) {
   return shuffled;
 }
 
+function examQuestions(mode) {
+  if (mode !== "mixed") return shuffleQuestions(STUDY_QUESTIONS.map(q=>q.id));
+  const types = shuffleQuestions(Object.keys(PRACTICE_TYPES));
+  const ids = Object.keys(AREA_LABELS).flatMap((area,index)=>{
+    const standard = shuffleQuestions(STUDY_QUESTIONS.filter(q=>q.stage===area).map(q=>q.id));
+    const selected = types.slice(index % 2 * 3, index % 2 * 3 + 3);
+    return [...standard.slice(0,-selected.length), ...VARIETY_QUESTIONS.filter(q=>q.stage===area && selected.includes(q.type)).map(q=>q.id)];
+  });
+  return shuffleQuestions(ids);
+}
+
 function createLearning(state, io) {
   let review = null;
 
+  function statistics(ids) {
+    const records = ids.map(id => state.history[id]).filter(Boolean);
+    const attempts = records.reduce((sum,record)=>sum+record.attempts,0);
+    const hits = records.reduce((sum,record)=>sum+record.correct,0);
+    return {
+      attempts, hits, coverage:records.length, pending:records.filter(record=>record.pending).length,
+      percentage:attempts ? Math.round(hits*100/attempts) : null
+    };
+  }
+
+  function trainingCards() {
+    return `<section class="training-board" aria-labelledby="training-heading">
+      <div class="training-head"><h2 id="training-heading">유형별 훈련</h2><p>원하는 유형을 골라 시간 제한 없이 6문제를 풀어요.</p></div>
+      <div class="training-grid">${Object.entries(PRACTICE_TYPES).map(([type,info])=>{
+        const stats = statistics(PRACTICE_BY_TYPE[type].map(q=>q.id));
+        const progress = stats.attempts ? `정답률 ${stats.percentage}% · ${stats.coverage}/6문제` : "6문제 · 첫 도전";
+        return `<button type="button" class="training-card" data-act="study-drill" data-value="${type}">
+          <span class="training-mark" aria-hidden="true">${info.mark}</span>
+          <strong>${info.name}</strong><span class="training-help">${info.hint}</span>
+          <small>${progress}</small></button>`;
+      }).join("")}</div></section>`;
+  }
+
   function study() {
-    const attempts = Object.values(state.history).reduce((total, item) => total + item.attempts, 0);
-    const correct = Object.values(state.history).reduce((total, item) => total + item.correct, 0);
+    const total = statistics(PRACTICE_QUESTIONS.map(q=>q.id));
     const pending = reviewQueue(state);
     return `${sheetHead("마을 정류장", "학습 기록", "틀린 문제는 오답노트에서 풀거나 이후 전투에서 다시 만나요.")}
     <div class="study-summary">
-      <div><strong>${PRACTICE_QUESTIONS.filter(q=>state.history[q.id]).length} / ${PRACTICE_QUESTIONS.length}</strong><span>기본·심화 문제</span></div>
-      <div><strong>${attempts ? `${Math.round(correct * 100 / attempts)}%` : "—"}</strong><span>전체 정답률</span></div>
+      <div><strong>${total.coverage} / ${PRACTICE_QUESTIONS.length}</strong><span>풀어 본 연습문제</span></div>
+      <div><strong>${total.attempts ? `${total.percentage}%` : "—"}</strong><span>전체 정답률</span></div>
       <div><strong>${pending.length}개</strong><span>다시 풀 문제</span></div>
     </div>
+    ${trainingCards()}
+    <h2 class="study-section-title">영역별 정답률</h2>
     <div class="study-grid">${Object.entries(AREA_LABELS).map(([area, name]) => {
-      const ids = [...QUESTIONS_BY_AREA[area].map(q=>q.id), ...ADVANCED_BY_AREA[area]];
-      const records = ids.map(id => state.history[id]).filter(Boolean);
-      const count = records.reduce((sum, record) => sum + record.attempts, 0);
-      const hits = records.reduce((sum, record) => sum + record.correct, 0);
-      const misses = records.filter(record => record.pending).length;
-      return `<div class="stat-row"><strong>${name}<span>${count ? `${Math.round(hits * 100 / count)}%` : "아직 안 품"}</span></strong>
-        <progress class="progress" max="100" value="${count ? hits * 100 / count : 0}" aria-label="${name} 정답률"></progress>
-        <span>${misses ? `복습 ${misses}개` : `${records.length}/${ids.length}문제`}</span></div>`;
+      const ids = PRACTICE_QUESTIONS.filter(q=>q.stage===area).map(q=>q.id);
+      const stats = statistics(ids);
+      return `<div class="stat-row"><strong>${name}<span>${stats.attempts ? `${stats.percentage}%` : "아직 안 품"}</span></strong>
+        <progress class="progress" max="100" value="${stats.percentage ?? 0}" aria-label="${name} 정답률"></progress>
+        <span>${stats.pending ? `복습 ${stats.pending}개` : `${stats.coverage}/${ids.length}문제`}</span></div>`;
     }).join("")}</div>
     <div class="study-items"><h2>오답노트</h2>
     ${pending.length ? `<div class="actions">${control("틀린 문제 다시 풀기", "study-start", "", "gold")}</div>
-      ${pending.map(question => `<details><summary>${html(question.prompt)}</summary><p>${html(question.explanation)}</p>${questionSources(question)}</details>`).join("")}`
+      ${pending.map(question => `<details><summary>${html(question.prompt)}</summary>${questionContext(question)}<p>${html(question.explanation)}</p>${questionSources(question)}</details>`).join("")}`
       : '<p class="muted">다시 풀 문제가 생기면 여기에 보여요.</p>'}</div>`;
   }
 
   function studyPractice() {
     if (!review || !review.ids[review.index]) return study();
     const question = QUESTION_BY_ID.get(review.ids[review.index]);
-    return `${sheetHead(`오답노트 · ${review.index + 1}/${review.ids.length}`, "오답 다시 풀기")}
-      <div class="battle-bar"><span class="badge">연습문제 · ${AREA_LABELS[question.stage]}</span></div>
+    const area = review.type ? PRACTICE_TYPES[review.type].name : "오답노트";
+    return `${sheetHead(`${area} · ${review.index + 1}/${review.ids.length}`, review.type ? "유형별 훈련" : "오답 다시 풀기")}
+      <div class="battle-bar"><span class="badge">연습문제 · ${AREA_LABELS[question.stage]}</span>${questionTypeBadge(question)}</div>
       <h2>${html(question.prompt)}</h2>
+      ${questionContext(question)}
       <div class="study-items">${optionsFor(question, "study-answer", review.choice)}</div>
       ${review.choice !== null ? `${explainQuestion(question, review.choice)}
-        <div class="actions">${control(review.index + 1 === review.ids.length ? "학습 기록 보기" : "다음 문제", "study-next", "", "gold")}</div>` : ""}`;
+        <div class="actions">${control(review.index + 1 < review.ids.length ? "다음 문제" : review.type ? "훈련 결과 보기" : "학습 기록 보기", "study-next", "", "gold")}</div>` : ""}`;
+  }
+
+  function trainingResult() {
+    if (!review?.type) return study();
+    const length = review.ids.length;
+    const missed = length-review.hits;
+    return `${sheetHead(PRACTICE_TYPES[review.type].name, `${review.hits}/${length}문제 정답`,
+      missed ? `틀린 ${missed}문제는 오답노트에서 다시 풀 수 있어요.` : "이번 훈련에서 모든 문제를 맞혔어요.")}
+      <div class="actions">${control("학습 기록으로", "study", "", "gold")}${control("같은 유형 다시 풀기", "study-drill", review.type)}
+      ${missed ? control("오답 다시 풀기", "study-start", review.type) : ""}</div>`;
   }
 
   function examLobby() {
     return `${sheetHead("마을 시험 정류장", "60문항 모의고사", "60분 동안 4개 보기 중 하나를 골라요. 36개 이상 맞히면 목표 점수인 60점에 도달해요.")}
-      <p class="muted">기본 연습문제 60개를 섞어서 출제해요. 심화 문제는 등불 원정에서 만나요. 시간은 게임을 닫아도 계속 흘러요.</p>
-      <div class="actions">${control(state.exam ? "시험 이어 풀기" : "60분 시험 시작", state.exam ? "exam-resume" : "exam-start", "", "gold")}
+      <p class="muted">혼합형에는 표·순서 등을 푸는 새 유형 18문제가 나와요. 시간은 게임을 닫아도 계속 흘러요.</p>
+      <div class="actions">${state.exam ? control("시험 이어 풀기", "exam-resume", "", "gold") :
+        control("혼합형 60분 시험 시작", "exam-start", "mixed", "gold")+control("기본형 60분 시험 시작", "exam-start", "classic")}
       ${state.lastExam ? control(`최근 시험 결과 · ${examScore(state.lastExam)}점`, "exam-score") : ""}</div>`;
   }
 
@@ -139,15 +212,16 @@ function createLearning(state, io) {
     const id = exam.ids[exam.index];
     const question = QUESTION_BY_ID.get(id);
     const open = exam.ids.length - answered(exam);
-    return `${sheetHead("전 영역 CBT 연습", "60문항 모의고사")}
-      <div class="exam-status"><span class="badge">연습문제 · ${exam.index + 1} / ${exam.ids.length}</span><span id="exam-answered">응답 ${answered(exam)}개</span>
+    return `${sheetHead(exam.mode === "mixed" ? "혼합형 CBT 연습" : "기본형 CBT 연습", "60문항 모의고사")}
+      <div class="exam-status"><span class="badge">연습문제 · ${exam.index + 1} / ${exam.ids.length}</span>${questionTypeBadge(question)}<span id="exam-answered">응답 ${answered(exam)}개</span>
         <span class="exam-clock" id="exam-clock" aria-label="시험 남은 시간">${formatTime(exam.deadline)}</span></div>
       ${confirming ? `<div class="feedback"><strong>지금 시험을 제출할까요?</strong><p>${open ? `아직 답을 고르지 않은 ${open}문제는 오답 처리돼요.` : "모든 문제에 답했어요."}</p>
         <div class="actions">${control("계속 풀기", "exam-resume")}${control("제출하고 점수 보기", "exam-submit", "", "gold")}</div></div>` : ""}
       <fieldset class="exam-field" ${confirming ? "disabled" : ""}><legend>${html(question.prompt)}</legend>
+      ${questionContext(question)}
       <div class="answers">${question.options.map((option, index) => `<label class="answer-option">
         <input type="radio" name="exam-answer" value="${index}" data-question="${id}"${exam.answers[id] === index ? " checked" : ""}>
-        <span class="answer"><span class="answer-num">${index + 1}</span>${html(option)}</span></label>`).join("")}</div>
+        <span class="answer"><span class="answer-num">${index + 1}</span>${optionText(question, option)}</span></label>`).join("")}</div>
       </fieldset>
       <div class="actions">${exam.index ? control("이전 문제", "exam-number", exam.index - 1) : ""}
         ${exam.index + 1 < exam.ids.length ? control("다음 문제", "exam-number", exam.index + 1, "gold") : ""}
@@ -169,7 +243,7 @@ function createLearning(state, io) {
           const choice = result.answers[id];
           const right = choice === question.answer;
           return `<details><summary>${index + 1}번 · ${right ? "정답" : choice === undefined ? "미응답" : "오답"} · ${html(question.prompt)}</summary>
-            ${optionsFor(question, "", choice ?? -1)}${explainQuestion(question, choice)}</details>`;
+            ${questionContext(question)}${optionsFor(question, "", choice ?? -1)}${explainQuestion(question, choice)}</details>`;
         }).join("")}</div>`;
   }
 
@@ -220,22 +294,32 @@ function createLearning(state, io) {
   }
 
   function action(name, value) {
-    if (name === "study-start") {
-      review = { ids: reviewQueue(state).map(q => q.id), index: 0, choice: null };
+    if (name === "study-start" || name === "study-drill") {
+      const type = Object.hasOwn(PRACTICE_TYPES,value) ? value : null;
+      if (name === "study-drill" && !type) return;
+      const drill = name === "study-drill";
+      const questions = drill ? PRACTICE_BY_TYPE[type] : reviewQueue(state).filter(q=>!type || q.type===type);
+      const ids = questions.map(q=>q.id);
+      review = { ids:drill ? shuffleQuestions(ids) : ids, index:0, choice:null, type:drill ? type : null, hits:0 };
       if (review.ids.length) io.open("study-practice");
-    } else if (name === "study-answer" && review && review.choice === null) {
+    } else if (name === "study-answer" && review?.ids[review.index] && review.choice === null && io.panel()==="study-practice") {
       const question = QUESTION_BY_ID.get(review.ids[review.index]);
-      review.choice = Number(value);
-      recordAnswer(state, question.id, question.answer === review.choice);
+      const choice = Number(value);
+      if (!Number.isInteger(choice) || choice < 0 || choice >= question.options.length) return;
+      review.choice = choice;
+      const right = choice === question.answer;
+      review.hits += Number(right);
+      recordAnswer(state, question.id, right);
       io.save();
       io.open("study-practice");
     } else if (name === "study-next" && review && review.choice !== null) {
       review.index += 1;
       review.choice = null;
-      io.open(review.index < review.ids.length ? "study-practice" : "study");
+      io.open(review.index < review.ids.length ? "study-practice" : review.type ? "study-drill-result" : "study");
     } else if (name === "exam-start") {
       if (!state.exam) {
-        state.exam = { ids: shuffleQuestions(STUDY_QUESTIONS.map(q => q.id)), deadline: Date.now() + 3600000, index: 0, answers: {} };
+        const mode = value === "mixed" ? "mixed" : "classic";
+        state.exam = { ids: examQuestions(mode), mode, deadline: Date.now() + 3600000, index: 0, answers: {} };
         io.save();
       }
       io.open("exam-run");
@@ -255,7 +339,7 @@ function createLearning(state, io) {
 
   return {
     tick, action, changeAnswer,
-    views: { study, "study-practice": studyPractice, exam: examLobby, "exam-run": examRun,
+    views: { study, "study-practice": studyPractice, "study-drill-result": trainingResult, exam: examLobby, "exam-run": examRun,
       "exam-confirm": () => examRun(true), "exam-score": examResult }
   };
 }

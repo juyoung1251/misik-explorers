@@ -10,7 +10,7 @@ const projectAssets = [
   "assets/castle-title.png", "assets/castle-keeper.png", "assets/castle-regent.png",
   "assets/castle-glass.js", "assets/world-3d.js", "assets/lantern-expedition.webp"
 ];
-const runtime = ["style.css","exam-data.js","field-data.js","castle.js","scene.js","learning.js","battle.js","interface.js","game.js"];
+const runtime = ["style.css","exam-data.js","practice-data.js","field-data.js","castle.js","scene.js","learning.js","battle.js","interface.js","game.js"];
 
 function shortHash(value) {
   let state=2166136261;

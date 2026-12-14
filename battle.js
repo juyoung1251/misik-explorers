@@ -297,8 +297,8 @@ function createBattle(state, io) {
         <div class="battle-actions">${state.items.potion && unit.hp < companionMax(state.active,unit.xp) ? control(`회복차 사용 · ${state.items.potion}개`, "potion", "", "small") : ""}
         ${control("물러나기", "retreat", "", "small ghost")}</div>`;
     } else if (b.phase === "question" || b.phase === "feedback") {
-      content = `<div class="battle-bar"><span class="badge">${question.advanced ? "심화 연습문제" : "연습문제"} · ${AREA_LABELS[question.stage]}</span><span class="badge">${stance && b.move === "shield" ? "빛 가르기" : MOVES[b.move].name}</span></div>
-        <h2 tabindex="-1" data-battle-focus>${html(question.prompt)}</h2>${optionsFor(question,"answer",b.choice)}
+      content = `<div class="battle-bar"><span class="badge">${b.advanced || question.advanced ? "심화 연습문제" : "연습문제"} · ${AREA_LABELS[question.stage]}</span>${questionTypeBadge(question)}<span class="badge">${stance && b.move === "shield" ? "빛 가르기" : MOVES[b.move].name}</span></div>
+        <h2 tabindex="-1" data-battle-focus>${html(question.prompt)}</h2>${questionContext(question)}${optionsFor(question,"answer",b.choice)}
         ${b.phase === "feedback" ? `${explainQuestion(question,b.choice)}<p>${html(b.log)}</p>
         <div class="battle-actions">${control(b.outcome ? "결과 확인" : "확인 · 다음 턴", "advance", "", "gold")}</div>` : ""}`;
     } else {
