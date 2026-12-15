@@ -1,0 +1,225 @@
+import * as T from "three";
+import { PI, TAU, joint, put, smooth } from "./visual.mjs";
+import { eye, model, paint, stitch, swell } from "./character-craft.mjs";
+
+const copperShade=new T.Color("#573f40"),copper=new T.Color("#af6946"),gold=new T.Color("#e0aa62");
+function copperTint(out,a,y) {
+  const flutes=.5+.5*Math.cos(a*8+y*6);
+  out.copy(copperShade).lerp(copper,.38+.38*flutes).lerp(gold,smooth(.51,1.12,y)*.62);
+}
+
+export function forgeGuardian(body,groups) {
+  const iron="#583f43",bronze="#b7754e",trim="#dba262",heat="#e9774a";
+  model(body,"forge-forged-thorax",[[.15,.034,.16],[.237,.40,.475],[.363,.53,.679],[.555,.58,.682],
+    [.711,.51,.589],[.803,.355,.423],[.835,.04,.089]],[0,0,.14],iron,"stone",{around:44});
+  for(const side of [-1,1]) {
+    const plate=joint(body,side*.206,.49,.31);plate.rotation.z=-side*.20;
+    model(plate,"forge-hammered-elytron",[[.008,.141,.288], [.045,.29,.516], [.158,.349,.598],[.361,.319,.553],
+      [.540,.235,.410],[.672,.090,.207],[.704,.016,.039]],
+      [0,0,0],"#ffdfbb","brass",{tint:copperTint,around:48,deform:(a,y)=>1+.042*Math.cos(a*7+y*18)});
+    stitch(plate,[[side*.23,.095,-.35],[side*.30,.195,-.19],[side*.32,.321,.13],[side*.233,.433,.31]],.025,trim,"brass");
+    for(let i=0;i<4;i++)swell(plate,[side*(.269-.019*i),.16+i*.09,-.249+i*.138],[.072,.071,.067],i%2?trim:iron,"brass");
+    for(let i=0;i<3;i++) {
+      const leg=joint(body,side*.438,.383,-.10+i*.31);groups.legs.push(leg);
+      stitch(leg,[[0,0,0],[side*.22,.060,.046],[side*.34,-.011,.086],[side*.48,-.282,.065]],.077,bronze,"stone");
+      swell(leg,[side*.317,-.002,.066],[.194,.191,.183],iron,"brass");
+      swell(leg,[side*.485,-.274,.052],[.172,.120,.222],iron,"stone");
+    }
+    const claw=joint(body,side*.398,.56,-.368);groups.arms.push(claw);
+    stitch(claw,[[0,0,.084],[side*.202,-.012,-.013],[side*.303,-.093,-.219]],.092,iron,"stone");
+    const hammer=joint(claw,side*.325,-.084,-.277);hammer.rotation.x=-1.24;
+    model(hammer,"forge-hammer-pincer",[[-.195,.061,.071],[-.144,.180,.145],[-.019,.213,.187],[.147,.167,.144],
+      [.274,.088,.112],[.307,.028,.042]],[0,0,0],bronze,"brass",{around:40,deform:(a,y)=>1+.10*Math.cos(4*a+y*9)});
+    stitch(hammer,[[side*.139,-.11,-.101],[side*.183,.058,-.086],[side*.111,.222,-.079]],.018,trim,"brass");
+  }
+  const head=groups.head;head.position.set(0,.654,-.54);
+  model(head,"forge-cinder-mask",[[-.247,.103,.095,0,-.029],[-.187,.27,.213],[-.039,.335,.271],
+    [.139,.302,.210],[.229,.207,.152],[.248,.087,.059]],[0,0,0],bronze,"brass",{around:44});
+  const brazier=joint(head,0,.048,-.240);
+  swell(brazier,[0,0,0],[.184,.232,.085],iron,"stone");
+  for(let i=-2;i<=2;i++)stitch(brazier,[[i*.026,-.076,-.036],[i*.028,-.01,-.049],[i*.021,.057,-.032]],.007,heat,"ember");
+  for(const side of [-1,1]) {
+    eye(head,side*.202,.041,-.207,.363,"#bf7832",{turn:-side*.36});
+    const horn=joint(head,side*.225,.134,-.027);groups.ears.push(horn);
+    stitch(horn,[[0,-.016,0],[side*.082,.156,-.035],[side*.107,.336,-.097],[side*.074,.421,-.191]],.043,trim,"brass");
+    swell(horn,[side*.073,.421,-.198],[.103,.138,.098],"#ffb569","ember");
+  }
+}
+
+const wingShapes={
+  upper:[[0,-.22,.25,.01],[.22,-.64,.38,.027],[.48,-.79,.45,.098],[.72,-.86,.39,.176],[.91,-.72,.09,.234],[1,-.52,-.44,.260]],
+  lower:[[0,-.10,.31,.01],[.22,-.12,.63,.024],[.48,-.10,.85,.051],[.71,-.01,.817,.062],[.91,.159,.645,.089],[1,.39,.43,.130]]
+};
+const wingPaint=new T.MeshPhysicalMaterial({side:T.DoubleSide,vertexColors:true,roughness:.82,sheen:.51,sheenColor:"#fff0c6",sheenRoughness:.74});
+const wingShapesCache=new Map();
+function mothWing(root,side,section) {
+  const id=side+section;
+  if(!wingShapesCache.has(id)) {
+    const coords=[],colors=[],indices=[];
+    const purple=new T.Color("#713767"),rose=new T.Color("#b6667b"),rust=new T.Color("#dd975d"),
+      butter=new T.Color("#f4ce95"),umber=new T.Color("#3c203f"),col=new T.Color();
+    const rows=wingShapes[section],lon=32,lat=18;
+    for(let i=0;i<=lon;i++) {
+      const u=i/lon,n=Math.min(rows.length-2,Math.floor(u*(rows.length-1)));
+      const [a,f,b,h]=rows[n],[d,ff,bb,hh]=rows[n+1],p=smooth(a,d,u);
+      for(let j=0;j<=lat;j++) {
+        const v=j/lat,crest=(1-Math.abs(v-.5)*2)*Math.sin(u*PI)*.131;
+        const scallop=Math.sin(u*TAU*7.2)*.019*smooth(.72,1,v);
+        const z=(f+(ff-f)*p)*(1-v)+(b+(bb-b)*p)*v+scallop;
+        coords.push(u*(section==="upper"?1.67:1.21)*side,h+(hh-h)*p+crest,z);
+        const rim=smooth(.82,.98,u)+smooth(.86,1,v)*.51+(1-smooth(.009,.17,v))*.28;
+        const band=Math.sin((u*1.26-v*.33+v*v*.25)*23.8)*.5+.5;
+        const spot=Math.hypot((u-.71)*2.05,(v-(section==="upper"?.48:.67))*1.31);
+        const ring=smooth(.18,.21,spot)*(1-smooth(.221,.265,spot));
+        const streak=1-smooth(.006,.032,Math.abs(Math.cos((v-(u*u)*.16)*32.6)));
+        col.copy(purple).lerp(rose,.48+u*.31).lerp(rust,band*.47).lerp(butter,ring*.95);
+        col.lerp(umber,(1-smooth(.115,.183,spot))*.88+Math.min(.75,rim*.46+streak*.22));
+        colors.push(col.r,col.g,col.b);
+        const k=i*(lat+1)+j;
+        if(i<lon&&j<lat)indices.push(k,k+1,k+lat+1,k+lat+1,k+1,k+lat+2);
+      }
+    }
+    const geom=new T.BufferGeometry();
+    geom.setAttribute("position",new T.Float32BufferAttribute(coords,3));
+    geom.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+    geom.setIndex(indices);geom.computeVertexNormals();wingShapesCache.set(id,geom);
+  }
+  const mesh=new T.Mesh(wingShapesCache.get(id),wingPaint);
+  mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
+  return mesh;
+}
+
+export function marketGuardian(body,groups) {
+  model(body,"lantern-moth-abdomen",[[.20,.061,.113,0,.244],[.315,.218,.449,0,.238],[.476,.266,.556,0,.177],
+    [.637,.241,.456,0,.104],[.753,.177,.294,0,.077],[.802,.061,.090,0,.012]],
+    [0,0,0],"#8c4567","fur",{around:39,deform:(a,y)=>1+.10*Math.cos(y*29+a*3)});
+  const tail=groups.tail;tail.position.set(0,.40,.50);
+  const glass=model(tail,"lantern-moth-ember",[[-.132,.019,.09],[-.077,.106,.226],[.052,.132,.284],[.141,.117,.236],[.171,.015,.080]],
+    [0,0,0],"#f6b169","ember",{around:34,deform:(a,y)=>1+.085*Math.cos(a*6+y*14)});
+  glass.rotation.x=-.43;
+  const head=groups.head;head.position.set(0,.752,-.341);
+  model(head,"lantern-moth-head",[[-.178,.074,.108],[-.127,.204,.181],[-.008,.278,.244],[.121,.242,.201],[.204,.129,.117],[.224,.032,.037]],
+    [0,0,0],"#c88799","fur",{around:40});
+  for(const side of [-1,1]) {
+    const wing=joint(body,side*.135,.650,-.018);groups.wings.push(wing);
+    const lower=mothWing(wing,side,"lower");lower.position.y=-.05;
+    mothWing(wing,side,"upper");
+    const antenna=joint(head,side*.125,.143,-.075);groups.ears.push(antenna);
+    stitch(antenna,[[0,0,0],[side*.089,.139,-.088],[side*.198,.308,-.139],[side*.269,.365,-.121]],.022,"#93656a","fur");
+    const tuft=joint(antenna,side*.267,.356,-.123);tuft.rotation.z=-side*.95;
+    model(tuft,"moth-feather-antenna",[[0,.025,.016],[.053,.072,.03],[.109,.062,.025],[.167,.008,.009]],
+      [0,0,0],"#f2c88d","fur",{around:20});
+    eye(head,side*.152,.021,-.180,.390,"#68395a",{turn:-side*.51});
+    for(let i=0;i<3;i++){
+      const leg=joint(body,side*.161,.427,-.232+i*.258);groups.legs.push(leg);
+      stitch(leg,[[0,0,0],[side*.158,-.077,-.095],[side*.202,-.176,.005]],.030,"#a05e7c","fur");
+    }
+  }
+  swell(head,[0,.079,-.239],[.092,.067,.063],"#e8b285","glaze");
+}
+
+export function hornGuardian(body,spec,groups,ridge=false) {
+  const {color,pale,detail}=spec;
+  const rootTone=ridge?"#5f4b48":"#4f6578",crest=ridge?"#c68d64":"#82a9ab",horn=ridge?"#c99e76":"#b3d7c9";
+  model(body,"horn-guardian-body",[[.56,.103,.29,0,.143],[.65,.30,.582,0,.169],[.83,.398,.769,0,.189],
+    [1.045,.408,.750,0,.189],[1.215,.335,.654,0,.175],[1.307,.25,.50,0,.115],[1.337,.052,.168,0,.052]],
+    [0,0,0],color,"fur",{around:49,deform:(a,y)=>1+.047*Math.sin(a*5+y*4)});
+  model(body,"horn-guardian-neck",[[.83,.18,.217,0,-.044],[.971,.277,.372,0,-.050],[1.182,.286,.328,0,-.171],
+    [1.399,.227,.255,0,-.223],[1.587,.184,.193,0,-.278],[1.693,.139,.144,0,-.302],[1.725,.10,.11,0,-.309]],
+    [0,0,-.426],crest,"fur",{around:45,deform:(a,y)=>1+.074*Math.sin(a*7+y*11)});
+  for(const side of [-1,1]) {
+    for(const [i,z] of [-.419,.601].entries()) {
+      const leg=joint(body,side*.249,.830,z);groups.legs.push(leg);
+      model(leg,"horn-guardian-leg",[[-.748,.062,.089,0,-.049],[-.672,.076,.065,0,-.009],[-.570,.067,.070,0,.052],
+        [-.417,.10,.098,0,.036],[-.253,.142,.133,0,.053],[-.092,.153,.157,0,.056],[.104,.133,.139,0,.039]],
+        [0,0,0],i===0?crest:color,"fur",{around:32});
+      model(leg,"horn-split-hoof",[[-.839,.055,.071,0,-.037],[-.823,.104,.152,0,-.066],[-.766,.109,.121,0,-.058],[-.710,.077,.076]],
+        [0,0,0],rootTone,"stone",{around:27});
+      stitch(leg,[[0,-.81,-.197],[0,-.77,-.178],[0,-.739,-.139]],.009,crest,"stone");
+    }
+    for(let i=0;i<4;i++) {
+      const lock=joint(body,side*(.204-i*.024),1.435-i*.132,-.685+i*.036);
+      lock.rotation.set(.29+i*.12,side*.19,side*(.29+i*.19));
+      model(lock,"horn-guardian-neck-lock",[[-.38,.005,.008,.044],[-.293,.043,.043,.022],[-.182,.087,.053],[-.047,.105,.062],[.069,.062,.041]],
+        [0,0,0],i%2?pale:crest,"fur",{around:23});
+    }
+    for(let i=0;i<6;i++) {
+      const z=-.085+i*.126;
+      swell(body,[side*(.390-(i%3)*.007),1.034+Math.sin(i*.72)*.078,z],[.023,.077+(i%3)*.017,.090],pale,"fur");
+    }
+  }
+  const head=groups.head;head.position.set(0,1.673,-.750);
+  model(head,"horn-guardian-tapered-face",[[-.271,.100,.198,0,-.09],[-.215,.185,.279,0,-.106],[-.107,.229,.283,0,-.114],
+    [.032,.235,.242,0,-.018],[.168,.211,.180,0,.049],[.227,.134,.11,0,.052],[.244,.037,.032,0,.046]],
+    [0,0,0],color,"fur",{around:42});
+  swell(head,[0,-.167,-.365],[.230,.153,.109],pale,"fur");
+  swell(head,[0,-.111,-.408],[.147,.082,.069],rootTone,"eye");
+  for(const side of [-1,1]) {
+    eye(head,side*.186,.006,-.153,.341,ridge?"#ac7135":"#588b7c",{turn:-side*.69});
+    const ear=joint(head,side*.211,.114,.086);ear.rotation.z=-side*.82;groups.ears.push(ear);
+    model(ear,"horn-guardian-ear",[[0,.047,.045],[.082,.107,.068],[.192,.102,.059],[.304,.048,.034],[.346,.007,.009]],
+      [0,0,0],crest,"fur",{around:25});
+    swell(ear,[0,.155,-.046],[.094,.253,.042],pale,"fur");
+    const twig=joint(head,side*.108,.170,.085);
+    stitch(twig,[[0,0,0],[side*.089,.214,.019],[side*.253,.409,.107],[side*.389,.621,.140],[side*.438,.740,.074]],.062,horn,"stone");
+    stitch(twig,[[side*.147,.290,.071],[side*.169,.501,.083],[side*.161,.610,.035]],.038,horn,"stone");
+    stitch(twig,[[side*.275,.438,.107],[side*.366,.482,.007],[side*.453,.575,-.075]],.040,horn,"stone");
+    stitch(twig,[[side*.352,.563,.128],[side*.484,.617,.161],[side*.566,.682,.148]],.030,horn,"stone");
+    for(const [x,y,z,size] of [[.453,.575,-.075,.10],[.161,.61,.035,.074],[.438,.734,.075,.09],[.566,.680,.148,.106]]){
+      const gem=put(twig,"jewel",side*x,y,z,size,size*1.55,size,paint("glaze",detail));
+      gem.rotation.z=-side*.21;
+    }
+  }
+  const tail=groups.tail;tail.position.set(0,1.05,.86);
+  const plume=model(tail,"horn-fan-tail",[[-.265,.006,.010],[-.171,.098,.090],[-.080,.153,.099],[.039,.119,.085],[.100,.06,.063]],
+    [0,0,.101],pale,"fur",{around:27,deform:(a,y)=>1+.091*Math.sin(a*6+y*14)});
+  plume.rotation.x=-.73;
+}
+
+export function gardenGuardian(body,spec,groups) {
+  const {color,pale,detail}=spec;
+  model(body,"garden-plumage-body",[[.22,.038,.125,0,.178],[.315,.267,.344,0,.098],[.533,.368,.548,0,.094],
+    [.778,.366,.549,0,.10],[.991,.280,.407,0,-.098],[1.141,.18,.224,0,-.191],[1.239,.096,.119,0,-.237]],
+    [0,0,0],color,"fur",{around:43,deform:(a,y)=>1+.060*Math.cos(a*5+y*9)});
+  model(body,"garden-curved-bib",[[.363,.067,.082,0,.056],[.490,.196,.117],[.664,.259,.156,0,-.016],
+    [.842,.224,.167,0,-.076],[.994,.172,.124,0,-.107],[1.117,.121,.076,0,-.130]],
+    [0,0,-.29],pale,"fur",{around:34,deform:(a,y)=>1+.063*Math.cos(a*7+y*17)});
+  for(const side of [-1,1]) {
+    const wing=joint(body,side*.267,.792,.063);groups.wings.push(wing);
+    const pad=model(wing,"garden-wing-pad",[[-.44,.034,.049],[-.34,.114,.120],[-.176,.177,.159],[-.005,.198,.176],[.086,.131,.144]],
+      [side*.064,-.038,.089],"#a6658c","fur",{around:31});
+    pad.rotation.set(-.36,0,side*.72);
+    for(let i=0;i<5;i++) {
+      const quill=joint(wing,side*(.082+i*.071),-.004-i*.024,.03+i*.049);
+      quill.rotation.set(-.72-i*.145,side*.06,side*(.64+i*.13));
+      quill.scale.y=.76+i*.065;
+      model(quill,"garden-long-quill",[[-.637,.005,.009],[-.554,.058,.035],[-.406,.110,.071,-.022],
+        [-.251,.119,.076],[-.046,.078,.057],[.044,.035,.036]],
+        [0,0,0],i%3===0?"#e4b18d":i%3===1?"#bc728d":"#95779c","fur",{around:25,deform:(a,y)=>1+.057*Math.sin(a*7+y*11)});
+    }
+    const foot=joint(body,side*.189,.375,.046);groups.legs.push(foot);
+    stitch(foot,[[0,0,0],[side*.021,-.095,.050],[side*.019,-.239,-.043]],.042,"#b48867","stone");
+    for(let i=0;i<3;i++)stitch(foot,[[.012,-.236,-.029],[(i-1)*.053,-.29,-.117],[(i-1)*.085,-.306,-.182]],.022,detail,"stone");
+  }
+  const head=groups.head;head.position.set(0,1.154,-.273);
+  model(head,"garden-round-head",[[-.184,.10,.112],[-.112,.224,.187],[.022,.257,.224],[.167,.187,.178],[.234,.093,.089],[.254,.024,.044]],
+    [0,0,0],color,"fur",{around:37});
+  for(const side of [-1,1])eye(head,side*.143,.034,-.171,.391,"#754167",{white:true,turn:-side*.40});
+  const beak=joint(head,0,-.063,-.192);beak.rotation.x=-1.67;
+  model(beak,"garden-petal-beak",[[0,.126,.075],[.100,.103,.058],[.178,.060,.030],[.220,.007,.006]],
+    [0,0,0],detail,"glaze",{around:29});
+  for(let i=0;i<5;i++) {
+    const plume=joint(head,(i-2)*.047,.173,.052+Math.abs(i-2)*.019);plume.rotation.set(.73,0,-(i-2)*.42);
+    model(plume,"garden-flower-plume",[[0,.031,.023],[.089,.051,.027],[.178,.093,.030],[.252,.074,.033],[.302,.007,.007]],
+      [0,0,0],i%2?pale:detail,"fur",{around:22});
+  }
+  const tail=groups.tail;tail.position.set(0,.704,.484);
+  for(let i=0;i<6;i++) {
+    const feather=joint(tail,(i-2.5)*.054,0,.11);feather.rotation.set(1.02,0,-(i-2.5)*.39);
+    feather.scale.y=.80+.31*Math.sin(i/5*PI);
+    model(feather,"garden-splayed-tail",[[0,.048,.029],[.230,.091,.044],[.482,.114,.047,0,.033],[.717,.142,.059,0,.049],
+      [.968,.123,.065,0,.104],[1.159,.072,.034,0,.167],[1.275,.006,.005,0,.152]],
+      [0,0,0],i%2?"#d88d9a":"#9c729c","fur",{around:27});
+    swell(feather,[0,.938,-.012],[.123,.199,.029],i%2?"#e7ae8c":"#c89ab5","fur");
+  }
+}

@@ -254,6 +254,45 @@ function elementalPieces(parent) {
   };
 }
 
+export function guardWard(parent) {
+  const mesh=new T.Mesh(new T.SphereGeometry(1,48,28),new T.ShaderMaterial({
+    side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
+    uniforms:{tint:{value:new T.Color()},time:{value:0},power:{value:0}},
+    vertexShader:`varying vec2 wardUV;varying vec3 surfaceNormal,eye;
+      void main(){
+        wardUV=uv;vec4 view=modelViewMatrix*vec4(position,1.);
+        surfaceNormal=normalize(normalMatrix*normal);eye=normalize(-view.xyz);
+        gl_Position=projectionMatrix*view;
+      }`,
+    fragmentShader:`varying vec2 wardUV;varying vec3 surfaceNormal,eye;
+      uniform vec3 tint;uniform float time,power;
+      void main(){
+        vec2 uv=wardUV;
+        float fresnel=pow(1.-abs(dot(normalize(surfaceNormal),normalize(eye))),3.6);
+        float arc=1.-smoothstep(.004,.035,abs(fract(uv.y*4.8-time*.45+uv.x*.22)-.52));
+        float panel=pow(abs(sin((uv.x+.5*uv.y)*49.)),22.);
+        float pulse=smoothstep(.08,.36,uv.y)*(1.-smoothstep(.76,.96,uv.y));
+        gl_FragColor=vec4(tint,mix(.015,.59,fresnel)*power*pulse+arc*panel*power*.23);
+        #include <colorspace_fragment>
+      }`
+  }));
+  mesh.visible=false;mesh.renderOrder=4;parent.add(mesh);
+  let power=0;
+  return {
+    hide(){power=0;mesh.visible=false;},
+    draw(active,target,floor,radius,tint,frame){
+      power=blend(power,Number(active),frame.still?1:Math.min(1,frame.dt*(active?5.6:9.1)));
+      mesh.visible=power>.014;
+      if(!mesh.visible)return;
+      mesh.position.set(target[0],floor+radius*.79,target[2]);
+      mesh.scale.set(radius,radius*.94,radius*.78);
+      mesh.material.uniforms.tint.value.set(tint);
+      mesh.material.uniforms.time.value=frame.still?0:frame.time;
+      mesh.material.uniforms.power.value=power;
+    }
+  };
+}
+
 export function battleSpectacle(parent) {
   const arrows=Array.from({length:4},()=>ribbon(parent));
   const current=currentMesh(parent);

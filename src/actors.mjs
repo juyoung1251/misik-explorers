@@ -1,6 +1,7 @@
 import * as T from "three";
 import { PI, blend, put, joint, tube, contact, smooth } from "./visual.mjs";
 import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn } from "./character-craft.mjs";
+import { forgeGuardian, marketGuardian, hornGuardian, gardenGuardian } from "./guardian-craft.mjs";
 
 function detail(root,shape,p,size,color,options) {
   return put(root,shape,...p,...size,color,options);
@@ -305,7 +306,7 @@ function expeditionDetails(key,spec,body,groups) {
         detail(wing,"jewel",[side*(.47+plume*.116),-.012,.30-plume*.044],[.22,.06,.52-plume*.064],plume%2?spec.pale:spec.detail,{turn:side*.45,finish:"skin"});
       }
     }
-  } else if(key==="jarCrab"||key==="gJangyard") {
+  } else if(key==="jarCrab") {
     const jar=joint(body,0,.72,.16);
     detail(jar,"orb",[0,.29,0],[.93,.82,.84],spec.color,{finish:"stone"});
     detail(jar,"disk",[0,.60,0],[.69,.095,.64],spec.detail,{finish:"metal"});
@@ -320,11 +321,6 @@ function expeditionDetails(key,spec,body,groups) {
       detail(groups.tail,"orb",[side*.135,.12,.35],[.19,.23,.73],spec.detail,{turn:side*.38,finish:"skin"});
       crystal(groups.head,[side*.19,.27,-.078],[.13,.30,.11],spec.pale,side*.31);
     }
-  } else if(key==="gRidge") {
-    for(let i=0;i<7;i++) {
-      const angle=i*PI/6;
-      crystal(groups.head,[Math.cos(angle)*.31,.10+Math.sin(angle)*.41,.08],[.14,.32,.13],i%2?spec.detail:spec.pale,angle);
-    }
   }
 }
 
@@ -335,12 +331,16 @@ export function creature(key,spec) {
   const air=["moth","bird","fish"].includes(spec.model);
   const long=["otter","rabbit","goat","regent"].includes(spec.model);
   const heavy=["crab","beetle","snail"].includes(spec.model);
-  const shadow=contact(root,key==="gForest"?2.05:heavy?1.41:1.12,key==="gForest"?1.4:1.00);
+  const shadow=contact(root,spec.guardian?2.05:heavy?1.41:1.12,spec.guardian?1.4:1.00);
   if(key==="gObservatory") starGuardian(body,spec,groups);
   else if(key==="gForest") sculptElder(body,groups);
   else if(key==="current") sculptOtter(body,groups);
-  else if(key==="pebble") sculptPebble(body,groups);
+  else if(["pebble","gPier","gJangyard"].includes(key)) sculptPebble(body,groups,key);
   else if(key==="acorn") sculptAcorn(body,groups);
+  else if(key==="gForge") forgeGuardian(body,groups);
+  else if(key==="gMarket") marketGuardian(body,groups);
+  else if(["gValley","gRidge"].includes(key)) hornGuardian(body,spec,groups,key==="gRidge");
+  else if(key==="gGarden") gardenGuardian(body,spec,groups);
   else if(long) pup(body,spec,key,groups);
   else if(heavy) crawler(body,spec,groups);
   else if(air) aerial(body,spec,groups);
@@ -350,24 +350,25 @@ export function creature(key,spec) {
   const crest=crystal(groups.head,[0,crestY,-.02],[.174,.245,.144],"#f1cf8e",.14);
   const crestAccent=detail(groups.head,"ring",[0,crestY-.07,-.02],[.31,.31,.28],spec.detail,{pitch:PI/2,finish:"metal"});
   const tailPitch=groups.tail.rotation.x;
-  let gait=0;
+  let gait=0,guardPose=0;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
-    charge=0,recover=0,twist=0,applause=0}) {
+    charge=0,recover=0,twist=0,applause=0,guard=false}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
+    guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
     const breathing=still?0:Math.sin(time*2.9+x)*.032;
     const grow=level>=6?1.17:level>=3?1.08:1;
     root.position.set(x,y,z);
     root.rotation.y=turn;
     root.scale.setScalar(scale*grow);
-    const hover=air?.18+breathing*1.9:stage*.07;
-    body.position.y=hover+jump+(still?0:Math.abs(Math.sin(phase))*gait*.087)+breathing*.38-charge*.13+applause*.10;
+    const hover=air?.18+breathing*1.9+Math.max(0,strike)*.13:stage*.07;
+    body.position.y=hover+jump+(still?0:Math.abs(Math.sin(phase))*gait*.087)+breathing*.38-charge*.13-guardPose*.08+applause*.10;
     body.position.z=-strike*.18+charge*.11;
-    body.rotation.x=strike*.22-hurt*.26-charge*.13+recover*.10;
+    body.rotation.x=strike*.22-hurt*.26-charge*.13+recover*.10+guardPose*.13;
     body.rotation.y=twist*.30;
     body.rotation.z=hurt*(still?.02:Math.sin(time*47)*.14)+twist*.19;
     body.scale.set(1+breathing*.4+charge*.072,1+breathing-strike*.075-charge*.116,1+strike*.09);
-    groups.head.rotation.x=-strike*.24+hurt*.23-charge*.10+applause*-.15;
+    groups.head.rotation.x=-strike*.24+hurt*.23-charge*.10-guardPose*.21+applause*-.15;
     groups.head.rotation.y=twist*.20;
     groups.tail.rotation.y=still?0:Math.sin(time*4.2)*(.12+gait*.20)+twist*.37;
     groups.tail.rotation.x=tailPitch+hurt*.33-strike*.33+charge*.09;
@@ -375,15 +376,18 @@ export function creature(key,spec) {
       groups.legs[i].rotation.x=still?0:Math.sin(phase+i*PI)*gait*.51+(i%2?.33:-.26)*strike-hurt*.12;
     }
     for(let i=0;i<groups.wings.length;i++) {
-      groups.wings[i].rotation.z=(i?1:-1)*(still?.13: .13+Math.sin(time*(spec.model==="moth"?15:10))*(.21+gait*.24));
+      const side=i?1:-1,theater=spec.guardian?1:0;
+      const flutter=still?0:Math.sin(time*(spec.model==="moth"?12:9))*(.21+gait*.24+theater*strike*.12);
+      groups.wings[i].rotation.z=side*(.13+flutter+theater*(guardPose*.69-charge*.27+strike*.32));
+      groups.wings[i].rotation.y=side*theater*(.048+guardPose*.25+recover*.32);
     }
     for(let i=0;i<groups.ears.length;i++) {
       groups.ears[i].rotation.x=still?0:Math.sin(time*3.9+i)*.09+gait*.16+recover*.21-hurt*.32;
     }
     for(let i=0;i<groups.arms.length;i++) {
       const side=i%2?1:-1;
-      groups.arms[i].rotation.set(-strike*(i?.68:1.12)-applause*.52+charge*.32+hurt*.36,
-        twist*side*.31,side*(.33+strike*(i?.63:.39)+applause*.62+hurt*.26-charge*.19));
+      groups.arms[i].rotation.set(-strike*(i?.68:1.12)-applause*.52+charge*.32+hurt*.36-guardPose*.58,
+        side*(twist*.31+guardPose*.25),side*(.33+strike*(i?.63:.39)+applause*.62+hurt*.26-charge*.19-guardPose*.32));
     }
     if(groups.crown)groups.crown.rotation.x=(key==="gForest"?.24:0)+strike*.051-hurt*.107+recover*.042+(still?0:breathing*.72);
     groups.claws?.forEach((thumb,i)=>{

@@ -113,7 +113,7 @@ const battle = createBattle(state, {
     }
   },
   effect: cueEffect,
-  impact: () => fx?.amount && time-fx.time < 1.08 ? fx : null,
+  impact: () => fx?.amount && time-fx.time < 1.08 ? {...fx,wait:fx.delay-(time-fx.time)*1000} : null,
   sound: effect => music.play(effect)
 });
 const learning = createLearning(state, { save, toast, open: openPanel, panel: () => panelMode });
@@ -170,6 +170,19 @@ function advanceBattle() {
     if(queuedTurn===cast)queuedTurn=null;
     if(state.battle===match&&fx===cast)battle.advance();
   },remaining);
+}
+
+function finishImpactHealth() {
+  if(!state.battle || !fx?.amount || fx.healthSettled || (time-fx.time)*1000<fx.delay)return;
+  const target=fx.side==="enemy"?"friend":"enemy";
+  const health=gameRoot.querySelector(`.battler.${target} [data-health-at-impact]`);
+  const meter=health?.parentElement.querySelector("[aria-valuenow]");
+  if(meter){
+    meter.setAttribute("aria-valuenow",health.dataset.healthAtImpact);
+    health.textContent=`${health.dataset.healthAtImpact} / ${meter.getAttribute("aria-valuemax")}`;
+    delete health.dataset.healthAtImpact;
+  }
+  fx.healthSettled=true;
 }
 
 function createSoundtrack() {
@@ -987,6 +1000,7 @@ function loop(now) {
   const interval = Math.max(0, time - before);
   const dt = Math.min(.045, interval);
   before = time;
+  finishImpactHealth();
   if (!panelMode && !state.battle && state.active) {
     walk(dt);
     updateFauna(dt);

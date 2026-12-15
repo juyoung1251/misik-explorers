@@ -260,14 +260,16 @@ function createBattle(state, io) {
     const recent = io.impact();
     const hit = recent?.side === (kind === "friend" ? "enemy" : "friend");
     const remaining = health/max*100;
-    const before = hit ? Math.min(max,health+recent.amount)/max*100 : remaining;
+    const previous = hit ? Math.min(max,health+recent.amount) : health;
+    const waiting = hit && recent.wait > 0;
+    const displayed = waiting ? previous : health;
     const portrait = key === "gCastle" ? `<img src="assets/castle-regent.png" alt="" class="regent-icon">` : spriteMarkup(key);
     return `<div class="battler ${kind}">${portrait}<div class="battler-body">
       <div class="battler-top"><strong>${html(name)}</strong><span class="level">${html(level)}</span></div>
       <div class="meter-line"><span>HP</span><div class="meter${hit ? " meter-hit" : ""}${remaining <= 25 ? " low" : ""}" role="progressbar"
-        aria-label="${html(name)} 체력" aria-valuenow="${health}" aria-valuemax="${max}"
-        style="--health:${remaining}%;--before:${before}%;--hit-wait:${hit?recent.delay:0}ms"><i></i></div></div>
-      <small>${health} / ${max}</small></div></div>`;
+        aria-label="${html(name)} 체력" aria-valuenow="${displayed}" aria-valuemax="${max}"
+        style="--health:${remaining}%;--before:${previous/max*100}%;--hit-wait:${hit?recent.wait:0}ms"><i></i></div></div>
+      <small${waiting ? ` data-health-at-impact="${health}"` : ""}>${displayed} / ${max}</small></div></div>`;
   }
 
   function deck() {

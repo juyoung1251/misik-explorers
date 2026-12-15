@@ -69,7 +69,7 @@ function paintTexture(kind) {
 }
 
 let sharedTextures;
-function forestTextures() {
+export function forestTextures() {
   if(sharedTextures)return sharedTextures;
   const tiles={bark:paintTexture("bark"),stone:paintTexture("soil"),soil:paintTexture("soil"),moss:paintTexture("soil")};
   const raw=new Image();

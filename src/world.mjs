@@ -4,13 +4,22 @@ import { ART, heightAt, dreamSky, outdoor, palace, cloudBank } from "./landscape
 import { explorer, creature, vanish } from "./actors.mjs";
 import { buildObservatory, COURT_FLOOR, COURT_Z } from "./observatory.mjs";
 import { buildDewForest, DEW_ENCOUNTER_Z } from "./dew-forest.mjs";
-import { battleSpectacle, combatPose } from "./battle-visuals.mjs";
+import { battleSpectacle, combatPose, guardWard } from "./battle-visuals.mjs";
 import { sceneFinish } from "./scene-finish.mjs";
 
 export { impactDelay } from "./battle-visuals.mjs";
 
 const STEPS = ["auto","high","light"];
 const vector=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+const guardianScenes={
+  forge:{distance:7.62,rise:2.63,aim:1.31,lens:40,size:1.49,center:.68,ward:1.84,light:"#ffae68"},
+  pier:{distance:7.31,rise:2.50,aim:1.27,lens:40,size:1.54,center:.76,ward:1.89,light:"#9bdee0"},
+  market:{distance:8.59,rise:2.79,aim:1.61,lens:40,size:1.45,center:.77,ward:2.14,light:"#f0a0b7"},
+  valley:{distance:8.23,rise:2.98,aim:1.94,lens:40,size:1.47,center:1.06,ward:2.06,light:"#b0e8dc"},
+  garden:{distance:8.04,rise:2.87,aim:1.62,lens:41,size:1.47,center:.94,ward:1.93,light:"#eed5a6"},
+  ridge:{distance:8.47,rise:3.10,aim:1.94,lens:41,size:1.45,center:1.06,ward:2.03,light:"#ffe2a8"},
+  jangyard:{distance:8.09,rise:2.87,aim:1.58,lens:41,size:1.54,center:.89,ward:1.98,light:"#f1b694"}
+};
 
 function newGlass() {
   const material=new T.ShaderMaterial({
@@ -103,7 +112,7 @@ export function createScene(canvas, worldData) {
   let field,art,staticRoot,arenaRoot,sky,clouds,environment,arenaEnvironment,starCourt;
   let doorMeshes=[],markers=[],clocks=[],wildActors=new Map(),starterActors=[];
   let battleKey="", fightActors=[], duelDecks=[], duelTokens=[], footprints=[];
-  let view,look,door=0,currentMode="",size=[0,0,0],drawIndex=0;
+  let view,look,door=0,currentMode="",size=[0,0,0],drawIndex=0,paintedEncounter="";
   let quality="auto",scaleFactor=1,avgInterval=.0165,overBudget=0,stableTime=0,shadowMode="";
   let lost=false;
   let onContextLost=null;
@@ -111,6 +120,7 @@ export function createScene(canvas, worldData) {
   const ambientParticles=new T.Group();
   const dust=new T.Group();
   const spectacle=battleSpectacle(ambientParticles);
+  const ward=guardWard(ambientParticles);
   scene.add(ambientParticles,dust);
   const dustMat=new T.MeshBasicMaterial({color:"#ffdab0",transparent:true,opacity:.64,depthWrite:false,toneMapped:false});
   const mistMat=new T.MeshBasicMaterial({color:"#dff1e4",transparent:true,opacity:.21,depthWrite:false});
@@ -417,7 +427,7 @@ export function createScene(canvas, worldData) {
     }
     duelDecks=[];
     duelTokens=[];
-    const naturalStage=fight.expedition==="observatory"||field.id==="forest";
+    const naturalStage=fight.expedition==="observatory"||field.id==="forest"||fight.guardian&&guardianScenes[field.id];
     for(let i=0;i<2&&!naturalStage;i++) {
       const plate=joint(scene);
       put(plate,"disk",0,.039,0,3.97,.09,2.91,arenaGold,{cast:false});
@@ -443,6 +453,7 @@ export function createScene(canvas, worldData) {
     [...duelDecks,...duelTokens].forEach(dropGroup);
     fightActors=[];duelDecks=[];duelTokens=[];
     spectacle.clear();
+    ward.hide();
   }
 
   function battleActors(frame) {
@@ -454,6 +465,7 @@ export function createScene(canvas, worldData) {
     const arena=field.id==="castle";
     const observatory=f.expedition==="observatory";
     const forest=field.id==="forest"&&f.guardian;
+    const theater=f.guardian?guardianScenes[field.id]:null;
     const x=observatory||forest?0:f.origin.x,z=observatory?COURT_Z:forest?DEW_ENCOUNTER_Z:f.origin.z;
     const pose=combatPose(frame.fx,frame.time,frame.still);
     const effect=frame.fx?.effect;
@@ -471,10 +483,10 @@ export function createScene(canvas, worldData) {
     const arcA=az+zAxis*deltaA,arcB=bz+zAxis*deltaB;
     duelDecks[0]?.position.set(ax,ground,az);
     duelDecks[1]?.position.set(bx,ground,bz);
-    const natural=field.id==="forest";
+    const natural=field.id==="forest"||theater;
     const footA=natural?fieldHeight(movedA,arcA)+.024:feet, footB=natural?fieldHeight(movedB,arcB)+.024:feet;
-    const friendlyScale=forest?1.63:observatory?1.45:1.25;
-    const enemyScale=observatory?1.59:forest?1.66:f.castle?1.50:f.guardian?1.40:1.20;
+    const friendlyScale=forest?1.63:theater?1.52:observatory?1.45:1.25;
+    const enemyScale=theater?.size??(observatory?1.59:forest?1.66:f.castle?1.50:f.guardian?1.40:1.20);
     const animation={time:frame.time,dt:frame.dt,still:frame.still};
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist};
     fightActors[0].update({
@@ -483,12 +495,12 @@ export function createScene(canvas, worldData) {
     });
     fightActors[1].update({
       ...animation,x:movedB,y:footB,z:arcB,turn:observatory?2.02:forest?2.14:1.95,scale:enemyScale,stage:castleStage,
-      ...(hostile?acting:{hurt:pose.hurt})
+      guard:f.guard,...(hostile?acting:{hurt:pose.hurt})
     });
     hero.root.visible=!arena;
     if(!arena) {
-      const hx=x-(observatory?4.32:forest?3.22:4.05),hz=z+(observatory?2.55:forest?2.57:1.68);
-      hero.update({x:hx,y:observatory?feet:fieldHeight(hx,hz),z:hz,turn:forest?-.96:-1.11,
+      const hx=x-(observatory?4.32:forest?3.22:theater?3.42:4.05),hz=z+(observatory?2.55:forest?2.57:theater?2.16:1.68);
+      hero.update({x:hx,y:observatory?feet:fieldHeight(hx,hz),z:hz,turn:forest||theater?-.96:-1.11,
         ...animation,ready:true,command:hostile?0:Math.max(pose.charge*.55,pose.strike),brace:hostile?pose.hurt:0});
     }
     for(let i=0;i<duelTokens.length;i++) {
@@ -512,10 +524,15 @@ export function createScene(canvas, worldData) {
       hue.position.set(bx-.2,feet+2.5,bz+.08);
       hue.color.set(stance.ink);
       hue.intensity=25+f.seal*3+pose.contact*15;
+    } else if(theater) {
+      hue.position.set(bx-.58,footB+2.1,bz-.49);
+      hue.color.set(theater.light);
+      hue.intensity=30+pose.contact*15+Number(f.guard)*14;
     }
     const A=[movedA,footA+(frame.friend.key==="current"?.92:.76)*friendlyScale+pose.lift*(hostile?0:1),arcA];
-    const B=[movedB,footB+(f.enemy==="gForest"?1.09:f.enemy==="gObservatory"?1.12:.75)*enemyScale+pose.lift*(hostile?1:0),arcB];
-    return {castleStage,pose,hostile,observatory,forest,A,B,footA,footB};
+    const B=[movedB,footB+(theater?.center??(f.enemy==="gForest"?1.09:f.enemy==="gObservatory"?1.12:.75))*enemyScale+pose.lift*(hostile?1:0),arcB];
+    ward.draw(f.guard,B,footB,theater?.ward??(forest?2.1:1.7),theater?.light??"#dfe99a",frame);
+    return {castleStage,pose,hostile,observatory,forest,theater,A,B,footA,footB};
   }
 
   function cameraFrame(frame,isDuel) {
@@ -528,7 +545,7 @@ export function createScene(canvas, worldData) {
     const mode=frame.battle?"battle":frame.story?frame.story:frame.intro?"intro":"field";
     const changed=mode!==currentMode;
     currentMode=mode;
-    const desiredFov=isDuel?.forest?(portrait?53:37):isDuel?.observatory?(portrait?53:40):portrait?58:mode==="battle"?43:mode==="field"?55:49;
+    const desiredFov=isDuel?.forest?(portrait?53:37):isDuel?.observatory?(portrait?53:40):isDuel?.theater?(portrait?53:isDuel.theater.lens):portrait?58:mode==="battle"?43:mode==="field"?55:49;
     if(Math.abs(camera.fov-desiredFov)>.10) {
       camera.fov=blend(camera.fov,desiredFov,Math.min(1,frame.dt*5));
       camera.updateProjectionMatrix();
@@ -542,6 +559,12 @@ export function createScene(canvas, worldData) {
       const wobble=frame.still?0:isDuel.pose.contact*.11*Math.sin(frame.time*63);
       desired.set((portrait?-1.81:-2.28)+wobble,portrait?4.07:2.75,DEW_ENCOUNTER_Z+(portrait?9.94:6.60));
       focus.set((portrait?.02:.20)+wobble,portrait?1.42:1.59,DEW_ENCOUNTER_Z-.82);
+    } else if(isDuel?.theater) {
+      const {theater,pose,footA,footB}=isDuel;
+      const ground=(footA+footB)*.5;
+      const wobble=frame.still?0:pose.contact*.08*Math.sin(frame.time*59);
+      desired.set(x-2.06+wobble,ground+theater.rise+(portrait?.86:0),z+theater.distance+(portrait?2.13:0));
+      focus.set(x+.22+wobble,ground+theater.aim,z-.65);
     } else if(frame.battle) {
       const stage=isDuel?.castleStage??0;
       const wobble=frame.still?0:(isDuel?.pose.contact??0)*.087*Math.sin(frame.time*73);
@@ -637,11 +660,12 @@ export function createScene(canvas, worldData) {
     sunlight.target.position.set(x,0,z-3.5);
     if(quality==="auto"&&drawIndex%2===0)gl.shadowMap.needsUpdate=true;
     finish.draw(scene,camera,quality,scaleFactor,field.id==="forest");
+    paintedEncounter=frame.battle?.enemy??"";
   }
 
   return {setField,draw,qualitySet,available:true,modern:true,
     onContextLost(callback){onContextLost=callback;},
     get hasRoseGlass(){return glass.ready;},
-    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,woodlandAtlas:environment?.hasWoodlandAtlas??false,frameTime:avgInterval};}
+    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,woodlandAtlas:environment?.hasWoodlandAtlas??false,frameTime:avgInterval};}
   };
 }

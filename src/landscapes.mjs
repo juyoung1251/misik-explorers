@@ -1,7 +1,7 @@
 import * as T from "three";
 import { TAU, PI, smooth, mat, put, joint, batches, seeded } from "./visual.mjs";
 import { courtBlend, COURT_FLOOR } from "./observatory.mjs";
-import { forestHeight } from "./dew-forest.mjs";
+import { forestHeight, forestTextures } from "./dew-forest.mjs";
 
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
@@ -75,7 +75,7 @@ function earth(group, field, art) {
   const mesh=new T.PlaneGeometry(160,150,100,96);
   mesh.rotateX(-PI/2);
   mesh.translate(0,0,-22);
-  const pos=mesh.getAttribute("position");
+  const pos=mesh.getAttribute("position"),uv=mesh.getAttribute("uv"),pathTone=[];
   const tint=[];
   const dirt=new T.Color(art.stone);
   const base=new T.Color(art.ground);
@@ -90,12 +90,31 @@ function earth(group, field, art) {
     const value=.55+.16*Math.sin(x*.53+z*.39)+.14*Math.cos(x*.22-z*.73)+.05*Math.sin(x*2.93+z*2.18);
     const color=base.clone().lerp(value>.53?light:shade,Math.abs(value-.53)*.64).lerp(dirt,Math.max(route*.93,other));
     tint.push(color.r,color.g,color.b);
+    uv.setXY(i,x*.32,z*.32);
+    pathTone.push(Math.max(route,other));
   }
   mesh.setAttribute("color",new T.Float32BufferAttribute(tint,3));
+  mesh.setAttribute("pathTone",new T.Float32BufferAttribute(pathTone,1));
   mesh.computeVertexNormals();
-  const material=mat("#ffffff","stone").clone();
-  material.vertexColors=true;
-  material.map=null;
+  const {moss,soil,stone}=forestTextures();
+  const rockFloor=["forge","pier","market","jangyard","observatory"].includes(field.id);
+  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:rockFloor?stone:soil,bumpScale:.043});
+  material.customProgramCacheKey=()=>"layered-earth";
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.earthUnder={value:rockFloor?stone:moss};
+    shader.uniforms.earthTrail={value:soil};
+    shader.vertexShader="varying vec2 earthUV; varying float earthPath; attribute float pathTone;\n"+
+      shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nearthUV=uv; earthPath=pathTone;");
+    shader.fragmentShader="varying vec2 earthUV; varying float earthPath; uniform sampler2D earthUnder,earthTrail;\n"+
+      shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+        vec2 uvGround=earthUV+vec2(.13*sin(earthUV.y*.79),.091*cos(earthUV.x*.84));
+        vec3 under=texture2D(earthUnder,uvGround).rgb;
+        vec3 dirt=texture2D(earthTrail,uvGround*1.27).rgb;
+        vec3 land=mix(under*1.21,dirt,smoothstep(.11,.91,earthPath));
+        float grainColor=dot(land,vec3(.29,.57,.14));
+        diffuseColor.rgb*=mix(.68,1.31,smoothstep(.07,.34,grainColor));
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.56+land*.64,.45);`);
+  };
   const ground=new T.Mesh(mesh,material);
   ground.receiveShadow=true;
   ground.userData={geometry:true,material:true};
@@ -111,9 +130,14 @@ function water(group,x,y,z,w,d,palette) {
     fragmentShader:[
       "uniform float time;uniform vec3 base;uniform vec3 foam;varying vec2 t;varying vec3 pWorld;",
       "void main(){vec2 p=pWorld.xz;float wave=sin(p.x*1.16+p.y*2.2+sin(p.x*2.0-time*.62)*.62-time*1.2);",
-      "float peaks=smoothstep(.82,1.0,wave)*smoothstep(.27,.70,sin(p.x*1.84-p.y*.52+time*.69));",
-      "float edges=smoothstep(.445,.498,distance(t,vec2(.5)));float s=sin(p.y*.59+p.x*.33-time*.42)*.13+.28;",
-      "vec3 c=mix(base,foam,s+peaks*.33+edges*.25);gl_FragColor=vec4(c,1.);",
+      "float ruffle=cos(p.x*5.7-p.y*2.11+time*1.43),fold=sin(p.x*2.6+p.y*7.98-time*.63);",
+      "vec3 n=normalize(vec3(.071*wave+.041*ruffle,1.,.061*fold-.034*wave));vec3 view=normalize(cameraPosition-pWorld);",
+      "float fresnel=pow(1.-abs(dot(n,view)),3.8);vec3 r=reflect(-view,n);",
+      "float peaks=smoothstep(.62,1.0,wave*ruffle)*smoothstep(.27,.70,sin(p.x*1.84-p.y*.52+time*.69));",
+      "float distanceToEdge=distance(t,vec2(.5));float edges=smoothstep(.458,.506,distanceToEdge+wave*.008);",
+      "float lace=smoothstep(.51,.94,fold*wave)*smoothstep(.397,.50,distanceToEdge);",
+      "float specular=pow(max(.0,dot(r,normalize(vec3(-.41,.69,-.51)))),38.);",
+      "vec3 c=mix(base,foam,.21+fresnel*.53+peaks*.23+edges*.15);c+=foam*lace*.18+vec3(.81,.72,.54)*specular*.72;gl_FragColor=vec4(c,1.);",
       "#include <tonemapping_fragment>",
       "#include <colorspace_fragment>",
       "}"
@@ -362,22 +386,68 @@ export function outdoor(root,field,art) {
     add("bowl",21,.33,-9,2.30,.62,5.0,"#8b5d59",{finish:"wood"});
     add("trunk",21,1.85,-9,.12,2.86,.14,"#775947",{finish:"wood"});
     add("dart",21,1.0,-9.81,1.0,2.07,2.12,"#ead5a0",{turn:PI/2,finish:"herb",shadow:false});
+    for(const side of [-1,1]) {
+      const x=-2+side*6.1,z=-16.7+side*.85;
+      for(let i=0;i<8;i++){
+        const px=x+(rand()-.5)*3.2,pz=z+(rand()-.5)*3.7,s=.42+rand()*1.54;
+        add("rock",px,heightAt(field,px,pz)+s*.22,pz,s*1.35,s*.85,s*1.10,i%3?"#6c8a8d":"#66827b",{turn:rand()*TAU,finish:"stone"});
+      }
+      for(let i=0;i<5;i++) {
+        const px=x+i*.51*side,h=heightAt(field,px,z);
+        add("trunk",px,h+.97,z,.27,1.96,.27,"#765e52",{finish:"wood"});
+        add("disk",px,h+1.66,z,.31,.11,.31,"#bca68b",{finish:"fabric"});
+      }
+      lamp(add,field,art,x-side*.36,z+.66);
+    }
   } else if(field.id==="market") {
-    for(const z of [-2,-6.7,-10.8]) for(let i=0;i<11;i++) {
-      const x=(i-5)*.85,y=3.99-Math.cos((i-5)*.28)*.6;
+    for(const z of [-2,-6.7,-10.8,-15.8,-19.7]) for(let i=0;i<11;i++) {
+      const x=(i-5)*.85,y=3.99-Math.cos((i-5)*.28)*.60;
       add("sphere",x,y,z,.225,.29,.229,i%2?"#f5b976":"#ffca88",{finish:"glow",shadow:false});
       add("roof",x,y+.175,z,.235,.073,.238,"#82475b",{turn:PI*.25});
+    }
+    for(const [x,z] of [[-4.7,-16.8],[5.1,-17.5],[-6.9,-21.4],[7.5,-22.2]]) {
+      architecture(add,field,art,x,z,"stall",1.15);
+      const base=heightAt(field,x,z);
+      for(const side of [-1,1]) {
+        add("trunk",x+side*1.88,base+1.98,z,.095,3.97,.10,"#724454",{finish:"wood"});
+        add("sphere",x+side*1.88,base+2.96,z+.23,.255,.429,.29,"#ffb57b",{finish:"glow",shadow:false});
+      }
     }
   } else if(field.id==="garden") {
     for(let i=0;i<10;i++) {
       const a=i*TAU/10;
       petals(add,field,Math.cos(a)*4.72,-12+Math.sin(a)*3.3,rand,i%2?"#eba1a7":"#edd093",8);
     }
+    for(const side of [-1,1]) for(let i=0;i<5;i++) {
+      const x=side*(3.43+i*.57),z=-17.8-i*.65,s=.58+rand()*.34;
+      petals(add,field,x,z,rand,i%2?"#eeafc4":"#f3c69e",19);
+      const y=heightAt(field,x,z);
+      add("disk",x,y+.06,z,s,.19,s,"#8b8178",{finish:"stone"});
+      add("trunk",x,y+.23,z,s*.62,.43,s*.62,"#b0a296",{finish:"stone"});
+      if(i%2===0)tree(add,field,art,x+side*.94,z-.66,4.32+rand()*1.47,i%3?"#d494b4":"#bc7c9c","oak",rand()*TAU);
+    }
   } else if(field.id==="forge") {
     for(const vent of field.steam) {
       add("box",0,heightAt(field,0,vent.z)+.025,vent.z,4.51,.10,.61,"#686461",{finish:"metal"});
       for(let i=0;i<13;i++) add("box",(i-6)*.33,.129,vent.z,.118,.075,.50,"#a5927a",{finish:"metal"});
       landmarks.push({kind:"steam",x:vent.x,z:vent.z,y:heightAt(field,vent.x,vent.z)});
+    }
+    for(const [x,z,scale] of [[-3.65,-18.9,1.35],[6.03,-19.67,1.24],[8.16,-23.11,.99]]) {
+      architecture(add,field,art,x,z,"forge",scale);
+      const y=heightAt(field,x,z);
+      for(let i=0;i<3;i++) {
+        const px=x+(i-1)*.67;
+        add("bowl",px,y+.22,z+2.36,.54,.47,.52,"#866050",{finish:"metal"});
+        add("disk",px,y+.45,z+2.36,.41,.038,.41,"#ef9d5e",{finish:"glow",shadow:false});
+      }
+      lamp(add,field,art,x-1.62,z+2.21);
+    }
+  } else if(field.id==="valley") {
+    for(let i=0;i<11;i++) {
+      const z=-19.3-(i%3)*2.18,x=-11.5+i*1.10;
+      const y=heightAt(field,x,z),height=2.13+rand()*3.07;
+      add("rock",x,y+height*.21,z,1.83+rand()*.76,height,1.58+rand()*1.10,i%3?"#728b83":"#8d9c8b",{finish:"stone",turn:rand()*TAU});
+      if(i%2===0)tree(add,field,art,x-1.0,z-.65,3.56+rand()*1.72,"#678f6c","fir",rand()*TAU);
     }
   } else if(field.id==="ridge") {
     for(let i=0;i<12;i++) {
