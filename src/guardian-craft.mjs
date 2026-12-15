@@ -9,16 +9,34 @@ function copperTint(out,a,y) {
 }
 
 export function forgeGuardian(body,groups) {
-  const iron="#583f43",bronze="#b7754e",trim="#dba262",heat="#e9774a";
+  const iron="#49363c",bronze="#ab7050",trim="#dfa961",heat="#f9854c";
+  const hot=paint("ember",heat).clone();
+  const furnace=groups.forge={plates:[],hammers:[],hot};
+  const expression=groups.expression={eyes:[],brows:[]};
   model(body,"forge-forged-thorax",[[.15,.034,.16],[.237,.40,.475],[.363,.53,.679],[.555,.58,.682],
     [.711,.51,.589],[.803,.355,.423],[.835,.04,.089]],[0,0,.14],iron,"stone",{around:44});
+  model(body,"forge-under-plate-casing",[[.46,.324,.43],[.54,.377,.569],[.704,.388,.548],[.84,.23,.332],[.902,.04,.062]],
+    [0,0,.18],"#6a4942","brass",{around:38,deform:(a,y)=>1+.064*Math.cos(a*5+y*30)});
+  const forgeCore=put(body,"orb",0,.720,.17,.30,.39,.89,hot,{cast:false});
+  forgeCore.userData.material=true;
+  for(let i=0;i<6;i++) {
+    const z=-.25+i*.169;
+    put(body,"box",0,.753+Math.sin(i*.58)*.10,z,.58,.062,.072,paint("brass",i%2?trim:"#784c3d"),{tilt:i%2?.04:-.04});
+  }
   for(const side of [-1,1]) {
     const plate=joint(body,side*.206,.49,.31);plate.rotation.z=-side*.20;
+    furnace.plates.push({joint:plate,side});
     model(plate,"forge-hammered-elytron",[[.008,.141,.288], [.045,.29,.516], [.158,.349,.598],[.361,.319,.553],
       [.540,.235,.410],[.672,.090,.207],[.704,.016,.039]],
       [0,0,0],"#ffdfbb","brass",{tint:copperTint,around:48,deform:(a,y)=>1+.042*Math.cos(a*7+y*18)});
     stitch(plate,[[side*.23,.095,-.35],[side*.30,.195,-.19],[side*.32,.321,.13],[side*.233,.433,.31]],.025,trim,"brass");
     for(let i=0;i<4;i++)swell(plate,[side*(.269-.019*i),.16+i*.09,-.249+i*.138],[.072,.071,.067],i%2?trim:iron,"brass");
+    for(let i=0;i<4;i++) {
+      const vent=joint(plate,side*(.302-.012*i),.221+i*.037,-.125+i*.153);
+      vent.rotation.z=side*.46;vent.rotation.y=side*.13;
+      put(vent,"box",0,0,0,.086,.078,.104,paint("brass","#67483f"),{pitch:.13});
+      put(vent,"box",side*.044,.010,.004,.021,.046,.072,hot,{cast:false,pitch:.13});
+    }
     for(let i=0;i<3;i++) {
       const leg=joint(body,side*.438,.383,-.10+i*.31);groups.legs.push(leg);
       stitch(leg,[[0,0,0],[side*.22,.060,.046],[side*.34,-.011,.086],[side*.48,-.282,.065]],.077,bronze,"stone");
@@ -28,18 +46,27 @@ export function forgeGuardian(body,groups) {
     const claw=joint(body,side*.398,.56,-.368);groups.arms.push(claw);
     stitch(claw,[[0,0,.084],[side*.202,-.012,-.013],[side*.303,-.093,-.219]],.092,iron,"stone");
     const hammer=joint(claw,side*.325,-.084,-.277);hammer.rotation.x=-1.24;
+    const strikingFace=joint(hammer,0,.224,-.092);
+    furnace.hammers.push({arm:claw,hammer,tip:strikingFace,side});
     model(hammer,"forge-hammer-pincer",[[-.195,.061,.071],[-.144,.180,.145],[-.019,.213,.187],[.147,.167,.144],
       [.274,.088,.112],[.307,.028,.042]],[0,0,0],bronze,"brass",{around:40,deform:(a,y)=>1+.10*Math.cos(4*a+y*9)});
     stitch(hammer,[[side*.139,-.11,-.101],[side*.183,.058,-.086],[side*.111,.222,-.079]],.018,trim,"brass");
+    const cap=joint(hammer,0,.233,-.028);cap.rotation.x=-.10;
+    model(cap,"forge-hammer-face",[[.005,.153,.140],[.030,.187,.161],[.082,.18,.159],[.097,.139,.126]],
+      [0,0,0],"#7d5250","brass",{around:29,deform:(a,y)=>1+.107*Math.cos(a*4)});
+    for(const dx of [-.068,.071])swell(hammer,[dx,.16,-.142],[.028,.029,.032],trim,"brass");
   }
   const head=groups.head;head.position.set(0,.654,-.54);
+  groups.waterContact=joint(head,0,-.074,-.253);
   model(head,"forge-cinder-mask",[[-.247,.103,.095,0,-.029],[-.187,.27,.213],[-.039,.335,.271],
     [.139,.302,.210],[.229,.207,.152],[.248,.087,.059]],[0,0,0],bronze,"brass",{around:44});
   const brazier=joint(head,0,.048,-.240);
   swell(brazier,[0,0,0],[.184,.232,.085],iron,"stone");
-  for(let i=-2;i<=2;i++)stitch(brazier,[[i*.026,-.076,-.036],[i*.028,-.01,-.049],[i*.021,.057,-.032]],.007,heat,"ember");
+  for(let i=-2;i<=2;i++)put(brazier,"box",i*.028,-.006,-.042,.010,.134,.012,hot,{cast:false,tilt:i*.083});
   for(const side of [-1,1]) {
-    eye(head,side*.202,.041,-.207,.363,"#bf7832",{turn:-side*.36});
+    expression.eyes.push(eye(head,side*.202,.041,-.207,.42,"#bd7837",{turn:-side*.36}));
+    const brow=stitch(head,[[side*.111,.137,-.230],[side*.197,.148,-.238],[side*.265,.122,-.199]],.032,trim,"brass");
+    expression.brows.push(brow);
     const horn=joint(head,side*.225,.134,-.027);groups.ears.push(horn);
     stitch(horn,[[0,-.016,0],[side*.082,.156,-.035],[side*.107,.336,-.097],[side*.074,.421,-.191]],.043,trim,"brass");
     swell(horn,[side*.073,.421,-.198],[.103,.138,.098],"#ffb569","ember");

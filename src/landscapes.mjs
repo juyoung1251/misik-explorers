@@ -3,11 +3,12 @@ import { TAU, PI, smooth, mat, put, joint, batches, seeded } from "./visual.mjs"
 import { courtBlend, COURT_FLOOR } from "./observatory.mjs";
 import { forestHeight, forestTextures } from "./dew-forest.mjs";
 import { buildRiverGorge } from "./river-gorge.mjs";
+import { forgeCourt } from "./forge-court.mjs";
 
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
   forest:{sky:"#527789",horizon:"#476d7c",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#b1d8ea",fog:35.0,light:3.36,ambient:1.43},
-  forge:{sky:"#9c696e",horizon:"#ffcb9b",ground:"#a26c53",stone:"#bc9474",sun:"#ffd7a1",shade:"#b8a9d0",fog:64,light:2.75,ambient:1.63},
+  forge:{sky:"#855d67",horizon:"#e3ae93",ground:"#986957",stone:"#b59b82",sun:"#ffcf9b",shade:"#beb1ce",fog:56,light:2.85,ambient:1.52},
   pier:{sky:"#5bafce",horizon:"#ccecf0",ground:"#a2aa69",stone:"#d9bf88",sun:"#fff0d4",shade:"#9bd2ea",fog:77,light:2.75,ambient:1.95},
   market:{sky:"#383760",horizon:"#d78c8c",ground:"#70677b",stone:"#b39b87",sun:"#ffd79d",shade:"#9395da",fog:62,light:1.77,ambient:1.66},
   valley:{sky:"#7193ad",horizon:"#6d8a98",ground:"#728773",stone:"#9faba7",sun:"#ffe7bb",shade:"#a9d0e0",fog:46,light:2.67,ambient:1.71},
@@ -243,7 +244,9 @@ export function outdoor(root,field,art) {
   const obstacles=[];
   const landmarks=[];
   const gorge=field.id==="valley"?buildRiverGorge(root,(x,z)=>heightAt(field,x,z)):null;
+  const kiln=field.id==="forge"?forgeCourt(root,(x,z)=>heightAt(field,x,z),field.boss):null;
   if(gorge)waterClocks.push(gorge.time);
+  if(kiln)waterClocks.push(kiln.time);
   earth(root,field,art);
   for(let i=0;i<32&&!art.night;i++) {
     const x=-72+i*4.8+rand()*3;
@@ -259,7 +262,8 @@ export function outdoor(root,field,art) {
   }
   for(let i=0;i<2900;i++) {
     const x=(rand()-.5)*51,z=14-rand()*53;
-    if(trailDistance(field,x,z)<2.33 || (field.id==="pier"&&x>6.9) || (field.id==="observatory"&&Math.abs(x)<9.1&&z<-16)
+    if(trailDistance(field,x,z)<2.33 || (kiln&&Math.hypot((x-field.boss.x)*.81,(z-field.boss.z)*.91)<4.87)
+      || (field.id==="pier"&&x>6.9) || (field.id==="observatory"&&Math.abs(x)<9.1&&z<-16)
       || field.props.some(([kind,px,pz,w,d])=>kind==="pond"&&Math.abs(x-px)<w*.53&&Math.abs(z-pz)<d*.53)) continue;
     const y=heightAt(field,x,z);
     const base=(field.id==="forest"?1.30:field.id==="market"?.61:1)*(.10+rand()*.43);
@@ -430,7 +434,7 @@ export function outdoor(root,field,art) {
       for(let i=0;i<13;i++) add("box",(i-6)*.33,.129,vent.z,.118,.075,.50,"#a5927a",{finish:"metal"});
       landmarks.push({kind:"steam",x:vent.x,z:vent.z,y:heightAt(field,vent.x,vent.z)});
     }
-    for(const [x,z,scale] of [[-3.65,-18.9,1.35],[6.03,-19.67,1.24],[8.16,-23.11,.99]]) {
+    for(const [x,z,scale] of [[-9.31,-19.0,1.20],[8.55,-21.6,1.19],[11.32,-24.11,.96]]) {
       architecture(add,field,art,x,z,"forge",scale);
       const y=heightAt(field,x,z);
       for(let i=0;i<3;i++) {
@@ -448,7 +452,7 @@ export function outdoor(root,field,art) {
     for(const x of [-10.6,10.6]) lamp(add,field,art,x,-.39);
   }
   batch.flush();
-  return { waterClocks, obstacles, landmarks, update:gorge?.update };
+  return { waterClocks, obstacles, landmarks, update:gorge?.update??kiln?.update };
 }
 
 export function palace(root,layout,art,arena) {

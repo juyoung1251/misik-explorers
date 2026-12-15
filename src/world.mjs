@@ -13,7 +13,7 @@ export { impactDelay, followImpactDelay } from "./battle-visuals.mjs";
 const STEPS = ["auto","high","light"];
 const vector=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const guardianScenes={
-  forge:{distance:7.62,rise:2.63,aim:1.31,lens:40,size:1.49,center:.68,ward:1.84,light:"#ffae68"},
+  forge:{distance:8.18,rise:2.89,aim:1.51,lens:36.5,size:1.64,center:.76,ward:1.97,light:"#ffae68"},
   pier:{distance:7.31,rise:2.50,aim:1.27,lens:40,size:1.54,center:.76,ward:1.89,light:"#9bdee0"},
   market:{distance:8.59,rise:2.79,aim:1.61,lens:40,size:1.45,center:.77,ward:2.14,light:"#f0a0b7"},
   valley:{distance:8.23,rise:2.98,aim:1.94,lens:40,size:1.47,center:1.06,ward:2.06,light:"#b0e8dc"},
@@ -469,8 +469,10 @@ export function createScene(canvas, worldData) {
     const arena=field.id==="castle";
     const observatory=f.expedition==="observatory";
     const forest=field.id==="forest"&&f.guardian;
+    const forge=field.id==="forge"&&f.guardian;
     const theater=f.guardian?guardianScenes[field.id]:null;
-    const x=observatory||forest?0:f.origin.x,z=observatory?COURT_Z:forest?DEW_ENCOUNTER_Z:f.origin.z;
+    const x=observatory||forest?0:forge?field.boss.x:f.origin.x;
+    const z=observatory?COURT_Z:forest?DEW_ENCOUNTER_Z:forge?field.boss.z:f.origin.z;
     const pose=combatPose(frame.fx,frame.time,frame.still);
     const effect=frame.fx?.effect;
     const hostile=frame.fx?.side==="enemy";
@@ -505,7 +507,7 @@ export function createScene(canvas, worldData) {
       ...(hostile?receiving:acting),attention:f.phase==="question",applause:!frame.still&&f.phase==="won"?(.66+.34*Math.sin(frame.time*7.5)):0
     });
     fightActors[1].update({
-      ...animation,x:movedB,y:footB,z:arcB,turn:observatory?2.02:forest?2.14:1.95,scale:enemyScale,stage:castleStage,
+      ...animation,x:movedB,y:footB,z:arcB,turn:observatory?2.02:forest?2.14:forge?1.99:1.95,scale:enemyScale,stage:castleStage,
       guard:f.guard,...(hostile?acting:receiving)
     });
     hero.root.visible=!arena;
@@ -537,9 +539,9 @@ export function createScene(canvas, worldData) {
       hue.color.set(stance.ink);
       hue.intensity=25+f.seal*3+pose.contact*15;
     } else if(theater) {
-      hue.position.set(bx-.58,footB+2.1,bz-.49);
+      hue.position.set(bx-.58,footB+(forge?2.65:2.1),bz-.49);
       hue.color.set(theater.light);
-      hue.intensity=30+pose.contact*15+Number(f.guard)*14;
+      hue.intensity=30+pose.contact*15+Number(f.guard)*14+(forge&&pose.element==="forgeSlam"?pose.charge*11:0);
     }
     const A=[movedA,footA+(frame.friend.key==="current"?.92:.76)*friendlyScale+pose.lift*(hostile?0:1),arcA];
     const B=[movedB,footB+(theater?.center??(f.enemy==="gForest"?1.09:f.enemy==="gObservatory"?1.12:.75))*enemyScale+pose.lift*(hostile?1:0),arcB];
@@ -547,15 +549,21 @@ export function createScene(canvas, worldData) {
     const waterStart=liquid?fightActors[caster].waterAnchor(true,waterOrigin)?.toArray():null;
     const waterEnd=liquid?fightActors[receiver].waterAnchor(false,waterContact)?.toArray():null;
     const sockets=pose.live&&!frame.still?fightActors[caster].attackAnchors(pose.element,waterOrigin):null;
+    let strikeGround;
+    if(pose.element==="forgeSlam"&&sockets?.length===2) {
+      const [a,b]=sockets;
+      const x=(a[0]+b[0])*.5,z=(a[2]+b[2])*.5;
+      strikeGround=[x,fieldHeight(x,z)+.048,z];
+    }
     const wardRadius=theater?.ward??(forest?2.1:1.7);
     const breaking=!hostile&&!frame.still&&pose.element==="break"&&pose.age*1000<(frame.fx?.delay??0);
     ward.draw(f.guard||breaking,B,footB,wardRadius,theater?.light??"#dfe99a",frame);
-    return {castleStage,pose,hostile,observatory,forest,theater,A,B,footA,footB,wardRadius,waterStart,waterEnd,sockets};
+    return {castleStage,pose,hostile,observatory,forest,forge,theater,A,B,footA,footB,wardRadius,waterStart,waterEnd,sockets,strikeGround};
   }
 
   function cameraFrame(frame,isDuel) {
     const player=frame.player;
-    const {x,z}=frame.battle?.origin??player;
+    const {x,z}=isDuel?.forge?field.boss:frame.battle?.origin??player;
     const portrait=camera.aspect<(frame.battle?1.28:.84);
     const y=fieldHeight(player.x,player.z);
     const angle=frame.cameraYaw;
@@ -580,9 +588,10 @@ export function createScene(canvas, worldData) {
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;
-      const wobble=frame.still?0:pose.contact*.08*Math.sin(frame.time*59);
-      desired.set(x-2.06+wobble,ground+theater.rise+(portrait?.86:0),z+theater.distance+(portrait?2.13:0));
-      focus.set(x+.22+wobble,ground+theater.aim,z-.65);
+      const forge=isDuel.forge;
+      const wobble=frame.still?0:pose.contact*(forge?.14:.08)*Math.sin(frame.time*59);
+      desired.set(x-(forge?2.44:2.06)+wobble,ground+theater.rise+(portrait?.86:0),z+theater.distance+(portrait?2.13:0));
+      focus.set(x+(forge?.10:.22)+wobble,ground+theater.aim,z-.65);
     } else if(frame.battle) {
       const stage=isDuel?.castleStage??0;
       const wobble=frame.still?0:(isDuel?.pose.contact??0)*.087*Math.sin(frame.time*73);
@@ -670,9 +679,9 @@ export function createScene(canvas, worldData) {
     cameraFrame(frame,duel);
     let lens=null;
     if(duel) {
-      const {A,B,footA,footB,hostile,wardRadius,waterStart,waterEnd,sockets}=duel;
+      const {A,B,footA,footB,hostile,wardRadius,waterStart,waterEnd,sockets,strikeGround}=duel;
       spectacle.draw(frame.fx,duel.pose,waterStart??(hostile?B:A),waterEnd??(hostile?A:B),hostile?footB:footA,hostile?footA:footB,camera,
-        {still:frame.still,light:quality==="light"||scaleFactor<.77,wardRadius,contactAnchored:Boolean(waterEnd),sockets});
+        {still:frame.still,light:quality==="light"||scaleFactor<.77,wardRadius,contactAnchored:Boolean(waterEnd),sockets,strikeGround});
       camera.updateMatrixWorld();
       const actorDepth=-projected.set(...A).applyMatrix4(camera.matrixWorldInverse).z;
       const rivalDepth=-projected.set(...B).applyMatrix4(camera.matrixWorldInverse).z;
@@ -689,6 +698,7 @@ export function createScene(canvas, worldData) {
     }
     const {x,z}=frame.battle?.origin??frame.player;
     if(field.id==="forest") sunlight.position.set(x-8.3,22,z-8.8);
+    else if(field.id==="forge") sunlight.position.set(x-12,17,z-9.7);
     else sunlight.position.set(x-12,23,z+10);
     sunlight.target.position.set(x,0,z-3.5);
     if(quality==="auto"&&drawIndex%2===0)gl.shadowMap.needsUpdate=true;

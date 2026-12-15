@@ -218,11 +218,14 @@ function createBattle(state, io) {
     } else {
       const base = b.garden ? 6 + (b.seal % 3) : b.guardian ? (b.turns % 3 ? 12 : 18) : (b.turns % 3 ? 8 : 13);
       const damage = counterDamage(b, base, missed);
+      const forgeSlam = b.enemy === "gForge";
       player.hp = Math.max(0, player.hp - damage);
-      b.log = `${SPECIES[b.enemy].name}의 반격! 내 동료가 ${damage} 피해를 받았어요.`;
+      b.log = forgeSlam ? `황동 등껍질의 모루 내려치기! 내 동료가 ${damage} 피해를 받았어요.`
+        : `${SPECIES[b.enemy].name}의 반격! 내 동료가 ${damage} 피해를 받았어요.`;
       b.phase = player.hp > 0 ? "choose" : "lost";
-      io.effect("enemy", "hit", b.garden ? "#f2bbce" : "#ffc092", damage);
-      io.sound("hit");
+      const effect = forgeSlam ? "forgeSlam" : "hit";
+      io.effect("enemy", effect, b.garden ? "#f2bbce" : "#ffc092", damage);
+      io.sound(effect);
     }
     io.save();
     io.refresh();
@@ -334,9 +337,11 @@ function createBattle(state, io) {
 
     let content;
     if (b.phase === "choose") {
+      const counter = io.impact();
+      const windingUp = counter?.effect === "forgeSlam" && counter.pending > 0;
       content = `${bar}<h2 tabindex="-1" data-battle-focus>${b.reviewId ? "복습할 문제가 돌아왔어요" : trial?.name ?? "기술을 골라요"}</h2>
         ${trial ? `<p class="weakness-tip">${trial.tip}</p>` : ""}
-        <p>${html(b.log)}</p><div class="move-grid" style="margin-top:8px">${moveButtons()}</div>
+        <p${windingUp ? ' class="forge-windup" data-forge-windup aria-live="polite"' : ""}>${windingUp ? "황동 등껍질이 집게를 들어 올려요!" : html(b.log)}</p><div class="move-grid" style="margin-top:8px">${moveButtons()}</div>
         <div class="battle-actions">${state.items.potion && unit.hp < companionMax(state.active,unit.xp) ? control(`회복차 사용 · ${state.items.potion}개`, "potion", "", "small") : ""}
         ${control("물러나기", "retreat", "", "small ghost")}</div>`;
     } else if (b.phase === "question" || b.phase === "feedback") {

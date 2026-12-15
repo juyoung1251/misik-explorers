@@ -206,6 +206,14 @@ function finishImpactHealth() {
     health.textContent=`${displayed} / ${max}`;
     if(!pending)delete health.dataset.healthAtImpact;
   }
+  if(!pending&&fx.effect==="forgeSlam") {
+    const windup=gameRoot.querySelector("[data-forge-windup]");
+    if(windup) {
+      windup.textContent=state.battle.log;
+      windup.classList.remove("forge-windup");
+      delete windup.dataset.forgeWindup;
+    }
+  }
 }
 
 function createSoundtrack() {
@@ -228,7 +236,7 @@ function createSoundtrack() {
   const hz = midi => 440 * 2 ** ((midi - 69) / 12);
   const notes = {
     encounter: [392, 523.25, 659.25], hit: [212, 130], water: [470, 620, 730],
-    double: [400, 590], ember: [178, 260, 119], heal: [523, 659, 784],
+    double: [400, 590], ember: [178, 260, 119], forgeSlam: [114, 168], heal: [523, 659, 784],
     recruit: [523, 659, 880], break: [311, 493, 587], shield: [160, 233],
     miss: [330, 247], win: [392, 493, 587, 784],
     sealPulse: [196, 587.33, 783.99, 1174.66], sealFinal: [233.08, 349.23, 523.25, 698.46, 1046.5],
@@ -292,7 +300,7 @@ function createSoundtrack() {
   function accent(effect,delay,impact) {
     if(!audio||!state.sound||audio.state!=="running"||document.hidden||!impact)return;
     const accents={
-      water:[660,2870,196],double:[910,3210,226],ember:[248,1460,102],
+      water:[660,2870,196],double:[910,3210,226],ember:[248,1460,102],forgeSlam:[186,2190,77],
       break:[690,2670,160],sealPulse:[524,2412,142],glassFall:[1230,3410,130],
       inkWave:[202,1100,83],ivoryArc:[529,1884,151],hit:[232,1050,118]
     };
@@ -323,6 +331,10 @@ function createSoundtrack() {
     if(delay>100) whoosh(when-.102,true,.063,.122);
     whoosh(when,false,effect==="ember"?.148:.106,.23);
     tone(bass,when,.19,.088,"triangle");
+    if(effect==="forgeSlam"){
+      tone(464,when+.018,.16,.045,"triangle");
+      tone(722,when+.033,.12,.028,"sine");
+    }
     if(effect==="double"){
       whoosh(when+.198,false,.090,.16);
       tone(bass*.87,when+.197,.16,.070,"triangle");

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { PI, blend, put, joint, tube, contact, smooth } from "./visual.mjs";
+import { PI, blend, clamp, put, joint, tube, contact, smooth } from "./visual.mjs";
 import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn } from "./character-craft.mjs";
 import { forgeGuardian, marketGuardian, hornGuardian, gardenGuardian } from "./guardian-craft.mjs";
 
@@ -435,6 +435,26 @@ export function creature(key,spec) {
         groups.legs[i].rotation.x+=rush*(i?.37:.72)-tuck*.32-landing*.51;
       }
     }
+    if(groups.forge) {
+      const {plates,hammers,hot}=groups.forge;
+      const open=clamp(.10+charge*.99+recover*.21-guardPose*.23-flinch*.07,0,1);
+      const idle=still?0:Math.sin(time*5.8)*.13;
+      hot.emissiveIntensity=.34+open*.66+strike*.34+idle*.33;
+      for(const {joint:plate,side} of plates) {
+        plate.position.x=side*(.206+open*.156);
+        plate.position.y=.49+open*.096;
+        plate.rotation.set(-open*.21,side*open*.14,-side*(.20+open*.62));
+      }
+      for(const {arm,hammer,side} of hammers) {
+        arm.rotation.set(.11+charge*1.11-strike*.78+recover*.15-hurt*.14,
+          side*(.11+charge*.31-strike*.32),side*(.27+charge*.18-strike*.10));
+        hammer.rotation.x=-1.24+charge*.44-strike*.74+landing*.31;
+        hammer.rotation.z=side*(charge*.22-landing*.19);
+      }
+      body.position.y-=charge*.091+landing*.091;
+      body.rotation.x+=charge*.23-strike*.49;
+      groups.head.rotation.x+=charge*.05+landing*.14;
+    }
     if(groups.expression) {
       const {eyes,brows,mouth}=groups.expression;
       const cycle=(time+faceOffset+x*.11)%4.73;
@@ -457,6 +477,7 @@ export function creature(key,spec) {
   function attackAnchors(element,out) {
     if(element==="double"&&groups.pincers)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if(element==="ember"&&groups.emberTip)return [groups.emberTip.getWorldPosition(out).toArray()];
+    if(element==="forgeSlam"&&groups.forge)return groups.forge.hammers.map(({tip})=>tip.getWorldPosition(out).toArray());
     return null;
   }
   return {root,update,waterAnchor,attackAnchors};

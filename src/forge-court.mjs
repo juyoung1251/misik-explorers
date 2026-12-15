@@ -1,0 +1,135 @@
+import * as T from "three";
+import { PI, TAU, batches, joint, mat, seeded } from "./visual.mjs";
+
+const slate=["#685754","#78615a","#816b61","#665659","#93796a"];
+const brick=["#644249","#79504a","#86594b","#936350"];
+
+function flagstones(court,height,cx,cz,rand,add) {
+  const points=[],colors=[],uv=[],index=[];
+  const tone=new T.Color(),dark=new T.Color();
+  for(let row=0;row<12;row++)for(let col=0;col<13;col++) {
+    const x=cx+(col-6+(row%2?.50:0))*.91,z=cz+(row-5.4)*.89;
+    const r=Math.hypot((x-cx)*.81,(z-cz)*.91);
+    if(r>4.3+rand()*.74)continue;
+    const start=points.length/3,y=height(x,z);
+    const corners=[[-.434,-.415],[-.432,.423],[.435,.428],[.433,-.421]].map(([u,v])=>[u+(rand()-.5)*.039,v+(rand()-.5)*.036]);
+    tone.set(slate[(rand()*slate.length)|0]).multiplyScalar(.87+rand()*.25);
+    dark.copy(tone).multiplyScalar(.66);
+    for(let level=0;level<2;level++)for(const [u,v] of corners) {
+      const width=level?.90:1,px=x+u*width,pz=z+v*width;
+      points.push(px,height(px,pz)+(level?.064:.011),pz);
+      uv.push(px*.91,pz*.91);
+      const color=level?tone:dark;
+      colors.push(color.r,color.g,color.b);
+    }
+    index.push(start+4,start+5,start+6,start+4,start+6,start+7);
+    for(let i=0;i<4;i++) {
+      const a=start+i,b=start+(i+1)%4;
+      index.push(a,b,b+4,a,b+4,a+4);
+    }
+    if(rand()<.26)add("pebble",x+(rand()-.5)*.57,y+.021,z+(rand()-.5)*.64,.058,.066,.082,"#9c7456",{finish:"stone",shadow:false});
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.Float32BufferAttribute(points,3));
+  geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geometry.setIndex(index);geometry.computeVertexNormals();
+  const material=mat("#eee1d2","stone").clone();material.vertexColors=true;
+  const paving=new T.Mesh(geometry,material);paving.receiveShadow=true;paving.userData={geometry:true,material:true};court.add(paving);
+}
+
+export function forgeCourt(root,height,center) {
+  const court=joint(root,0,0,0),rand=seeded(17242);
+  const {add,flush}=batches(court);
+  const {x:cx,z:cz}=center;
+  flagstones(court,height,cx,cz,rand,add);
+
+  const shedX=cx-5.7,shedZ=cz-3.8,shedY=height(shedX,shedZ);
+  for(const a of [-1,1])for(const b of [-1,1]) {
+    add("box",shedX+a*1.77,shedY+1.29,shedZ+b*.97,.20,2.57,.24,"#63505a",{finish:"wood"});
+    add("box",shedX+a*1.77,shedY+.14,shedZ+b*.97,.41,.28,.40,"#6f5c58",{finish:"stone"});
+  }
+  for(let i=0;i<9;i++)add("box",shedX+(i-4)*.46,shedY+2.66,shedZ,.49,.14,2.75,i%3?"#574747":"#6d5250",{pitch:.21,finish:"wood"});
+  add("box",shedX,shedY+2.44,shedZ+1.05,3.95,.22,.16,"#8e634f",{finish:"wood"});
+  add("box",shedX+.53,shedY+.85,shedZ-.15,2.13,.16,.69,"#74534a",{finish:"wood"});
+  for(const side of [-1,1])add("box",shedX+.53+side*.83,shedY+.42,shedZ-.15,.18,.83,.61,"#635043",{finish:"wood"});
+  add("box",shedX+.70,shedY+1.02,shedZ-.12,.48,.29,.30,"#56535b",{finish:"metal"});
+  add("box",shedX+.73,shedY+1.17,shedZ-.12,.84,.10,.26,"#7b7471",{finish:"metal"});
+
+  for(const side of [-1,1]) {
+    for(let row=0;row<5;row++)for(let i=0;i<2;i++) {
+      const x=cx+side*(4.24+i*.61)+row%2*.24,z=cz-5.84;
+      const y=height(x,z)+.25+row*.43;
+      add("box",x,y,z,.63,.411,.61,brick[(i+row+(side+1))%4],{finish:"stone"});
+    }
+    for(let i=0;i<3;i++)for(let j=0;j<4-i;j++) {
+      const x=cx+side*(4.69+j*.29),z=cz+1.43-.19*i;
+      add("pebble",x,height(x,z)+.10+i*.128,z,.24,.23,.33,slate[(i+j)%slate.length],{turn:rand()*TAU,finish:"stone"});
+    }
+  }
+
+  const origins=[];
+  for(const [offset,depth,size] of [[.63,-7.53,1.23],[4.61,-8.18,.79],[-3.22,-7.88,.83]]) {
+    const x=cx+offset,z=cz+depth,y=height(x,z),face=z+.79*size;
+    const block=(px,py,pz,w,h,d,tint,options)=>add("box",x+px*size,y+py*size,z+pz*size,w*size,h*size,d*size,tint,options??{finish:"stone"});
+    block(0,.20,-.03,2.90,.41,2.22,"#735953");
+    block(0,.74,-.83,2.56,1.55,.63,"#69474a");
+    block(0,2.17,-.26,2.58,.49,1.78,"#724c47");
+    block(.34,2.99,-.46,.90,1.71,.90,"#866058");
+    block(.34,3.91,-.46,1.10,.22,1.09,"#423b42");
+    for(const direction of [-1,1])for(let n=0;n<3;n++) {
+      block(direction*1.03,.39+n*.46,.19,.57,.45,1.82,brick[(n+1)%4]);
+    }
+    for(let i=0;i<=10;i++) {
+      const a=i/10*PI;
+      block(Math.cos(a)*1.05,1.16+Math.sin(a)*.95,.69,.33,.38,.72,brick[(i+2)%4],{tilt:a-PI/2,finish:"stone"});
+    }
+    block(0,.49,.62,1.44,.24,.68,"#3b2b30");
+    for(let i=0;i<10;i++) {
+      const px=(rand()-.5)*1.44,py=.58+rand()*.27,pz=.57+(rand()-.5)*.57;
+      add("pebble",x+px*size,y+py*size,z+pz*size,.23*size,.22*size,.23*size,i%3?"#e45f38":"#ffb552",{finish:"glow",shadow:false});
+    }
+    for(let i=0;i<4;i++) {
+      const offset=(i-1.5)*.26;
+      block(offset,.83,.95,.057,.76,.04,"#523637",{tilt:offset*.08,finish:"metal"});
+    }
+    const light=new T.PointLight("#ff8740",16*size,6.7*size,1.6);
+    light.position.set(x,y+.87*size,face+.28);court.add(light);
+    origins.push({x,y:y+.77*size,z:face+.08,light,size});
+  }
+
+  for(const side of [-1,1]) {
+    const x=cx+side*4.22,z=cz-3.10,y=height(x,z);
+    add("disk",x,y+.11,z,.84,.24,.80,"#544249",{finish:"stone"});
+    add("trunk",x,y+.62,z,.16,.99,.16,"#776052",{finish:"metal"});
+    add("bowl",x,y+1.15,z,.68,.31,.68,"#8a594b",{finish:"metal"});
+    add("disk",x,y+1.31,z,.52,.081,.53,"#ed8e48",{finish:"glow",shadow:false});
+    for(let i=0;i<4;i++) {
+      const a=i*TAU/4;
+      add("pebble",x+Math.sin(a)*.15,y+1.36,z+Math.cos(a)*.12,.16,.19,.16,"#ff9d46",{finish:"glow",shadow:false});
+    }
+  }
+  flush();
+
+  const count=42,position=new T.Float32BufferAttribute(new Float32Array(count*3),3);
+  const heat=new T.Float32BufferAttribute(new Float32Array(count),1);
+  const geometry=new T.BufferGeometry();geometry.setAttribute("position",position);geometry.setAttribute("heat",heat);
+  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`attribute float heat;varying float intensity;
+      void main(){intensity=heat;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=1.+clamp(46.*heat/-p.z,0.,7.);gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`varying float intensity;
+      void main(){float rim=1.-smoothstep(.12,.50,length(gl_PointCoord-.5));gl_FragColor=vec4(1.,.54,.22,rim*intensity*.67);}`});
+  const motes=new T.Points(geometry,material);motes.frustumCulled=false;motes.userData={geometry:true,material:true};court.add(motes);
+  const time={value:0};
+  return {time,update(quality) {
+    motes.visible=quality!=="light";
+    const t=time.value;
+    for(const [i,fire] of origins.entries())fire.light.intensity=(14+2.5*Math.sin(t*6.7+i)+1.4*Math.sin(t*14.2+i*3))*fire.size;
+    if(!motes.visible)return;
+    for(let i=0;i<count;i++) {
+      const a=i*2.399,fire=origins[i%origins.length],life=(t*(.37+(i%7)*.045)+i*.371)%1;
+      position.setXYZ(i,fire.x+Math.sin(a+t*.7)*(.18+life*.47),fire.y+life*life*2.6,fire.z+Math.cos(a-t*.52)*(.16+life*.28));
+      heat.setX(i,Math.sin(life*PI)*(.36+(i%8)*.08));
+    }
+    position.needsUpdate=heat.needsUpdate=true;
+  }};
+}

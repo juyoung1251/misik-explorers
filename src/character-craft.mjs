@@ -56,6 +56,14 @@ function grain(kind) {
       ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+1.9,y+7,x-1.2,y+11+rand()*19);ctx.stroke();
     }
   }
+  if(kind==="brass") {
+    for(let i=0;i<150;i++) {
+      const x=rand()*size,y=rand()*size,r=.9+rand()*3.1;
+      const dent=ctx.createRadialGradient(x,y,r*.11,x,y,r);
+      dent.addColorStop(0,"#504a4565");dent.addColorStop(.66,"#7e6c5a2f");dent.addColorStop(1,"#e7d6c800");
+      ctx.fillStyle=dent;ctx.fillRect(x-r,y-r,r*2,r*2);
+    }
+  }
   if(kind==="fur") {
     for(let i=0;i<5200;i++){
       const x=rand()*size,y=rand()*size,h=2+rand()*12;
@@ -75,16 +83,16 @@ function paint(kind,color,vertexColors=false) {
   const key=kind+color+vertexColors;
   if(surfaces.has(key))return surfaces.get(key);
   const textile=textureKinds.includes(kind);
-  if(!grains.has(kind)&&(textile||["clay","cap","stone"].includes(kind)))grains.set(kind,grain(kind==="stone"?"cap":kind));
+  if(!grains.has(kind)&&(textile||["clay","cap","stone","brass"].includes(kind)))grains.set(kind,grain(kind==="stone"?"cap":kind));
   if(textile)loadTextiles();
   const props={color,vertexColors,roughness:.77};
   if(grains.has(kind)) {
     props.bumpMap=grains.get(kind);
-    props.bumpScale=kind==="stone"?.062:kind==="cap"?.035:kind==="cloth"?.041:kind==="fur"?.043:kind==="leather"?.038:kind==="velvet"?.023:.016;
+    props.bumpScale=kind==="stone"?.062:kind==="cap"?.035:kind==="cloth"?.041:kind==="fur"?.043:kind==="leather"?.038:kind==="velvet"?.023:kind==="brass"?.024:.016;
   }
   if(kind==="glaze") Object.assign(props,{roughness:.26,clearcoat:.58,clearcoatRoughness:.32});
   if(kind==="eye") Object.assign(props,{roughness:.18,clearcoat:.64});
-  if(kind==="brass") Object.assign(props,{roughness:.34,metalness:.64});
+  if(kind==="brass") Object.assign(props,{roughness:.39,metalness:.57});
   if(kind==="ember") Object.assign(props,{emissive:"#ff4e16",emissiveIntensity:.62,roughness:.31,clearcoat:.44});
   if(kind==="fur") Object.assign(props,{roughness:.79,sheen:.66,sheenColor:new T.Color("#c0d4ec"),sheenRoughness:.79});
   if(kind==="velvet") Object.assign(props,{roughness:.90,sheen:.79,sheenColor:new T.Color("#c8abca"),sheenRoughness:.56});
