@@ -1,8 +1,33 @@
 import * as T from "three";
 import { PI, TAU, blend, contact, joint, put, seeded, smooth } from "./visual.mjs";
+import textileAtlas from "../assets/character-materials.webp";
 
 const surfaces=new Map();
 const models=new Map();
+const textureKinds=["cloth","leather","fur","velvet"];
+const grains=new Map();
+let textileLoading=false,textileReady=false;
+
+function loadTextiles() {
+  if(textileLoading)return;
+  textileLoading=true;
+  const atlas=new Image();
+  atlas.addEventListener("load",()=>{
+    const w=atlas.naturalWidth/2,h=atlas.naturalHeight/2;
+    for(let i=0;i<textureKinds.length;i++) {
+      const kind=textureKinds[i];
+      if(!grains.has(kind))grains.set(kind,grain(kind));
+      const texture=grains.get(kind),canvas=texture.image;
+      canvas.width=canvas.height=512;
+      canvas.getContext("2d").drawImage(atlas,i%2*w+2,Math.floor(i/2)*h+2,w-4,h-4,0,0,512,512);
+      texture.needsUpdate=true;
+    }
+    textileReady=true;
+  },{once:true});
+  atlas.src=textileAtlas;
+}
+
+export function characterMaterialsReady(){return textileReady;}
 
 function grain(kind) {
   const canvas=document.createElement("canvas");
@@ -45,29 +70,35 @@ function grain(kind) {
   return texture;
 }
 
-const grains=new Map();
 function paint(kind,color,vertexColors=false) {
   const key=kind+color+vertexColors;
   if(surfaces.has(key))return surfaces.get(key);
-  if(!grains.has(kind)&&["cloth","clay","cap","leather","stone","fur"].includes(kind))grains.set(kind,grain(kind==="stone"?"cap":kind));
+  const textile=textureKinds.includes(kind);
+  if(!grains.has(kind)&&(textile||["clay","cap","stone"].includes(kind)))grains.set(kind,grain(kind==="stone"?"cap":kind));
+  if(textile)loadTextiles();
   const props={color,vertexColors,roughness:.77};
   if(grains.has(kind)) {
     props.bumpMap=grains.get(kind);
-    props.bumpScale=kind==="stone"?.062:kind==="cap"?.035:kind==="cloth"?.022:kind==="fur"?.049:kind==="leather"?.023:.016;
+    props.bumpScale=kind==="stone"?.062:kind==="cap"?.035:kind==="cloth"?.041:kind==="fur"?.043:kind==="leather"?.038:kind==="velvet"?.023:.016;
   }
   if(kind==="glaze") Object.assign(props,{roughness:.26,clearcoat:.58,clearcoatRoughness:.32});
   if(kind==="eye") Object.assign(props,{roughness:.18,clearcoat:.64});
   if(kind==="brass") Object.assign(props,{roughness:.34,metalness:.64});
   if(kind==="ember") Object.assign(props,{emissive:"#ff4e16",emissiveIntensity:.62,roughness:.31,clearcoat:.44});
   if(kind==="fur") Object.assign(props,{roughness:.79,sheen:.66,sheenColor:new T.Color("#c0d4ec"),sheenRoughness:.79});
-  const Material=["glaze","eye","ember","fur"].includes(kind)?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
+  if(kind==="velvet") Object.assign(props,{roughness:.90,sheen:.79,sheenColor:new T.Color("#c8abca"),sheenRoughness:.56});
+  if(kind==="leather") Object.assign(props,{roughness:.67,clearcoat:.17,clearcoatRoughness:.62});
+  const Material=["glaze","eye","ember","fur","velvet","leather"].includes(kind)?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
   const material=new Material(props);
-  if(kind==="fur") material.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
-      float fiber=texture2D(bumpMap,vBumpMapUv).r;
-      float clump=sin(vBumpMapUv.x*62.+sin(vBumpMapUv.y*13.)*1.6)*cos(vBumpMapUv.y*21.-vBumpMapUv.x*22.);
-      diffuseColor.rgb*=clamp(.84+(fiber-.50)*.78+clump*.062,.65,1.21);`);
-  };
+  if(textile) {
+    material.customProgramCacheKey=()=>`stitched-material-${kind}`;
+    material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+        float detailTone=dot(texture2D(bumpMap,vBumpMapUv).rgb,vec3(.25,.60,.15));
+        float largerGrain=sin(vBumpMapUv.x*36.+sin(vBumpMapUv.y*11.)*1.3)*cos(vBumpMapUv.y*13.-vBumpMapUv.x*18.);
+        diffuseColor.rgb*=clamp(.98+(detailTone-.64)*${kind==="fur"?"1.45":"1.27"}+largerGrain*.046,.69,1.25);`);
+    };
+  }
   surfaces.set(key,material);return material;
 }
 
@@ -148,7 +179,9 @@ function ribbon(root,points,width,color,kind="cloth") {
   const geom=new T.BufferGeometry();
   geom.setAttribute("position",new T.Float32BufferAttribute(positions,3));geom.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
   geom.setIndex(indices);geom.computeVertexNormals();
-  const material=paint(kind,color).clone();
+  const painted=paint(kind,color),material=painted.clone();
+  material.onBeforeCompile=painted.onBeforeCompile;
+  material.customProgramCacheKey=painted.customProgramCacheKey;
   material.side=T.DoubleSide;
   const mesh=new T.Mesh(geom,material),node=joint(root);
   mesh.userData={geometry:true,material:true};
@@ -328,6 +361,14 @@ export function sculptOtter(body,groups) {
       model(lip,"otter-cheek-whorl",[[0,.037,.018],[.036,.046,.026],[.071,.031,.021],[.114,.013,.01],[.145,.002,.005]],
         [0,0,0],i<2?"#ead5b3":"#d2c1ab","fur",{around:19});
     }
+    for(let i=0;i<6;i++) {
+      const lock=joint(head,side*(.248+i*.012),-.112-i*.012,-.176+i*.039);
+      lock.rotation.set(.50+i*.23,side*.36,side*(.44+i*.106));
+      lock.scale.setScalar(.65+.21*Math.sin(i*.98));
+      model(lock,"otter-side-ruff",[[0,.022,.028],[.030,.047,.032],[.066,.043,.028,-.013],
+        [.102,.023,.017,-.026],[.125,.002,.004,-.038]],
+        [0,0,0],i>2?blue:"#d8ccb1","fur",{around:16});
+    }
     for(let w=0;w<3;w++) {
       const sy=-.106-w*.026;
       stitch(head,[[side*.178,sy,-.366],[side*.255,sy+.007,-.373],[side*(.336+w*.0165),sy+.022-w*.017,-.350]],
@@ -443,7 +484,7 @@ export function sculptElder(body,groups) {
   const wool="#ead5b6",warm="#dbbfa0",bark="#6d5b4c",plum="#825f89",lining="#b989aa";
   const coat=[[.183,.628,.357,0,.094],[.229,.752,.478,0,.073],[.406,.727,.493,0,.059],[.578,.676,.467,0,.018],
     [.762,.602,.422,0,-.021],[.925,.506,.363,0,-.046],[1.093,.436,.279],[1.196,.322,.247],[1.232,.252,.179]];
-  model(body,"elder-draped-mantle",coat,[0,0,0],"#ffffff","cloth",{
+  model(body,"elder-draped-mantle",coat,[0,0,0],"#ffffff","velvet",{
     tint:mantleTint,around:48,deform:(a,y)=>1+(.032+.056*smooth(.53,.18,y))*Math.sin(a*8+y*2.3)+.018*Math.cos(a*12-y*9)
   });
   const seam=[];
@@ -463,7 +504,7 @@ export function sculptElder(body,groups) {
     const arm=joint(body,side*.568,.792,.030);groups.arms.push(arm);
     arm.rotation.z=side*.268;
     model(arm,"Elder layered sleeve",[[-.397,.027,.027],[-.358,.095,.098],[-.296,.144,.126],[-.185,.181,.153],[-.031,.146,.145],[.087,.113,.099]],
-      [side*.018,0,-.028],plum,"cloth",{deform:(a,y)=>1+.061*Math.sin(a*6-y*10)});
+      [side*.018,0,-.028],plum,"velvet",{deform:(a,y)=>1+.061*Math.sin(a*6-y*10)});
     swell(arm,[0,-.366,-.023],[.178,.209,.201],warm,"clay");
     const embroidery=[];
     for(let i=0;i<=23;i++) {
@@ -477,7 +518,7 @@ export function sculptElder(body,groups) {
     lapel.rotation.set(-.29,-side*.29,side*.48);
     model(lapel,"elder-petal-lapel",[[-.320,.008,.008,-.021],[-.207,.104,.042,-.026],[-.093,.140,.054],
       [.031,.141,.054],[.140,.089,.042],[.165,.020,.012]],
-      [0,0,0],side<0?"#aa7eac":"#9f79a5","cloth",{around:30,deform:(a,y)=>1+.080*Math.sin(a*3+y*23)});
+      [0,0,0],side<0?"#aa7eac":"#9f79a5","velvet",{around:30,deform:(a,y)=>1+.080*Math.sin(a*3+y*23)});
     stitch(lapel,[[0,.130,-.028],[.009,.035,-.049],[.011,-.094,-.053],[-.018,-.240,-.041]],.012,"#d2a1b0");
   }
   const head=groups.head;head.position.set(0,1.135,-.172);

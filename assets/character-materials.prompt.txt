@@ -1,0 +1,8 @@
+Use case: stylized-concept
+Asset type: a square 2x2 seamless material texture atlas for the original Korean fantasy browser game Misik Explorers. It will be used as grayscale micro-surface detail on actual animated objects.
+Each of the exactly four equal edge-to-edge quadrants, separated at the exact midpoints, is a distinct flat material tile, filling its own square edge to edge with no margins, labels, dividers, framing or objects. Pale middle tones with very readable restrained grain and directional detail. No cast shadows, no empty areas, no overall lighting gradient.
+Top left: sage-gray soft coarse woven linen, clear delicate diagonal threads and tiny slubs, without any embroidered graphic or garment shape, straight-on macro.
+Top right: warm gray brown lightly weathered natural leather, fine tactile smooth grain with short creases and a subtle irregular pattern, without a seam or stitching, straight-on macro.
+Bottom left: silvery pale cream very short fine plush otter fur brushed mostly downward, densely packed groups of fine tapered hair lines aligned in subtle alternating currents, readable at texture scale without large waves or clumps, straight-on macro.
+Bottom right: pale dusty lavender velvet with very fine napped flecks and natural subtle burnishing, quiet, even, straight-on macro.
+No scene, no perspective, no isolated items, no photographs of characters, no text, no watermark. Materials should look handcrafted for premium painterly real-time 3D game surfaces.

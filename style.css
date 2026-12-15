@@ -414,6 +414,8 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .duel-stage .battler .meter.low i{background:linear-gradient(#f4a96e,#d46661)}
 .duel-stage .meter-hit i{animation:arena-hp .43s var(--hit-wait,.18s) cubic-bezier(.17,.75,.22,1) both}
 @keyframes arena-hp{from{width:var(--before)}to{width:var(--health)}}
+.duel-stage .meter-hit.meter-two i{animation:arena-hp-two .48s var(--hit-wait,.18s) linear both}
+@keyframes arena-hp-two{0%{width:var(--before)}31%,42.7%{width:var(--between)}100%{width:var(--health)}}
 .duel-stage .pixel-badge{background:#38636b;border-color:#916f51}
 .battle-dock,.castle-duel{
   display:grid;align-items:center;padding:clamp(9px,1.7dvh,18px) max(12px,4vw);
@@ -528,4 +530,10 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 }
 @media(max-height:476px) and (orientation:landscape){
   #game[data-mode=battle][data-field=forest]{--arena-height:48dvh}
+}
+@media(min-width:681px) and (min-height:525px) and (max-height:840px){
+  #game[data-mode=battle],#game[data-mode=battle][data-field=forest]{--arena-height:56dvh}
+  #game[data-mode=battle] .battle-dock .battle-deck{padding-block:14px}
+  #game[data-mode=battle] .battle-dock .battle-deck h2{font-size:clamp(1.13rem,2.4vw,1.65rem);margin-block:6px 10px}
+  #game[data-mode=battle] .battle-dock :is(.answer,.move:not(:disabled)){min-height:clamp(44px,6.4dvh,53px)}
 }

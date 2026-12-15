@@ -8,7 +8,8 @@ export function sceneFinish(renderer) {
     depthTest:false,depthWrite:false,
     uniforms:{
       sceneColor:{value:null},sceneDepth:{value:null},inverseProjection:{value:new T.Matrix4()},
-      pixel:{value:new T.Vector2()},projectionScale:{value:new T.Vector2()},mode:{value:0},detail:{value:0}
+      pixel:{value:new T.Vector2()},projectionScale:{value:new T.Vector2()},mode:{value:0},detail:{value:0},
+      farFocus:{value:0},shockCenter:{value:new T.Vector2()},focusStrength:{value:0},shock:{value:0}
     },
     vertexShader:`varying vec2 screenUV;
       void main(){screenUV=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -16,7 +17,8 @@ export function sceneFinish(renderer) {
       uniform sampler2D sceneColor,sceneDepth;
       uniform mat4 inverseProjection;
       uniform vec2 pixel,projectionScale;
-      uniform float mode,detail;
+      uniform vec2 shockCenter;
+      uniform float mode,detail,farFocus,focusStrength,shock;
       varying vec2 screenUV;
 
       vec3 eyePosition(vec2 uv,float depth){
@@ -36,8 +38,17 @@ export function sceneFinish(renderer) {
         float brightness=dot(value,vec3(.24,.64,.12));
         return value*smoothstep(1.2,2.9,brightness);
       }
+      vec4 lensSample(vec2 uv,float centerDepth){
+        float z=-eyePosition(uv,texture2D(sceneDepth,uv).r).z;
+        float mask=smoothstep(-2.5,-.28,z-centerDepth);
+        return vec4(texture2D(sceneColor,uv).rgb*mask,mask);
+      }
       void main(){
         vec2 uv=screenUV;
+        vec2 radial=uv-shockCenter;
+        float distanceToHit=length(radial*vec2(1.18,1.));
+        float wave=smoothstep(.026,.061,distanceToHit)*(1.-smoothstep(.067,.13,distanceToHit));
+        uv-=radial*shock*wave*.04;
         vec3 base=texture2D(sceneColor,uv).rgb;
         float depth=texture2D(sceneDepth,uv).r;
         vec3 eye=eyePosition(uv,depth);
@@ -56,6 +67,14 @@ export function sceneFinish(renderer) {
         vec3 halos=glowSample(uv+pixel*vec2(4.,2.))+glowSample(uv+pixel*vec2(-4.,-2.))+
           glowSample(uv+pixel*vec2(2.,-4.))+glowSample(uv+pixel*vec2(-2.,4.));
         base+=halos*.032;
+        float blur=focusStrength*smoothstep(farFocus+1.1,farFocus+15.,-eye.z);
+        if(blur>.065){
+          vec2 mx=pixel*(2.25+blur*8.60);
+          vec4 sceneBokeh=lensSample(uv+mx*vec2(.89,.11),-eye.z)+lensSample(uv+mx*vec2(-.90,-.04),-eye.z)+
+            lensSample(uv+mx*vec2(.49,.81),-eye.z)+lensSample(uv+mx*vec2(-.49,-.81),-eye.z)+
+            lensSample(uv+mx*vec2(-.39,.76),-eye.z)+lensSample(uv+mx*vec2(.41,-.73),-eye.z);
+          base=mix(base,(sceneBokeh.rgb+base)/max(1.,sceneBokeh.a+1.),blur*.82);
+        }
         if(mode>.5){
           vec3 darkCool=vec3(.86,.96,1.12),sunWarm=vec3(1.04,1.00,.92);
           base*=mix(darkCool,sunWarm,smoothstep(.06,.76,luminance));
@@ -72,7 +91,7 @@ export function sceneFinish(renderer) {
   const viewport=new T.Vector2();
   let target=null,used=false,calls=0,triangles=0;
 
-  function draw(scene,camera,quality,scale,forest) {
+  function draw(scene,camera,quality,scale,forest,lens) {
     used=usable&&quality!=="light"&&scale>.79;
     if(!used) {
       renderer.render(scene,camera);
@@ -96,6 +115,10 @@ export function sceneFinish(renderer) {
     surface.uniforms.pixel.value.set(1/viewport.x,1/viewport.y);
     surface.uniforms.mode.value=Number(forest);
     surface.uniforms.detail.value=Number(quality==="high");
+    surface.uniforms.farFocus.value=lens?.far??0;
+    surface.uniforms.focusStrength.value=lens?.blur??0;
+    surface.uniforms.shockCenter.value.set(lens?.x??.5,lens?.y??.5);
+    surface.uniforms.shock.value=lens?.impact??0;
     renderer.render(stage,screen);
     calls+=renderer.info.render.calls;triangles+=renderer.info.render.triangles;
   }

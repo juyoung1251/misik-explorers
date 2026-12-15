@@ -16,10 +16,22 @@ const styles={
   stanceShift: { contact:.31, duration:.93, tint:"#b9b4e4", core:"#eee3fc", rim:"#8176b9", weight:.68 },
   miss: { contact:0, duration:.60, tint:"#8b9492", core:"#bcc2ba", rim:"#665e61", weight:0 }
 };
-const neutral={live:false,age:0,charge:0,forward:0,lift:0,strike:0,hurt:0,recover:0,twist:0,camera:0,contact:0};
+const neutral={live:false,age:0,charge:0,forward:0,lift:0,strike:0,hurt:0,recover:0,twist:0,camera:0,contact:0,orbit:0,bank:0,look:0};
+
+const movements={
+  water:{step:.51,rise:.14,twist:.25,withdraw:.19,orbit:.24},
+  double:{step:.77,rise:.31,twist:.84,withdraw:.21,orbit:.55},
+  ember:{step:1.42,rise:.49,twist:.34,withdraw:.36,orbit:.49},
+  hit:{step:.95,rise:.19,twist:.28,withdraw:.14,orbit:.22},
+  break:{step:.86,rise:.28,twist:.38,withdraw:.15,orbit:.33}
+};
 
 export function impactDelay(effect) {
   return Math.round((styles[effect]??styles.hit).contact*1000);
+}
+
+export function followImpactDelay(effect) {
+  return Math.round((styles[effect]?.follow??0)*1000);
 }
 
 function beat(t,start,end) {
@@ -34,19 +46,24 @@ export function combatPose(fx,time,still) {
   if(element==="miss") return {...neutral,live:true,age,element,recover:beat(age,.012,.47),twist:-beat(age,.01,.43)*.34};
   const self=["heal","stanceShift","recruit"].includes(element);
   const power=style.weight;
-  const first=beat(age,style.contact-.045,style.contact+.34);
+  const motion=movements[element]??movements.hit;
+  const first=beat(age,style.contact-.015,style.contact+.36);
   const second=style.follow?beat(age,style.follow-.024,style.follow+.26):0;
   const contact=Math.max(beat(age,style.contact-.027,style.contact+.19),second*.68);
   const charge=beat(age,.001,style.contact*.73);
   const surge=(smooth(style.contact*.40,style.contact*.92,age)-smooth(style.contact+.06,style.duration-.06,age));
-  const forward=self?0:(surge*(element==="ember"?1.36:element==="hit"?.98:.63)-charge*.105)*power;
+  const aim=smooth(.015,style.contact*.73,age)*(1-smooth(style.contact+.04,style.contact+.49,age));
+  const followThrough=smooth(style.contact-.025,style.contact+.09,age)*(1-smooth(style.contact+.15,style.duration-.07,age));
+  const forward=self?0:(surge*motion.step-charge*motion.withdraw+second*.17)*power;
   return {
     live:true,age,element,charge,forward,
-    lift:(self?.14:element==="ember"?.40:element==="double"?.27:.17)*surge,
+    lift:(self?.14:motion.rise)*surge,
     strike:self?0:Math.max(surge*.83,second*.62),
     hurt:self?0:Math.max(first,second*.68)*power,
-    recover:beat(age,style.contact+.12,style.duration),twist:element==="double"?first*.68-second*.64:surge*.29,
-    camera:self?0:charge*.30+contact*.70*power,contact
+    recover:beat(age,style.contact+.12,style.duration),twist:element==="double"?first*motion.twist-second*.78:surge*motion.twist,
+    camera:self?0:.19*aim+.44*followThrough+contact*.45*power,contact,
+    orbit:self?0:motion.orbit*(aim-.67*followThrough),bank:self?0:(contact-second*.45)*motion.orbit,
+    look:self?0:followThrough*.61+contact*.26
   };
 }
 

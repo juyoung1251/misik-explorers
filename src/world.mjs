@@ -2,12 +2,13 @@ import * as T from "three";
 import { PI, TAU, clamp, blend, put, joint, mat, dropGroup, windClock } from "./visual.mjs";
 import { ART, heightAt, dreamSky, outdoor, palace, cloudBank } from "./landscapes.mjs";
 import { explorer, creature, vanish } from "./actors.mjs";
+import { characterMaterialsReady } from "./character-craft.mjs";
 import { buildObservatory, COURT_FLOOR, COURT_Z } from "./observatory.mjs";
 import { buildDewForest, DEW_ENCOUNTER_Z } from "./dew-forest.mjs";
 import { battleSpectacle, combatPose, guardWard } from "./battle-visuals.mjs";
 import { sceneFinish } from "./scene-finish.mjs";
 
-export { impactDelay } from "./battle-visuals.mjs";
+export { impactDelay, followImpactDelay } from "./battle-visuals.mjs";
 
 const STEPS = ["auto","high","light"];
 const vector=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -576,9 +577,14 @@ export function createScene(canvas, worldData) {
     }
     if(isDuel?.pose.camera&&!frame.still) {
       const bias=isDuel.hostile?-1:1;
-      const movement=isDuel.pose.camera*(portrait?.36:isDuel.forest?.47:.68);
-      desired.x+=bias*movement*.45;desired.z-=movement;
-      focus.x+=bias*movement*.36;focus.y+=movement*.12;
+      const {pose}=isDuel;
+      const screenScale=portrait?.54:1;
+      const movement=pose.camera*(isDuel.forest?.70:.89)*screenScale;
+      desired.x+=bias*(movement*.40+pose.orbit*.53*screenScale);
+      desired.y-=movement*.28;
+      desired.z-=movement;
+      focus.x+=bias*pose.look*.68*screenScale;
+      focus.y+=movement*.12;
     }
     if(!view || (changed&&frame.still)) {view=desired.clone();look=focus.clone();}
     const easing=1-Math.exp(-frame.dt*(mode==="field"?6.45:4.79));
@@ -586,6 +592,7 @@ export function createScene(canvas, worldData) {
     look.lerp(focus,easing);
     camera.position.copy(view);
     camera.lookAt(look);
+    if(isDuel?.pose.bank&&!portrait&&!frame.still)camera.rotateZ(isDuel.pose.bank*(isDuel.hostile?1:-1)*.047);
     sky.position.copy(view);
   }
 
@@ -627,10 +634,19 @@ export function createScene(canvas, worldData) {
       worldActors(frame);
     }
     cameraFrame(frame,duel);
+    let lens=null;
     if(duel) {
       const {A,B,footA,footB,hostile}=duel;
       spectacle.draw(frame.fx,duel.pose,hostile?B:A,hostile?A:B,hostile?footB:footA,hostile?footA:footB,camera,
         {still:frame.still,light:quality==="light"||scaleFactor<.77});
+      camera.updateMatrixWorld();
+      const actorDepth=-projected.set(...A).applyMatrix4(camera.matrixWorldInverse).z;
+      const rivalDepth=-projected.set(...B).applyMatrix4(camera.matrixWorldInverse).z;
+      const target=hostile?A:B;
+      projected.set(...target).project(camera);
+      lens={far:Math.max(actorDepth,rivalDepth)+1.09,
+        blur:duel.pose.live&&!frame.still?.38:.73,x:(projected.x+1)*.5,y:(projected.y+1)*.5,
+        impact:frame.still||!frame.fx?.amount?0:duel.pose.contact};
       if(frame.fx?.amount&&impactAnchor&&duel.pose.live) {
         const mark=hostile?A:B;
         projected.set(mark[0],mark[1]+.91,mark[2]).project(camera);
@@ -642,13 +658,13 @@ export function createScene(canvas, worldData) {
     else sunlight.position.set(x-12,23,z+10);
     sunlight.target.position.set(x,0,z-3.5);
     if(quality==="auto"&&drawIndex%2===0)gl.shadowMap.needsUpdate=true;
-    finish.draw(scene,camera,quality,scaleFactor,field.id==="forest");
+    finish.draw(scene,camera,quality,scaleFactor,field.id==="forest",lens);
     paintedEncounter=frame.battle?.enemy??"";
   }
 
   return {setField,draw,qualitySet,available:true,modern:true,
     onContextLost(callback){onContextLost=callback;},
     get hasRoseGlass(){return glass.ready;},
-    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,woodlandAtlas:environment?.hasWoodlandAtlas??false,frameTime:avgInterval};}
+    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,woodlandAtlas:environment?.hasWoodlandAtlas??false,characterMaterials:characterMaterialsReady(),frameTime:avgInterval};}
   };
 }

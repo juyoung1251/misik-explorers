@@ -113,7 +113,11 @@ const battle = createBattle(state, {
     }
   },
   effect: cueEffect,
-  impact: () => fx?.amount && time-fx.time < 1.08 ? {...fx,wait:fx.delay-(time-fx.time)*1000} : null,
+  impact: () => {
+    if(!fx?.amount || time-fx.time>=1.18)return null;
+    const elapsed=(time-fx.time)*1000;
+    return {...fx,wait:fx.delay-elapsed,pending:pendingImpact(fx,elapsed)};
+  },
   sound: effect => music.play(effect)
 });
 const learning = createLearning(state, { save, toast, open: openPanel, panel: () => panelMode });
@@ -138,16 +142,24 @@ function toast(message) {
 
 function cueEffect(side, effect, color, amount, element) {
   const name=element ?? effect;
-  const delay=motionPreference.matches?0:renderer.modern?BistroWorld3D.impactDelay(name):effect === "glassFall"?300:210;
-  fx = { side, effect, color, time, amount, element, delay };
+  const animate=!motionPreference.matches;
+  const delay=animate?(renderer.modern?BistroWorld3D.impactDelay(name):effect==="glassFall"?300:210):0;
+  const follow=animate&&renderer.modern&&amount>1?BistroWorld3D.followImpactDelay(name):0;
+  const second=follow?Math.floor(amount/2):0;
+  fx = { side, effect, color, time, amount, element, delay, follow, second, healthRemaining:amount };
   music.accent(name,delay,amount);
   impactAnimation?.cancel();
   impactRoot.hidden = true;
   impactRoot.style.removeProperty("--damage-x");
   impactRoot.style.removeProperty("--damage-y");
-  if (!amount || motionPreference.matches) return;
+  if (!amount || !animate) return;
   impactRoot.dataset.target = side === "enemy" ? "friend" : "enemy";
   impactRoot.style.setProperty("--impact", color);
+  showImpactNumber(amount-second,delay,follow?.36:.71);
+}
+
+function showImpactNumber(amount,delay,seconds) {
+  impactAnimation?.cancel();
   impactRoot.textContent = `−${amount}`;
   impactRoot.hidden = false;
   impactAnimation = impactRoot.animate([
@@ -155,14 +167,14 @@ function cueEffect(side, effect, color, amount, element) {
     { opacity: 1, transform: "translate(-50%, -5px) scale(1.16)", offset: .12 },
     { opacity: 1, transform: "translate(-50%, -22px)", offset: .60 },
     { opacity: 0, transform: "translate(-50%, -46px)", offset: 1 }
-  ], { duration: 710, delay, fill: "both" });
+  ], { duration: seconds*1000, delay, fill: "both" });
   impactAnimation.onfinish = () => { impactRoot.hidden = true; };
 }
 
 function advanceBattle() {
   const match=state.battle,cast=fx;
   if(match?.phase!=="feedback")return;
-  const remaining=cast?.side==="friend"&&cast.amount?(cast.time-time)*1000+cast.delay+180:0;
+  const remaining=cast?.side==="friend"&&cast.amount?(cast.time-time)*1000+(cast.follow||cast.delay)+180:0;
   if(remaining<=25) {battle.advance();return;}
   if(queuedTurn===cast)return;
   queuedTurn=cast;
@@ -172,17 +184,28 @@ function advanceBattle() {
   },remaining);
 }
 
+function pendingImpact(effect,elapsed) {
+  if(elapsed<effect.delay)return effect.amount;
+  if(effect.follow&&elapsed<effect.follow)return effect.second;
+  return 0;
+}
+
 function finishImpactHealth() {
-  if(!state.battle || !fx?.amount || fx.healthSettled || (time-fx.time)*1000<fx.delay)return;
+  if(!state.battle || !fx?.amount || fx.healthRemaining===0)return;
+  const pending=pendingImpact(fx,(time-fx.time)*1000);
+  if(pending===fx.healthRemaining)return;
+  if(fx.follow&&!pending&&!motionPreference.matches)showImpactNumber(fx.second,0,.61);
+  fx.healthRemaining=pending;
   const target=fx.side==="enemy"?"friend":"enemy";
   const health=gameRoot.querySelector(`.battler.${target} [data-health-at-impact]`);
   const meter=health?.parentElement.querySelector("[aria-valuenow]");
   if(meter){
-    meter.setAttribute("aria-valuenow",health.dataset.healthAtImpact);
-    health.textContent=`${health.dataset.healthAtImpact} / ${meter.getAttribute("aria-valuemax")}`;
-    delete health.dataset.healthAtImpact;
+    const max=Number(meter.getAttribute("aria-valuemax"));
+    const displayed=Math.min(max,Number(health.dataset.healthAtImpact)+pending);
+    meter.setAttribute("aria-valuenow",displayed);
+    health.textContent=`${displayed} / ${max}`;
+    if(!pending)delete health.dataset.healthAtImpact;
   }
-  fx.healthSettled=true;
 }
 
 function createSoundtrack() {
