@@ -15,7 +15,7 @@ const vector=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const guardianScenes={
   forge:{distance:8.18,rise:2.89,aim:1.51,lens:36.5,size:1.64,center:.76,ward:1.97,light:"#ffae68"},
   pier:{distance:8.00,rise:2.80,aim:1.40,lens:36,size:1.62,center:.72,ward:1.99,light:"#ace9eb"},
-  market:{distance:8.59,rise:2.79,aim:1.61,lens:40,size:1.45,center:.77,ward:2.14,light:"#f0a0b7"},
+  market:{distance:8.61,rise:2.94,aim:1.68,lens:36.8,size:1.52,center:.81,ward:2.14,light:"#f4ac9d"},
   valley:{distance:8.23,rise:2.98,aim:1.94,lens:40,size:1.47,center:1.06,ward:2.06,light:"#b0e8dc"},
   garden:{distance:8.04,rise:2.87,aim:1.62,lens:41,size:1.47,center:.94,ward:1.93,light:"#eed5a6"},
   ridge:{distance:8.47,rise:3.10,aim:1.94,lens:41,size:1.45,center:1.06,ward:2.03,light:"#ffe2a8"},
@@ -471,9 +471,11 @@ export function createScene(canvas, worldData) {
     const forest=field.id==="forest"&&f.guardian;
     const forge=field.id==="forge"&&f.guardian;
     const pier=field.id==="pier"&&f.guardian;
+    const market=field.id==="market"&&f.guardian;
+    const fixedCourt=forge||pier||market;
     const theater=f.guardian?guardianScenes[field.id]:null;
-    const x=observatory||forest?0:forge||pier?field.boss.x:f.origin.x;
-    const z=observatory?COURT_Z:forest?DEW_ENCOUNTER_Z:forge||pier?field.boss.z:f.origin.z;
+    const x=observatory||forest?0:fixedCourt?field.boss.x:f.origin.x;
+    const z=observatory?COURT_Z:forest?DEW_ENCOUNTER_Z:fixedCourt?field.boss.z:f.origin.z;
     const pose=combatPose(frame.fx,frame.time,frame.still);
     const effect=frame.fx?.effect;
     const hostile=frame.fx?.side==="enemy";
@@ -508,7 +510,7 @@ export function createScene(canvas, worldData) {
       ...(hostile?receiving:acting),attention:f.phase==="question",applause:!frame.still&&f.phase==="won"?(.66+.34*Math.sin(frame.time*7.5)):0
     });
     fightActors[1].update({
-      ...animation,x:movedB,y:footB,z:arcB,turn:observatory?2.02:forest?2.14:forge?1.99:pier?2.04:1.95,scale:enemyScale,stage:castleStage,
+      ...animation,x:movedB,y:footB,z:arcB,turn:observatory?2.02:forest?2.14:forge?1.99:pier?2.04:market?2.22:1.95,scale:enemyScale,stage:castleStage,
       guard:f.guard,...(hostile?acting:receiving)
     });
     hero.root.visible=!arena;
@@ -559,12 +561,12 @@ export function createScene(canvas, worldData) {
     const wardRadius=theater?.ward??(forest?2.1:1.7);
     const breaking=!hostile&&!frame.still&&pose.element==="break"&&pose.age*1000<(frame.fx?.delay??0);
     ward.draw(f.guard||breaking,B,footB,wardRadius,theater?.light??"#dfe99a",frame);
-    return {castleStage,pose,hostile,observatory,forest,forge,pier,theater,A,B,footA,footB,wardRadius,waterStart,waterEnd,sockets,strikeGround};
+    return {castleStage,pose,hostile,observatory,forest,forge,pier,market,fixedCourt,theater,A,B,footA,footB,wardRadius,waterStart,waterEnd,sockets,strikeGround};
   }
 
   function cameraFrame(frame,isDuel) {
     const player=frame.player;
-    const {x,z}=isDuel?.forge||isDuel?.pier?field.boss:frame.battle?.origin??player;
+    const {x,z}=isDuel?.fixedCourt?field.boss:frame.battle?.origin??player;
     const portrait=camera.aspect<(frame.battle?1.28:.84);
     const y=fieldHeight(player.x,player.z);
     const angle=frame.cameraYaw;
@@ -589,9 +591,9 @@ export function createScene(canvas, worldData) {
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;
-      const {forge,pier}=isDuel;
+      const {forge,pier,market}=isDuel;
       const wobble=frame.still?0:pose.contact*(forge?.14:.08)*Math.sin(frame.time*59);
-      desired.set(x-(forge?2.44:pier?2.69:2.06)+wobble,ground+theater.rise+(portrait?.86:0),z+theater.distance+(portrait?2.13:0));
+      desired.set(x-(forge?2.44:pier?2.69:market?2.33:2.06)+wobble,ground+theater.rise+(portrait?.86:0),z+theater.distance+(portrait?2.13:0));
       focus.set(x+(forge?.10:.22)+wobble,ground+theater.aim,z-(pier?1.07:.65));
     } else if(frame.battle) {
       const stage=isDuel?.castleStage??0;

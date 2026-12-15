@@ -560,6 +560,10 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 #game[data-field=pier] .battle-dock{background:radial-gradient(ellipse at 50% -10%,#305461,#1a303f 75%);border-top-color:#86a6ab}
 #game[data-field=pier] .battle-deck{outline-color:#90a797}
 #game[data-field=pier] .battle-dock .counter-windup{color:#214f59;font-weight:850}
+#game[data-field=market] .duel-location,#game[data-field=market] .duel-tech{background:#53364f;border-color:#c4a589}
+#game[data-field=market] .battle-dock{background:radial-gradient(ellipse at 50% -12%,#51415c,#242439 78%);border-top-color:#a58089}
+#game[data-field=market] .battle-deck{outline-color:#a58180}
+#game[data-field=market] .battle-dock .counter-windup{color:#6b3c5b;font-weight:850}
 @media(min-width:840px) and (min-height:715px){
   #game[data-field=forest] .battle-deck{padding-block:22px}
   #game[data-field=forest] .battle-dock .answer{min-height:64px}

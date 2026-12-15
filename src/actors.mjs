@@ -392,8 +392,14 @@ export function creature(key,spec) {
       const flutter=still?0:Math.sin(time*(spec.model==="moth"?12:9))*(.21+gait*.24+theater*strike*.12);
       groups.wings[i].rotation.z=side*(.13+flutter+theater*(guardPose*.69-charge*.27+strike*(.20+technique.wing)));
       groups.wings[i].rotation.y=side*theater*(.048+guardPose*.25+recover*.32);
-      if(key==="gMarket")groups.wings[i].rotation.x=.29-charge*.32+strike*.38;
+      if(key==="gMarket") {
+        const wing=groups.wings[i];
+        wing.rotation.x=.29-charge*.39+strike*.49;
+        wing.rotation.z+=side*(charge*.48-strike*.33);
+        wing.rotation.y+=side*(charge*.24-strike*.34);
+      }
     }
+    if(groups.lanternGlow)groups.lanternGlow.emissiveIntensity=.55+charge*.88+strike*.36+(still?0:Math.sin(time*4.1)*.07);
     for(let i=0;i<groups.ears.length;i++) {
       groups.ears[i].rotation.x=still?0:Math.sin(time*3.9+i)*.09+gait*.16+recover*.21-hurt*.32;
     }
@@ -496,6 +502,7 @@ export function creature(key,spec) {
   function attackAnchors(element,out) {
     if(element==="double"&&groups.pincers)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if(element==="tideSweep"&&groups.tidalFins)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
+    if(element==="lanternGust"&&groups.lanternWings)return groups.lanternWings.map(tip=>tip.getWorldPosition(out).toArray());
     if(element==="ember"&&groups.emberTip)return [groups.emberTip.getWorldPosition(out).toArray()];
     if(element==="forgeSlam"&&groups.forge)return groups.forge.hammers.map(({tip})=>tip.getWorldPosition(out).toArray());
     return null;

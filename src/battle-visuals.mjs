@@ -7,6 +7,7 @@ const styles={
   ember: { contact:.53, duration:1.28, tint:"#ff9b4a", core:"#ffedb6", rim:"#bf3c36", weight:1.24 },
   forgeSlam: { contact:.56, duration:1.32, tint:"#f4ad62", core:"#ffe5b9", rim:"#ae5839", weight:1.15 },
   tideSweep: { contact:.62, duration:1.36, tint:"#8cdeec", core:"#e8fbf7", rim:"#328ea8", weight:1.06 },
+  lanternGust: { contact:.58, duration:1.32, tint:"#ffd49a", core:"#fff1cf", rim:"#b778b2", weight:.96 },
   hit: { contact:.33, duration:.94, tint:"#e5c6a0", core:"#fff4d7", rim:"#a66c48", weight:.69 },
   break: { contact:.40, duration:1.10, tint:"#f5d07e", core:"#ffefce", rim:"#b88957", weight:1.0 },
   sealPulse: { contact:.40, duration:1.18, tint:"#e4cea2", core:"#fff4db", rim:"#9778c7", weight:1.08 },
@@ -26,6 +27,7 @@ const movements={
   ember:{step:1.42,rise:.49,twist:.34,withdraw:.36,orbit:.49},
   forgeSlam:{step:1.84,rise:.04,twist:.11,withdraw:.16,orbit:.32},
   tideSweep:{step:.78,rise:.05,twist:.53,withdraw:.24,orbit:.40},
+  lanternGust:{step:.59,rise:.54,twist:.49,withdraw:.18,orbit:.44},
   hit:{step:.95,rise:.19,twist:.28,withdraw:.14,orbit:.22},
   break:{step:.86,rise:.28,twist:.38,withdraw:.15,orbit:.33}
 };
@@ -606,6 +608,7 @@ export function battleSpectacle(parent) {
     const {age,element,charge,contact}=pose;
     const style=styles[element]??styles.hit;
     const liquid=element==="water",leaves=element==="double",fire=element==="ember",slam=element==="forgeSlam",tide=element==="tideSweep";
+    const lantern=element==="lanternGust";
     const flameWake=fire&&sockets?.length;
     const self=["heal","recruit","stanceShift"].includes(element);
     const [sx,sy,sz]=source;
@@ -675,7 +678,7 @@ export function battleSpectacle(parent) {
       const n=slam||tide?0:light?2:liquid?0:flameWake?3:4;
       for(let i=0;i<n;i++) {
         const arrow=arrows[i];
-        arrow.uniforms.kind.value=leaves?1:fire?2:0;
+        arrow.uniforms.kind.value=leaves||lantern?1:fire?2:0;
         if(flameWake) {
           const drive=smooth(.16,.31,age)*(1-smooth(first+.05,first+.34,age));
           if(drive<.026)continue;
@@ -701,8 +704,8 @@ export function battleSpectacle(parent) {
         }
         const second=leaves&&i%2===1;
         const end=second?follow:first;
-        const swing=leaves?(sockets?.[Number(second)]??source):source;
-        const cast=leaves?end-.146+i*.008:end*.43+i*.014,travel=end-cast;
+        const swing=lantern?(sockets?.[i%2]??source):leaves?(sockets?.[Number(second)]??source):source;
+        const cast=leaves?end-.146+i*.008:lantern?.25+i*.017:end*.43+i*.014,travel=end-cast;
         const head=clamp((age-cast)/travel,0,1.08);
         const tail=clamp((age-cast-(leaves?.15:.20))/travel,0,1.08);
         const fade=1-smooth(end+.036,end+.23,age);
@@ -732,9 +735,9 @@ export function battleSpectacle(parent) {
         for(let j=0;j<waveSteps;j++) {
           const t=j/(waveSteps-1),f=blend(tail,head,t),path=clamp(f,0,1);
           const arc=Math.sin(path*PI);
-          const bend=leaves?Math.sin(path*PI*.94)*(second?-.82:.74):Math.sin(path*TAU*.85+i*.92)*arc*(liquid?.52:.35);
-          const width=Math.sin(t*PI)**.70*(i<2?.24:.11)*(liquid?1.62:fire?1.12:leaves?1.53:.84);
-          const lift=arc*(fire?.91:liquid?.39:second?.76:.48);
+          const bend=lantern?arc*(i%2?-.83:.99):leaves?Math.sin(path*PI*.94)*(second?-.82:.74):Math.sin(path*TAU*.85+i*.92)*arc*(liquid?.52:.35);
+          const width=Math.sin(t*PI)**.70*(i<2?.24:.11)*(liquid?1.62:fire?1.12:leaves||lantern?1.53:.84);
+          const lift=arc*(lantern?.90:fire?.91:liquid?.39:second?.76:.48);
           const x=blend(swing[0],ex,path)+perpendicularX*bend,z=blend(swing[2],ez,path)+perpendicularZ*bend;
           const y=blend(swing[1],ey,path)+lift+(i-1.5)*.056;
           const bladePitch=leaves?(second?-1:1)*.94:.43;
@@ -742,7 +745,7 @@ export function battleSpectacle(parent) {
           arrow.pos.setXYZ(j*2+1,x+perpendicularX*width*bladePitch,y+width,z+perpendicularZ*width*bladePitch);
         }
         arrow.pos.needsUpdate=true;
-        arrow.uniforms.color.value.copy(i%3===2?rim:color);
+        arrow.uniforms.color.value.copy((lantern?i%2===1:i%3===2)?rim:color);
         arrow.uniforms.hot.value.copy(core);
         arrow.uniforms.strength.value=fade*(liquid?.67:i<2?.92:.54);
         arrow.uniforms.drift.value=age;
@@ -808,7 +811,7 @@ export function battleSpectacle(parent) {
       else if(slam&&slamCenter)aim.set(slamCenter[0],slamCenter[1]+.42,slamCenter[2]);
       tower.position.copy(aim);
       tower.color.copy(color);
-      tower.intensity=liquid||tide?peak*(light?5:11)+charge*8:peak*(light?20:leaves?28:flameWake?42:slam?38:74)+charge*(light?9:26);
+      tower.intensity=liquid||tide?peak*(light?5:11)+charge*8:peak*(light?20:lantern?30:leaves?28:flameWake?42:slam?38:74)+charge*(light?9:26);
     }
   }
   return {draw,clear};

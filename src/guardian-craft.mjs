@@ -101,6 +101,9 @@ function mothWing(root,side,section) {
         const streak=1-smooth(.006,.032,Math.abs(Math.cos((v-(u*u)*.16)*32.6)));
         col.copy(purple).lerp(rose,.48+u*.31).lerp(rust,band*.47).lerp(butter,ring*.95);
         col.lerp(umber,(1-smooth(.115,.183,spot))*.88+Math.min(.75,rim*.46+streak*.22));
+        const branching=.5+.5*Math.sin((v+.20*u*u+Math.sin(u*9)*.048)*45.8);
+        const dust=.18+.82*(.5+.5*Math.sin(u*259.+v*167.)*Math.cos(u*277.-v*213.));
+        col.lerp(butter,branching**10*(.22+u*.09)*(1-rim*.37)+dust*.067);
         colors.push(col.r,col.g,col.b);
         const k=i*(lat+1)+j;
         if(i<lon&&j<lat)indices.push(k,k+1,k+lat+1,k+lat+1,k+1,k+lat+2);
@@ -117,6 +120,8 @@ function mothWing(root,side,section) {
 }
 
 export function marketGuardian(body,groups) {
+  groups.lanternWings=[];
+  const expression=groups.expression={eyes:[],brows:[]};
   model(body,"lantern-moth-abdomen",[[.20,.061,.113,0,.244],[.315,.218,.449,0,.238],[.476,.266,.556,0,.177],
     [.637,.241,.456,0,.104],[.753,.177,.294,0,.077],[.802,.061,.090,0,.012]],
     [0,0,0],"#8c4567","fur",{around:39,deform:(a,y)=>1+.10*Math.cos(y*29+a*3)});
@@ -124,6 +129,7 @@ export function marketGuardian(body,groups) {
   const glass=model(tail,"lantern-moth-ember",[[-.132,.019,.09],[-.077,.106,.226],[.052,.132,.284],[.141,.117,.236],[.171,.015,.080]],
     [0,0,0],"#f6b169","ember",{around:34,deform:(a,y)=>1+.085*Math.cos(a*6+y*14)});
   glass.rotation.x=-.43;
+  glass.material=glass.material.clone();glass.userData.material=true;groups.lanternGlow=glass.material;
   const head=groups.head;head.position.set(0,.752,-.341);
   model(head,"lantern-moth-head",[[-.178,.074,.108],[-.127,.204,.181],[-.008,.278,.244],[.121,.242,.201],[.204,.129,.117],[.224,.032,.037]],
     [0,0,0],"#c88799","fur",{around:40});
@@ -131,12 +137,20 @@ export function marketGuardian(body,groups) {
     const wing=joint(body,side*.135,.650,-.018);groups.wings.push(wing);
     const lower=mothWing(wing,side,"lower");lower.position.y=-.05;
     mothWing(wing,side,"upper");
+    const tip=joint(wing,1.32*side,.23,-.23);groups.lanternWings.push(tip);
     const antenna=joint(head,side*.125,.143,-.075);groups.ears.push(antenna);
     stitch(antenna,[[0,0,0],[side*.089,.139,-.088],[side*.198,.308,-.139],[side*.269,.365,-.121]],.022,"#93656a","fur");
     const tuft=joint(antenna,side*.267,.356,-.123);tuft.rotation.z=-side*.95;
     model(tuft,"moth-feather-antenna",[[0,.025,.016],[.053,.072,.03],[.109,.062,.025],[.167,.008,.009]],
       [0,0,0],"#f2c88d","fur",{around:20});
-    eye(head,side*.152,.021,-.180,.390,"#68395a",{turn:-side*.51});
+    expression.eyes.push(eye(head,side*.152,.021,-.180,.41,"#764d71",{turn:-side*.51}));
+    expression.brows.push(stitch(head,[[side*.099,.102,-.192],[side*.163,.125,-.181],[side*.204,.097,-.149]],.012,"#633b67","fur"));
+    for(let i=0;i<4;i++) {
+      const collar=joint(body,side*(.163+i*.035),.68-i*.033,-.20+i*.085);
+      collar.rotation.set(-.24+i*.15,side*.25,-side*(.28+i*.19));
+      model(collar,"silky-moth-ruff",[[0,.022,.048],[.031,.083,.054],[.093,.086,.042],[.178,.059,.033],[.238,.005,.010]],
+        [0,0,0],i%2?"#dfb9a2":"#f0c9ae","fur",{around:20});
+    }
     for(let i=0;i<3;i++){
       const leg=joint(body,side*.161,.427,-.232+i*.258);groups.legs.push(leg);
       stitch(leg,[[0,0,0],[side*.158,-.077,-.095],[side*.202,-.176,.005]],.030,"#a05e7c","fur");

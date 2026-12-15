@@ -5,13 +5,14 @@ import { forestHeight, forestTextures } from "./dew-forest.mjs";
 import { buildRiverGorge } from "./river-gorge.mjs";
 import { forgeCourt } from "./forge-court.mjs";
 import { dock, dockHeight, pierBed, pierCourt } from "./pier-court.mjs";
+import { marketCourt } from "./market-court.mjs";
 
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
   forest:{sky:"#527789",horizon:"#476d7c",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#b1d8ea",fog:35.0,light:3.36,ambient:1.43},
   forge:{sky:"#855d67",horizon:"#e3ae93",ground:"#986957",stone:"#b59b82",sun:"#ffcf9b",shade:"#beb1ce",fog:56,light:2.85,ambient:1.52},
   pier:{sky:"#5ba3c9",horizon:"#bddce4",ground:"#8f9b77",stone:"#c2b794",sun:"#ffedcf",shade:"#a6cbe1",fog:73,light:2.87,ambient:1.72},
-  market:{sky:"#383760",horizon:"#d78c8c",ground:"#70677b",stone:"#b39b87",sun:"#ffd79d",shade:"#9395da",fog:62,light:1.77,ambient:1.66},
+  market:{sky:"#292a53",horizon:"#9e758e",ground:"#665977",stone:"#a38a86",sun:"#d3d2ff",shade:"#909acb",fog:64,light:1.63,ambient:1.58,night:true},
   valley:{sky:"#7193ad",horizon:"#6d8a98",ground:"#728773",stone:"#9faba7",sun:"#ffe7bb",shade:"#a9d0e0",fog:46,light:2.67,ambient:1.71},
   garden:{sky:"#8b83b7",horizon:"#f4c8b4",ground:"#8d9d60",stone:"#d5b18c",sun:"#fce2b7",shade:"#b9b7de",fog:68,light:2.47,ambient:1.94},
   castle:{sky:"#243f62",horizon:"#67749e",ground:"#39484e",stone:"#9f8c67",sun:"#e6d9bb",shade:"#97acda",fog:76,light:2.28,ambient:1.44},
@@ -253,9 +254,11 @@ export function outdoor(root,field,art) {
   const gorge=field.id==="valley"?buildRiverGorge(root,(x,z)=>heightAt(field,x,z)):null;
   const kiln=field.id==="forge"?forgeCourt(root,(x,z)=>heightAt(field,x,z),field.boss):null;
   const harbor=field.id==="pier"?pierCourt(root,(x,z)=>groundAt(field,x,z)):null;
+  const lanternMarket=field.id==="market"?marketCourt(root,(x,z)=>heightAt(field,x,z)):null;
   if(gorge)waterClocks.push(gorge.time);
   if(kiln)waterClocks.push(kiln.time);
   if(harbor)waterClocks.push(harbor.time);
+  if(lanternMarket)waterClocks.push(lanternMarket.time);
   earth(root,field,art);
   for(let i=0;i<32&&!art.night&&!harbor;i++) {
     const x=-72+i*4.8+rand()*3;
@@ -273,6 +276,7 @@ export function outdoor(root,field,art) {
     const x=(rand()-.5)*51,z=14-rand()*53;
     if(trailDistance(field,x,z)<2.33 || (kiln&&Math.hypot((x-field.boss.x)*.81,(z-field.boss.z)*.91)<4.87)
       || (harbor&&(x>6.9||z<-17.7||x>dock.left&&x<dock.right&&z>dock.far&&z<dock.near))
+      || (lanternMarket&&Math.abs(x)<4.8&&z<-3.5)
       || (field.id==="observatory"&&Math.abs(x)<9.1&&z<-16)
       || field.props.some(([kind,px,pz,w,d])=>kind==="pond"&&Math.abs(x-px)<w*.53&&Math.abs(z-pz)<d*.53)) continue;
     const y=heightAt(field,x,z);
@@ -395,20 +399,6 @@ export function outdoor(root,field,art) {
       add("disk",x,.35+h,z,.48,.092,.47,"#66504b",{finish:"stone"});
       add("bowl",x,.415+h,z,.54,.091,.54,"#95694e",{finish:"stone"});
     }
-  } else if(field.id==="market") {
-    for(const z of [-2,-6.7,-10.8,-15.8,-19.7]) for(let i=0;i<11;i++) {
-      const x=(i-5)*.85,y=3.99-Math.cos((i-5)*.28)*.60;
-      add("sphere",x,y,z,.225,.29,.229,i%2?"#f5b976":"#ffca88",{finish:"glow",shadow:false});
-      add("roof",x,y+.175,z,.235,.073,.238,"#82475b",{turn:PI*.25});
-    }
-    for(const [x,z] of [[-4.7,-16.8],[5.1,-17.5],[-6.9,-21.4],[7.5,-22.2]]) {
-      architecture(add,field,art,x,z,"stall",1.15);
-      const base=heightAt(field,x,z);
-      for(const side of [-1,1]) {
-        add("trunk",x+side*1.88,base+1.98,z,.095,3.97,.10,"#724454",{finish:"wood"});
-        add("sphere",x+side*1.88,base+2.96,z+.23,.255,.429,.29,"#ffb57b",{finish:"glow",shadow:false});
-      }
-    }
   } else if(field.id==="garden") {
     for(let i=0;i<10;i++) {
       const a=i*TAU/10;
@@ -446,7 +436,7 @@ export function outdoor(root,field,art) {
     for(const x of [-10.6,10.6]) lamp(add,field,art,x,-.39);
   }
   batch.flush();
-  return { waterClocks, obstacles, landmarks, update:gorge?.update??kiln?.update??harbor?.update };
+  return { waterClocks, obstacles, landmarks, update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update };
 }
 
 export function palace(root,layout,art,arena) {

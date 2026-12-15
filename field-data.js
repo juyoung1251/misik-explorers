@@ -111,7 +111,7 @@ const REGIONS = [
   {
     id: "market", name: "달빛시장", area: "buying", number: "04", sky: "#a3a3bd", grass: "#786d89", path: "#a08c9d", trees: "#616881", accent: "#ffd087",
     goal: "상인에게 마른 표고를 구해 주고, 간식으로 낯가리는 생물을 불러 봐요.",
-    props: [["stall",-6,-3],["stall",6,-3],["stall",-8,-8],["stall",7,-9],["lantern",-3,1],["lantern",3,1],["lantern",-3,-5],["lantern",3,-5],["lantern",-2,-12],["lantern",2,-12],["grove",-12,-3],["crate",-7,-6]],
+    props: [["stall",-6,-3],["stall",6,-3],["stall",-8,-8],["stall",7,-9],["lantern",-3,1],["lantern",3,1],["lantern",-3,-5],["lantern",3,-5],["grove",-12,-3],["crate",-7,-6]],
     wild: [{ key:"pouch",x:5,z:0,mode:"lure" }, { key:"moth",x:-4,z:-3,mode:"roam" }, { key:"moth",x:4,z:-9,mode:"roam" }],
     points: [{ kind:"merchant",x:-5,z:-1,label:"달소쿠리 상인",action:"상인의 부탁·상점" },{ kind:"ingredient",x:8,z:-8,label:"마른 표고 묶음",action:"마른 표고 줍기" }],
     boss: { key:"gMarket",x:0,z:-13,area:"basics" }

@@ -236,7 +236,8 @@ function createSoundtrack() {
   const hz = midi => 440 * 2 ** ((midi - 69) / 12);
   const notes = {
     encounter: [392, 523.25, 659.25], hit: [212, 130], water: [470, 620, 730],
-    double: [400, 590], ember: [178, 260, 119], forgeSlam: [114, 168], tideSweep: [208, 316], heal: [523, 659, 784],
+    double: [400, 590], ember: [178, 260, 119], forgeSlam: [114, 168], tideSweep: [208, 316],
+    lanternGust: [587.33, 440, 739.99], heal: [523, 659, 784],
     recruit: [523, 659, 880], break: [311, 493, 587], shield: [160, 233],
     miss: [330, 247], win: [392, 493, 587, 784],
     sealPulse: [196, 587.33, 783.99, 1174.66], sealFinal: [233.08, 349.23, 523.25, 698.46, 1046.5],
@@ -300,7 +301,7 @@ function createSoundtrack() {
   function accent(effect,delay,impact) {
     if(!audio||!state.sound||audio.state!=="running"||document.hidden||!impact)return;
     const accents={
-      water:[660,2870,196],double:[910,3210,226],ember:[248,1460,102],forgeSlam:[186,2190,77],tideSweep:[360,2510,112],
+      water:[660,2870,196],double:[910,3210,226],ember:[248,1460,102],forgeSlam:[186,2190,77],tideSweep:[360,2510,112],lanternGust:[530,3010,147],
       break:[690,2670,160],sealPulse:[524,2412,142],glassFall:[1230,3410,130],
       inkWave:[202,1100,83],ivoryArc:[529,1884,151],hit:[232,1050,118]
     };
