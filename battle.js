@@ -312,11 +312,11 @@ function createBattle(state, io) {
     const displayed = waiting ? Math.min(max,health+recent.pending) : health;
     const dual=hit&&recent.second>0;
     const intermediate=dual?Math.min(max,health+recent.second)/max*100:remaining;
-    const portrait = key === "gCastle" ? `<img src="assets/castle-regent.png" alt="" class="regent-icon">` : spriteMarkup(key);
+    const portrait = portraitMarkup(key, kind === "friend" ? companionLevel(state.crew[key].xp) : 1);
     return `<div class="battler ${kind}">${portrait}<div class="battler-body">
       <div class="battler-top"><strong>${html(name)}</strong><span class="level">${html(level)}</span></div>
       <div class="meter-line"><span>HP</span><div class="meter${hit ? " meter-hit" : ""}${dual ? " meter-two" : ""}${remaining <= 25 ? " low" : ""}" role="progressbar"
-        aria-label="${html(name)} 체력" aria-valuenow="${displayed}" aria-valuemax="${max}"
+        aria-label="${html(name)} 체력" aria-valuenow="${displayed}" aria-valuemin="0" aria-valuemax="${max}"
         style="--health:${remaining}%;--before:${previous/max*100}%;--between:${intermediate}%;--hit-wait:${hit?recent.wait:0}ms"><i></i></div></div>
       <small${waiting ? ` data-health-at-impact="${health}"` : ""}>${displayed} / ${max}</small></div></div>`;
   }

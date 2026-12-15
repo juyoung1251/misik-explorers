@@ -143,6 +143,22 @@ function drawFieldMap(canvas, field, player, fauna, flags, wind) {
   ctx.fillStyle="#ece5cc";ctx.font="bold 17px monospace";ctx.fillText("N",w-22,22);
 }
 
+function portraitMarkup(key, level = 1) {
+  if (typeof DUEL_PORTRAIT_ATLAS !== "undefined") {
+    const {columns,rows,slots} = DUEL_PORTRAIT_ATLAS;
+    const variant = level >= 6 ? key+"-6" : level >= 3 ? key+"-3" : key;
+    const portrait = Object.hasOwn(slots,variant) ? variant : key;
+    if (Object.hasOwn(slots,portrait)) {
+      const tile = slots[portrait];
+      const x = tile%columns/Math.max(1,columns-1)*100;
+      const y = Math.floor(tile/columns)/Math.max(1,rows-1)*100;
+      return `<span class="creature-portrait" data-portrait="${portrait}" aria-hidden="true"
+        style="--portrait-grid:${columns*100}% ${rows*100}%;--portrait-tile:${x}% ${y}%;--portrait-ink:${SPECIES[key].detail}"></span>`;
+    }
+  }
+  return spriteMarkup(key);
+}
+
 function spriteMarkup(key, className = "") {
   return `<span class="pixel-badge ${className}" style="--creature:${SPECIES[key].pale}">
     <canvas width="38" height="34" data-sprite="${key}" aria-hidden="true"></canvas></span>`;

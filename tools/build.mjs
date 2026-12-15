@@ -7,8 +7,9 @@ const root = await realpath(fileURLToPath(new URL("..", import.meta.url)));
 const inRoot = (...parts) => join(root,...parts);
 const version = JSON.parse(await readFile(inRoot("package.json"),"utf8")).version;
 const projectAssets = [
-  "assets/castle-title.png", "assets/castle-keeper.png", "assets/castle-regent.png",
-  "assets/castle-glass.js", "assets/world-3d.js", "assets/lantern-expedition.webp"
+  "assets/castle-title.png", "assets/castle-keeper.png",
+  "assets/castle-glass.js", "assets/world-3d.js", "assets/lantern-expedition.webp",
+  "assets/duel-portraits.webp", "assets/portrait-data.js"
 ];
 const runtime = ["style.css","exam-data.js","practice-data.js","field-data.js","castle.js","scene.js","learning.js","battle.js","interface.js","game.js"];
 

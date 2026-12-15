@@ -49,6 +49,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible+.
 .map-stamp{display:block;padding:3px 3px 0;color:#d9dfef;font-size:.69rem;font-weight:800}
 .party-status{background:#1d2639ed;border:1px solid #a4a0bf9a;padding:5px 6px;display:grid;grid-template-columns:39px 1fr;gap:7px;align-items:center;border-radius:5px}
 .party-status .pixel-badge{width:36px;height:34px}
+.party-status .creature-portrait{width:35px}
 .party-status strong{display:flex;justify-content:space-between;gap:4px;font-size:.76rem}
 .party-status strong span{color:var(--gold);font:700 .74rem var(--mono);white-space:nowrap}
 .party-status small{font-size:.69rem;color:#d9dce7}
@@ -120,6 +121,18 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .pixel-badge{display:inline-grid;flex:none;place-items:center;position:relative;width:53px;height:47px;background:#212943;border:1px solid #7784a4;border-radius:4px;overflow:hidden}
 .pixel-badge::before{content:"";position:absolute;inset:2px;border:1px solid color-mix(in srgb,var(--creature),transparent 81%);background:radial-gradient(ellipse at 50% 76%,color-mix(in srgb,var(--creature),transparent 66%),transparent 72%)}
 .pixel-badge canvas{position:relative;width:43px;height:39px;image-rendering:pixelated}
+.creature-portrait{
+  display:inline-block;flex:none;vertical-align:middle;position:relative;overflow:hidden;
+  width:56px;aspect-ratio:1;border:1px solid #ae946e;border-radius:7px;
+  background:#253d44;box-shadow:0 2px 5px #131e2a63;
+}
+.creature-portrait::before{
+  content:"";position:absolute;inset:0;
+  background:url("assets/duel-portraits.webp") var(--portrait-tile)/var(--portrait-grid) no-repeat;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--portrait-ink),transparent 46%);
+  transform:scale(var(--portrait-crop,1));transform-origin:50% 43%;
+}
+.choice .creature-portrait,.crew-card .creature-portrait{width:clamp(61px,9vw,92px)}
 .party-status canvas{width:32px;height:29px}
 .castle-route{position:relative;isolation:isolate;width:100%;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;border:1px solid #c4b0ce;border-radius:5px;background:#4b3b57 url("assets/castle-title.png") right 38%/cover no-repeat;padding:16px 13px;margin-bottom:13px}
 .castle-route::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#2a2440 0,#322941f0 35%,#34284388 100%);z-index:-1}
@@ -277,7 +290,7 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
  .mini-map{padding:3px}
  .mini-map-title,.map-stamp{font-size:.58rem}
  .party-status{grid-template-columns:1fr;padding:4px}
- .party-status .pixel-badge{display:none}
+ .party-status :is(.pixel-badge,.creature-portrait){display:none}
  .party-status strong,.party-status small{font-size:.61rem}
  .indicator{right:13px;bottom:107px;font-size:.72rem}
  .control-hint{display:none}
@@ -355,7 +368,6 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 }
 @media(prefers-reduced-motion:reduce){.chapter-card{display:none}}
 
-.regent-icon{width:51px;height:48px;flex:none;object-fit:cover;image-rendering:pixelated;border:1px solid #c7aa81;border-radius:3px;background:#1d272c}
 .castle-duel{background:linear-gradient(0deg,#152222 57%,#172726f0);border-color:color-mix(in srgb,var(--stance),#5d584d 44%);padding-block:13px}
 .castle-duel .battle-deck{background:linear-gradient(128deg,#233536,#202b3a 72%);border-color:#8a8879;position:relative}
 .castle-duel .battle-bar{margin-bottom:5px}
@@ -371,7 +383,6 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .duel-impact{position:absolute;z-index:4;top:39%;left:62%;pointer-events:none;font:bold clamp(1.8rem,4.8vw,4.3rem)/1 var(--mono);letter-spacing:-.09em;color:#fff4de;text-shadow:2px 3px #211f2c,0 0 18px var(--impact)}
 .duel-impact[data-target="friend"]{left:37%;top:45%}
 @media(max-width:650px){
- .regent-icon{width:31px;height:33px}
  .castle-duel{padding-block:6px}
  .castle-duel .trials{min-height:26px;margin-bottom:5px}
  .trials .trial-lights{gap:8px}
@@ -418,12 +429,13 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 }
 .duel-stage .battler.friend{bottom:clamp(9px,2dvh,22px);left:clamp(10px,3.5vw,51px)}
 .duel-stage .battler.enemy{top:clamp(49px,8dvh,85px);right:clamp(10px,3.5vw,51px)}
+.duel-stage .creature-portrait{--portrait-crop:1.22;width:52px;border-radius:6px}
 .duel-stage .battler strong{color:#3c2927}
 .duel-stage .battler .level,.duel-stage .battler small,.duel-stage .meter-line span{color:#583c36}
 .duel-stage .battler .level{font-size:.68rem;white-space:normal;text-align:right;line-height:1.12}
-.duel-stage .battler .meter{height:10px;border-color:#6e6853;background:#1c3440}
-.duel-stage .battler .meter i{width:var(--health);background:linear-gradient(#b7ed88,#59ad78)}
-.duel-stage .battler .meter.low i{background:linear-gradient(#f4a96e,#d46661)}
+.duel-stage .battler .meter{height:10px;border-color:#74694d;border-radius:5px;background:#213a3d;box-shadow:inset 0 1px 3px #0b202992}
+.duel-stage .battler .meter i{width:var(--health);border-radius:4px;background:linear-gradient(#d7f5a3 0%,#9ed683 43%,#51a479 100%)}
+.duel-stage .battler .meter.low i{background:linear-gradient(#ffd195 0%,#e58b69 47%,#bc5653 100%)}
 .duel-stage .meter-hit i{animation:arena-hp .43s var(--hit-wait,.18s) cubic-bezier(.17,.75,.22,1) both}
 @keyframes arena-hp{from{width:var(--before)}to{width:var(--health)}}
 .duel-stage .meter-hit.meter-two i{animation:arena-hp-two .48s var(--hit-wait,.18s) linear both}
@@ -477,6 +489,7 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
   #game[data-mode=battle]{--arena-height:clamp(198px,43dvh,440px)}
   .duel-location{gap:5px;padding:4px 8px}
   .duel-stage .battler{width:min(185px,43vw);padding:5px;gap:4px}
+  .duel-stage .creature-portrait{width:34px;border-radius:5px}
   .duel-stage .battler .level{font-size:.55rem;max-width:42%}
   .duel-stage .battler strong{font-size:.73rem;line-height:1.15}
   .duel-stage .battler .meter{height:7px}

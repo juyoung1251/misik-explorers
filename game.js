@@ -205,6 +205,17 @@ function finishImpactHealth() {
     meter.setAttribute("aria-valuenow",displayed);
     health.textContent=`${displayed} / ${max}`;
     if(!pending)delete health.dataset.healthAtImpact;
+    if(!motionPreference.matches) {
+      const portrait=health.closest(".battler")?.querySelector(".creature-portrait");
+      const direction=target==="friend"?-1:1;
+      portrait?.animate([
+        {transform:"none",filter:"none"},
+        {transform:`translateX(${direction*3}px) rotate(${direction*4}deg)`,
+          filter:"brightness(1.27) saturate(1.14)",boxShadow:`0 0 0 2px ${fx.color}`,offset:.21},
+        {transform:`translateX(${direction*-1}px)`,filter:"none",offset:.67},
+        {transform:"none",filter:"none"}
+      ],{duration:315,easing:"cubic-bezier(.21,.54,.27,1)"});
+    }
   }
   if(!pending) {
     const windup=gameRoot.querySelector("[data-counter-windup]");
@@ -457,14 +468,10 @@ function closePanel() {
   render();
 }
 
-function chip(key) {
-  return spriteMarkup(key);
-}
-
 function introView() {
   return `${sheetHead("바람솥 마을 · 동료 선택", "누구와 떠날까요?", "첫 동료와 월영성의 두 봉인에 도전해요. 기술을 쓰려면 문제를 맞혀야 해요.", true)}
     <div class="choice-grid">${STARTERS.map(key => `<button class="choice" type="button" data-act="starter" data-value="${key}">
-      ${chip(key)}<strong>${SPECIES[key].name}</strong><span class="badge">${MOVES[SPECIES[key].move].name}</span><p>${SPECIES[key].note}</p></button>`).join("")}</div>`;
+      ${portraitMarkup(key)}<strong>${SPECIES[key].name}</strong><span class="badge">${MOVES[SPECIES[key].move].name}</span><p>${SPECIES[key].note}</p></button>`).join("")}</div>`;
 }
 
 function mapView() {
@@ -501,7 +508,7 @@ function crewView() {
       const unit = state.crew[key];
       const creature = SPECIES[key];
       if (!unit && !state.seen.includes(key)) return '<div class="crew-card locked"><span class="badge">미발견</span><strong>아직 만나지 못한 생물</strong><p>필드를 탐험해 찾아봐요.</p></div>';
-      const content = `${chip(key)}<strong>${creature.name}</strong><p>${unit
+      const content = `${portraitMarkup(key,unit?companionLevel(unit.xp):1)}<strong>${creature.name}</strong><p>${unit
         ? `Lv. ${companionLevel(unit.xp)} · 체력 ${unit.hp}/${companionMax(key, unit.xp)}`
         : "발견 · 체력을 낮추고 영입 문제에 도전"} </p><p>${creature.note}</p>`;
       if (!unit || key === state.active || state.field !== "village") {
@@ -869,7 +876,8 @@ function renderField() {
     mapStamp.textContent = field.id === "castle" ? (state.cleared.includes("castle") ? "성주 격파" : "월영성") : `지역 완료 ${state.cleared.length} / ${REGIONS.length}`;
     const unit = state.crew[state.active];
     const max = companionMax(state.active, unit.xp);
-    const party = `${spriteMarkup(state.active)}<div><strong>${SPECIES[state.active].name} <span>Lv. ${companionLevel(unit.xp)}</span></strong>
+    const level = companionLevel(unit.xp);
+    const party = `${portraitMarkup(state.active,level)}<div><strong>${SPECIES[state.active].name} <span>Lv. ${level}</span></strong>
       <div class="meter"><i style="width:${unit.hp/max*100}%"></i></div><small>${unit.hp}/${max} HP · 잎코인 ${state.coins}</small></div>`;
     if (partyStatus.dataset.last !== party) {
       partyStatus.dataset.last = party;
