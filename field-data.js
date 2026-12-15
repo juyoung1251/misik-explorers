@@ -177,7 +177,7 @@ const REGIONS = [
     goal:"별등 두 개를 켜고 전당에서 여섯 영역의 결전에 도전해요.",
     trail:{sequence:["star-west","star-east"],hint:"서쪽 별등 → 동쪽 별등"},
     requires:["ridge","jangyard"],
-    props:[["starPlinth",-8,4],["starPlinth",8,-9],["starGate",0,-25],["starPlinth",-10,-14],["starPlinth",11,-18],["ridgeCliff",-16,-15],["ridgeCliff",15,-16],["pond",-13,1,8,6],["pond",12,-6,8,6],["lantern",-2,11],["lantern",2,11]],
+    props:[["starPlinth",-8,4],["starPlinth",8,-9],["starPlinth",-10,-14],["starPlinth",11,-18],["ridgeCliff",-16,-15],["ridgeCliff",15,-16],["pond",-13,1,8,6],["pond",12,-6,8,6],["lantern",-2,11],["lantern",2,11]],
     points:[
       {kind:"routeMark",mark:"star-west",x:-8,z:4,label:"서쪽 별등",action:"서쪽 별등 밝히기"},
       {kind:"routeMark",mark:"star-east",x:8,z:-9,label:"동쪽 별등",action:"동쪽 별등 밝히기"}

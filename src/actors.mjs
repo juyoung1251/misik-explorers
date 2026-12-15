@@ -26,7 +26,7 @@ export function explorer(variant="hero") {
   const root=new T.Group();
   const body=joint(root);
   const legs=[], arms=[];
-  const teal=variant==="keeper"?"#3d6265":"#398a84";
+  const teal=variant==="keeper"?"#3d6265":"#406e61";
   const leather=variant==="keeper"?"#713d5b":"#995744";
   const skin=variant==="keeper"?"#b57857":"#ce966b";
   contact(root,.94,.62);
@@ -63,9 +63,12 @@ export function explorer(variant="hero") {
     tube(staff,[0,-.36,0],[0,.65,0],.037,"#8c634e","wood");
     crystal(staff,[0,.68,0],[.21,.32,.18],"#e7c882",.24);
   } else {
-    oval(faceGroup,[0,.195,.003],[.56,.25,.56],"#c08e5e");
-    detail(faceGroup,"disk",[0,.153,-.02],[.701,.045,.66],"#eacf92",{finish:"fabric"});
-    oval(faceGroup,[0,.174,.044],[.565,.078,.557],"#8f604a");
+    oval(faceGroup,[0,.141,.073],[.498,.258,.434],"#392d3c");
+    oval(faceGroup,[0,.223,.142],[.237,.232,.252],"#48333d");
+    detail(faceGroup,"disk",[0,.088,-.010],[.496,.078,.487],"#e2caa4",{finish:"fabric"});
+    oval(faceGroup,[.111,.080,.217],[.171,.102,.131],"#d8c2a1");
+    cube(faceGroup,[.171,-.068,.235],[.087,.283,.035],"#dec4a2","fabric").rotation.z=.31;
+    cube(faceGroup,[.112,-.111,.231],[.069,.266,.035],"#be9f81","fabric").rotation.z=-.18;
     ball(body,[0,1.098,.27],[.55,.58,.44],leather);
     oval(body,[0,1.26,.402],[.545,.23,.205],"#cc9a68");
     oval(body,[0,.956,.428],[.33,.20,.135],"#b97958");
@@ -253,6 +256,94 @@ function sprout(body,spec,groups) {
   }
 }
 
+function currentOtter(body,spec,groups) {
+  const wave="#b6eef1",blue="#387bb1",flax="#f3e2c8";
+  oval(body,[0,.48,.09],[.58,.87,.62],blue);
+  oval(body,[0,.48,-.142],[.388,.66,.229],flax);
+  groups.head.position.set(0,.945,-.12);
+  const head=groups.head;
+  ball(head,[0,0,0],[.655,.53,.555],"#458dc1");
+  for(const side of [-1,1]) {
+    ball(head,[side*.219,.215,.055],[.211,.200,.174],"#3a78ad");
+    ball(head,[side*.223,.220,-.020],[.133,.13,.071],wave);
+    ball(head,[side*.106,-.089,-.199],[.273,.235,.244],flax);
+    for(let whisker=0;whisker<3;whisker++) {
+      const end=-.087+whisker*.030;
+      tube(head,[side*.175,-.102,-.294],[side*(.266+whisker*.02),end,-.292],.012,"#28465a");
+    }
+    const arm=joint(body,side*.269,.620,-.04);
+    arm.rotation.z=side*.39;
+    oval(arm,[0,-.10,-.077],[.167,.397,.205],blue);
+    ball(arm,[0,-.247,-.106],[.169,.139,.185],flax);
+    const foot=joint(body,side*.158,.18,-.004);
+    groups.legs.push(foot);
+    oval(foot,[0,-.078,-.056],[.207,.192,.309],blue);
+  }
+  face(head,.157,.005,-.239,.078,"#30526b");
+  ball(head,[0,-.074,-.307],[.113,.074,.082],"#263249");
+  oval(head,[0,.301,.006],[.158,.23,.143],wave).rotation.z=-.24;
+  oval(head,[.113,.246,.028],[.115,.15,.114],"#69bce5").rotation.z=-.57;
+  const tail=groups.tail;
+  tail.position.set(0,.294,.30);
+  oval(tail,[0,-.071,.345],[.411,.161,.86],"#285d95").rotation.x=.26;
+  oval(tail,[0,.008,.475],[.306,.087,.49],wave).rotation.x=.21;
+}
+
+function starGuardian(body,spec,groups) {
+  const violet=spec.color, lilac="#a89bc4", cream="#e9d6cd", bronze="#c89c64", warm="#f5cc91";
+  oval(body,[0,.86,.21],[.86,.78,1.48],violet);
+  oval(body,[0,.99,-.39],[.60,.88,.62],"#8d7db5");
+  oval(body,[0,1.23,-.40],[.58,.69,.56],lilac).rotation.x=-.4;
+  for(const side of [-1,1]) {
+    for(const [z,rear] of [[-.405,false],[.624,true]]) {
+      const leg=joint(body,side*.287,.751,z);
+      groups.legs.push(leg);
+      oval(leg,[0,-.11,.025],[.30,.49,.31],rear?violet:"#8c7cac");
+      oval(leg,[0,-.413,-.016],[.196,.36,.212],violet);
+      detail(leg,"box",[0,-.628,-.065],[.222,.166,.26],bronze,{finish:"metal"});
+      detail(leg,"jewel",[0,-.568,-.17],[.087,.083,.058],warm,{finish:"metal"});
+    }
+    for(let i=0;i<3;i++) {
+      const braid=oval(body,[side*(.49-i*.046),.97+i*.077,-.40+i*.295],[.27,.36,.29],i===0?cream:lilac);
+      braid.rotation.z=side*.41;
+    }
+    for(let i=0;i<3;i++) {
+      const z=.05+i*.27;
+      crystal(body,[side*.383,.93,z],[.067,.119,.128],i===1?warm:bronze,side*.36);
+    }
+  }
+  detail(body,"ring",[0,.99,-.44],[.625,.625,.65],bronze,{pitch:PI/2,finish:"metal"});
+  crystal(body,[0,.94,-.734],[.231,.267,.11],"#e5b874",.08);
+  crystal(body,[0,.94,-.794],[.119,.151,.064],"#98d3e9",.08);
+
+  const head=groups.head;
+  head.position.set(0,1.465,-.58);
+  oval(head,[0,.026,.02],[.604,.50,.66],lilac);
+  oval(head,[0,-.105,-.224],[.48,.232,.432],cream);
+  oval(head,[0,-.077,-.397],[.216,.081,.084],violet);
+  face(head,.183,.037,-.231,.087,"#be8251");
+  const crown=joint(head,0,.168,-.323);
+  const frontRing=put(crown,"ring",0,0,0,.365,.40,.63,warm,{finish:"metal"});
+  frontRing.rotation.z=.39;
+  put(crown,"jewel",0,0,0,.115,.212,.129,"#ffe2a4",{finish:"glow",cast:false});
+  for(const side of [-1,1]) {
+    oval(head,[side*.263,.144,.15],[.325,.16,.209],violet).rotation.z=side*.39;
+    const a=[side*.19,.205,.06],b=[side*.26,.42,.13],c=[side*.363,.61,.186],d=[side*.393,.742,.224];
+    tube(head,a,b,.063,bronze,"metal");tube(head,b,c,.052,warm,"metal");tube(head,c,d,.037,warm,"metal");
+    tube(head,b,[side*.151,.582,.207],.037,bronze,"metal");
+    tube(head,c,[side*.507,.674,.155],.035,warm,"metal");
+    oval(head,d,[.066,.078,.070],warm);
+  }
+  const tail=groups.tail;
+  tail.position.set(0,.845,.829);
+  oval(tail,[0,.12,.179],[.37,.26,.45],violet).rotation.x=.47;
+  for(let i=0;i<4;i++) {
+    const side=i%2?1:-1;
+    const tuft=oval(tail,[side*(.18-i*.016),.23+i*.09,.266+i*.074],[.245,.251,.430-i*.048],i%2?cream:lilac);
+    tuft.rotation.x=-(.28+i*.18);tuft.rotation.y=side*.46;
+  }
+}
+
 function expeditionDetails(key,spec,body,groups) {
   if(key==="gustFinch") {
     for(const [i,wing] of groups.wings.entries()) {
@@ -281,11 +372,6 @@ function expeditionDetails(key,spec,body,groups) {
       const angle=i*PI/6;
       crystal(groups.head,[Math.cos(angle)*.31,.10+Math.sin(angle)*.41,.08],[.14,.32,.13],i%2?spec.detail:spec.pale,angle);
     }
-  } else if(key==="gObservatory") {
-    const crown=joint(groups.head,0,.77,.06);
-    detail(crown,"ring",[0,0,0],[.65,.62,.45],spec.detail,{turn:.52,finish:"metal"});
-    detail(crown,"ring",[0,0,0],[.65,.65,.45],spec.pale,{pitch:.79,finish:"metal"});
-    detail(crown,"jewel",[0,0,0],[.23,.28,.21],spec.pale,{finish:"glow"});
   }
 }
 
@@ -297,13 +383,16 @@ export function creature(key,spec) {
   const long=["otter","rabbit","goat","regent"].includes(spec.model);
   const heavy=["crab","beetle","snail"].includes(spec.model);
   const shadow=contact(root,heavy?1.41:1.12,1.00);
-  if(long) pup(body,spec,key,groups);
+  if(key==="gObservatory") starGuardian(body,spec,groups);
+  else if(key==="current") currentOtter(body,spec,groups);
+  else if(long) pup(body,spec,key,groups);
   else if(heavy) crawler(body,spec,groups);
   else if(air) aerial(body,spec,groups);
   else sprout(body,spec,groups);
   expeditionDetails(key,spec,body,groups);
-  const crest=crystal(groups.head,[0,spec.model==="mushroom"?.70:.43,-.02],[.174,.245,.144],"#f1cf8e",.14);
-  const crestAccent=detail(groups.head,"ring",[0,spec.model==="mushroom"?.62:.36,-.02],[.31,.31,.28],spec.detail,{pitch:PI/2,finish:"metal"});
+  const crestY=key==="current"?.55:spec.model==="mushroom"?.70:.43;
+  const crest=crystal(groups.head,[0,crestY,-.02],[.174,.245,.144],"#f1cf8e",.14);
+  const crestAccent=detail(groups.head,"ring",[0,crestY-.07,-.02],[.31,.31,.28],spec.detail,{pitch:PI/2,finish:"metal"});
   let gait=0;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0}) {
     const phase=time*(run?14:10)+x*.36;

@@ -194,11 +194,8 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .sources{margin-top:6px;font-size:.74rem}
 .sources summary{cursor:pointer;color:#ffda9f}
 .sources ul{margin:3px 0 0;padding-left:20px}
-.battle{position:absolute;inset:0;z-index:3;pointer-events:none}
-.battle::before{content:"";position:absolute;inset:54px 0 0;pointer-events:none;background:linear-gradient(#0b122a73,transparent 26%,transparent 49%,#131a38a0 73%,#10172c 100%)}
-.battler{position:absolute;display:flex;gap:8px;align-items:center;width:247px;padding:7px;background:linear-gradient(110deg,#313950,#1b263c);border:1px solid #aeafcb;border-bottom-width:3px;border-radius:5px;box-shadow:4px 4px 0 #12162d91}
-.battler.friend{top:47%;left:5.4%}
-.battler.enemy{top:15%;right:6%}
+.battle{position:absolute;inset:0;z-index:3;display:grid;grid-template-rows:var(--arena-height) minmax(0,1fr);pointer-events:none}
+.battler{position:absolute;display:flex;gap:8px;align-items:center;width:247px;padding:7px;border:1px solid #aeafcb;border-bottom-width:3px;border-radius:5px}
 .battler-body{flex:1;min-width:0}
 .battler strong{color:#fff0d3;font-size:1.01rem;letter-spacing:-.038em}
 .battler-top{display:flex;justify-content:space-between;gap:3px;align-items:baseline}
@@ -213,8 +210,8 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .progress::-webkit-progress-bar{background:#1b2a38}
 .progress::-webkit-progress-value{background:#abde95}
 .progress::-moz-progress-bar{background:#abde95}
-.battle-dock{position:absolute;bottom:0;left:0;right:0;padding:11px clamp(12px,3.2vw,45px) 14px;background:#1a2239f4;border-top:2px solid #a39cc685;box-shadow:0 -3px 0 #17193296;pointer-events:none}
-.battle-deck{width:min(1050px,100%);margin-inline:auto;max-height:calc(100dvh - 110px);overflow:auto;overscroll-behavior:contain;pointer-events:auto;padding:9px 13px;background:#27314a;border:1px solid #808aad;border-radius:4px;box-shadow:3px 3px 0 #171b32}
+.battle-dock{min-height:0;pointer-events:auto}
+.battle-deck{width:min(1140px,100%);height:100%;margin-inline:auto;overflow:auto;overscroll-behavior:contain;pointer-events:auto}
 .battle-deck h2{font-size:clamp(1.04rem,2.4vw,1.49rem);margin:2px 0 6px}
 .battle-deck p{color:var(--soft);font-size:.83rem}
 .battle-bar{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:5px}
@@ -352,7 +349,6 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 @media(prefers-reduced-motion:reduce){.chapter-card{display:none}}
 
 .regent-icon{width:51px;height:48px;flex:none;object-fit:cover;image-rendering:pixelated;border:1px solid #c7aa81;border-radius:3px;background:#1d272c}
-#game[data-field="castle"] .enemy:has(.regent-icon){background:linear-gradient(108deg,#4b3b52,#243343);border-color:#bea883}
 .castle-duel{background:linear-gradient(0deg,#152222 57%,#172726f0);border-color:color-mix(in srgb,var(--stance),#5d584d 44%);padding-block:13px}
 .castle-duel .battle-deck{background:linear-gradient(128deg,#233536,#202b3a 72%);border-color:#8a8879;position:relative}
 .castle-duel .battle-bar{margin-bottom:5px}
@@ -384,3 +380,97 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 #game[data-renderer=modern] .expedition :is(.mini-map,.party-status){background:#142f39eb;border-color:#8eb4b0}
 .graphics{margin-left:0;border-color:#90b2b582}
 @media(max-width:640px){.graphics{margin-left:auto}.brand{gap:7px;font-size:.91rem}.brand-symbol{width:29px;height:29px}}
+
+#game[data-mode=battle]{
+  --arena-height:clamp(200px,58dvh,680px);
+  --paper:#f4e7ca;--paper-ink:#302725;--trim:#cfad74;
+}
+#game[data-mode=battle] .top{visibility:hidden}
+#game[data-mode=battle] :is(#world,.vignette){height:var(--arena-height);bottom:auto}
+#game[data-mode=battle] .vignette{background:linear-gradient(180deg,#101b3894 0%,transparent 28% 76%,#0d192c65 100%);box-shadow:inset 0 0 62px #0c1b3442}
+.duel-stage{position:relative;isolation:isolate}
+.duel-location,.duel-sound{position:absolute;top:clamp(9px,2.2dvh,23px);color:#ffe9bd;background:#173942ee;border:1px solid #d3b47f;border-radius:5px;box-shadow:0 5px 13px #0d1e3076}
+.duel-location{left:clamp(10px,3.5vw,51px);display:flex;align-items:center;gap:9px;padding:6px 13px;font-size:clamp(.85rem,1.8vw,1.11rem);letter-spacing:-.035em}
+.duel-location span{color:#f6bd78;font-size:1.04rem}
+.duel-sound{pointer-events:auto;right:clamp(10px,3.5vw,51px);min-height:35px;padding:3px 9px;font-size:.71rem;color:#f2dfbd;font-weight:750}
+.duel-sound:hover{background:#295466}
+.duel-stage .battler{
+  top:auto;width:min(257px,35vw);padding:7px 9px;border:1px solid #aa824b;
+  outline:1px solid #b28953;outline-offset:-3px;border-radius:6px;background:linear-gradient(140deg,#f8ebd3,#dfc496);
+  color:#493530;box-shadow:0 8px 18px #0e1b337d;
+}
+.duel-stage .battler.friend{bottom:clamp(9px,2dvh,22px);left:clamp(10px,3.5vw,51px)}
+.duel-stage .battler.enemy{top:clamp(49px,8dvh,85px);right:clamp(10px,3.5vw,51px)}
+.duel-stage .battler strong{color:#3c2927}
+.duel-stage .battler .level,.duel-stage .battler small,.duel-stage .meter-line span{color:#583c36}
+.duel-stage .battler .level{font-size:.68rem;white-space:normal;text-align:right;line-height:1.12}
+.duel-stage .battler .meter{height:10px;border-color:#6e6853;background:#1c3440}
+.duel-stage .battler .meter i{width:var(--health);background:linear-gradient(#b7ed88,#59ad78)}
+.duel-stage .battler .meter.low i{background:linear-gradient(#f4a96e,#d46661)}
+.duel-stage .meter-hit i{animation:arena-hp .46s .18s cubic-bezier(.17,.75,.22,1) both}
+@keyframes arena-hp{from{width:var(--before)}to{width:var(--health)}}
+.duel-stage .pixel-badge{background:#38636b;border-color:#916f51}
+.battle-dock,.castle-duel{
+  display:grid;align-items:center;padding:clamp(9px,1.7dvh,18px) max(12px,4vw);
+  border-top:2px solid #c29a5e;background:radial-gradient(ellipse at 50% -3%,#22425a,#142637 62%,#12202e);
+  box-shadow:0 -5px 24px #0b17267a;overflow:hidden;
+}
+.battle-dock .battle-deck{
+  position:relative;height:auto;min-height:0;max-height:100%;padding:clamp(11px,2.5vmin,25px);
+  border:1px solid #b98a50;outline:1px solid #c39a61;outline-offset:-5px;border-radius:8px;
+  background:repeating-linear-gradient(41deg,#9767350b 0 1px,#fff8e104 1px 4px),radial-gradient(ellipse at 43% 12%,#fff2d6,#eddbb4 88%);color:var(--paper-ink);
+  box-shadow:0 8px 21px #0d172743;
+}
+.battle-dock .battle-deck h2{color:#342521;font-size:clamp(1.1rem,2.7vw,1.97rem);margin:7px 0 11px}
+.battle-dock .battle-deck p{color:#59413b;font-size:clamp(.79rem,1.4vw,.97rem)}
+.battle-dock .battle-bar{justify-content:flex-start;flex-wrap:wrap;gap:5px 8px}
+.battle-dock .battle-bar .badge{color:#593e30;border-color:#a87e56;background:#e5ce9e}
+.battle-dock .battle-bar .question-type{color:#285757;border-color:#86a49a;background:#d0ddd0}
+.duel-tech{display:inline-flex;gap:7px;align-items:center;padding:4px 9px;background:#244955;border:1px solid #ae8758;border-radius:5px;color:#fff0d2;font-size:clamp(.76rem,1.4vw,1rem);font-weight:850}
+.duel-tech span{color:var(--move);font:900 1.06em var(--mono)}
+.battle-dock .answers,.battle-dock .move-grid{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.battle-dock :is(.answer,.move:not(:disabled)){gap:10px;border:1px solid #8b704e;border-bottom-width:2px;border-radius:6px;background:#244c56;color:#fff0d4;padding:7px 11px;min-height:clamp(42px,6.4dvh,62px)}
+.battle-dock .answer{font-size:clamp(.82rem,1.53vw,1.04rem);line-height:1.32}
+.battle-dock :is(.answer:not(.static),.move):hover{background:#376672;border-color:#b1753d}
+.battle-dock :is(.answer,.move):focus-visible{outline:2px solid #88482c;outline-offset:2px}
+.battle-dock .move strong{font-size:clamp(.80rem,1.58vw,1.02rem)}
+.battle-dock .move small{color:#d8e4db}
+.battle-dock .move.effective{border-color:#6e5534;box-shadow:inset 0 0 0 2px var(--move);background:#315b61}
+.battle-dock .answer-num{background:#193746;color:#ffe0a5;border-color:#759b9e}
+.battle-dock .answer.correct{background:#385948;border-color:#5a834f}
+.battle-dock .answer.wrong{background:#714641;border-color:#b78450}
+.battle-dock .answer.correct .answer-num{background:#bce6a5;color:#2e4335}
+.battle-dock .answer.wrong .answer-num{background:#f2ae96;color:#533226}
+.battle-dock .weakness-tip{color:#4b4239;background:#e5d6af;border-left:3px solid #927249}
+.battle-dock .question-card{color:#fff0d4;border-color:#8e785b;background:#1a3745}
+.battle-dock .feedback{background:#dae2bf;color:#344a3a;border-color:#6d885b}
+.battle-dock .feedback.bad{background:#eed5bc;color:#51302e;border-color:#a85645}
+.battle-dock .feedback strong{color:inherit}
+.battle-dock .sources :is(summary,a){color:#563d28}
+.battle-dock .battle-actions .ghost{background:#755743;color:#fff4d3}
+.battle-dock .review-answers{margin-top:10px;color:#604639;font-size:.81rem}
+.battle-dock .review-answers summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.battle-dock .battle-log{font-weight:750}
+.battle-dock .trials{padding:5px 10px;margin-bottom:6px;min-height:26px}
+#game[data-mode=battle] .duel-impact{top:calc(var(--arena-height)*.40);left:60%}
+#game[data-mode=battle] .duel-impact[data-target=friend]{top:calc(var(--arena-height)*.55);left:38%}
+@media(max-width:680px){
+  #game[data-mode=battle]{--arena-height:clamp(198px,43dvh,440px)}
+  .duel-location{gap:5px;padding:4px 8px}
+  .duel-stage .battler{width:min(185px,43vw);padding:5px;gap:4px}
+  .duel-stage .battler .level{font-size:.55rem;max-width:42%}
+  .duel-stage .battler strong{font-size:.73rem;line-height:1.15}
+  .duel-stage .battler .meter{height:7px}
+  .duel-stage .battler small{font-size:.57rem}
+  .battle-dock .answers{grid-template-columns:1fr;gap:5px}
+  .battle-dock .move-grid{gap:5px}
+  .battle-dock .battle-deck h2{margin-block:5px 9px}
+  .battle-dock :is(.answer,.move:not(:disabled)){min-height:44px;padding:5px 7px;gap:6px}
+}
+@media(max-width:415px){.duel-stage .battler.enemy .level{display:none}}
+@media(max-height:476px) and (orientation:landscape){
+  #game[data-mode=battle]{--arena-height:48dvh}
+  .battle-dock .battle-deck{padding-block:8px}
+  .duel-stage .battler{padding:4px 7px}
+}
+@media(prefers-reduced-motion:reduce){.duel-stage .meter-hit i{animation:none}}

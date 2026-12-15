@@ -145,7 +145,7 @@ function createBattle(state, io) {
         io.effect("friend", "sealPulse", stance.ink, 20);
         io.sound(b.seal === CASTLE_TRIALS.length ? "sealFinal" : "sealPulse");
       } else if (b.expeditionGuard) {
-        io.effect("friend","sealPulse",trial.ink,dealt);
+        io.effect("friend","sealPulse",trial.ink,dealt,move.effect);
         io.sound("sealPulse");
       } else {
         io.effect("friend", move.effect, move.color, dealt);
@@ -192,7 +192,7 @@ function createBattle(state, io) {
       player.hp = Math.max(0, player.hp - damage);
       b.log = `${SPECIES[b.enemy].name}의 반격! 내 동료가 ${damage} 피해를 받았어요.`;
       b.phase = player.hp > 0 ? "choose" : "lost";
-      io.effect("enemy", "hit", b.garden ? "#f2bbce" : "#ffc092");
+      io.effect("enemy", "hit", b.garden ? "#f2bbce" : "#ffc092", damage);
       io.sound("hit");
     }
     io.save();
@@ -257,10 +257,16 @@ function createBattle(state, io) {
 
   function meter(key, level, health, max, kind) {
     const name = SPECIES[key].name;
+    const recent = io.impact();
+    const hit = recent?.side === (kind === "friend" ? "enemy" : "friend");
+    const remaining = health/max*100;
+    const before = hit ? Math.min(max,health+recent.amount)/max*100 : remaining;
     const portrait = key === "gCastle" ? `<img src="assets/castle-regent.png" alt="" class="regent-icon">` : spriteMarkup(key);
     return `<div class="battler ${kind}">${portrait}<div class="battler-body">
       <div class="battler-top"><strong>${html(name)}</strong><span class="level">${html(level)}</span></div>
-      <div class="meter-line"><span>HP</span><div class="meter" role="progressbar" aria-label="${html(name)} 체력" aria-valuenow="${health}" aria-valuemax="${max}"><i style="width:${health/max*100}%"></i></div></div>
+      <div class="meter-line"><span>HP</span><div class="meter${hit ? " meter-hit" : ""}${remaining <= 25 ? " low" : ""}" role="progressbar"
+        aria-label="${html(name)} 체력" aria-valuenow="${health}" aria-valuemax="${max}"
+        style="--health:${remaining}%;--before:${before}%"><i></i></div></div>
       <small>${health} / ${max}</small></div></div>`;
   }
 
@@ -275,7 +281,8 @@ function createBattle(state, io) {
     const trial = b.expedition ? expeditionStance(b.expedition,b.seal) : null;
     const lights = stance ? `<div class="trials" style="--stance:${stance.ink}">
       <span class="trial-stance">${stance.name}</span><span class="trial-lights" aria-label="시련 ${b.seal}개 완료">${CASTLE_TRIALS.map((area,i) => `<i class="${i < b.seal ? "lit" : i === b.seal ? "current" : ""}" style="--jewel:${CASTLE_LAMPS[i]}" title="${AREA_LABELS[area]}"></i>`).join("")}</span></div>` : "";
-    const bar = `<div class="battle-bar"><span class="badge">${trial ? "등불 원정 결전" : b.castle ? "월영성 결전" : b.guardian ? "지역 우두머리" : "야생 조우"}</span>
+    const battleLabel = trial ? "등불 원정 결전" : b.castle ? "월영성 결전" : b.guardian ? "지역 우두머리" : "야생 조우";
+    const bar = `<div class="battle-bar"><span class="badge">${battleLabel}</span>
       ${trial ? `<span class="badge">${Math.min(b.seal+1,trial.total)}/${trial.total} · ${AREA_LABELS[trial.area]}</span>` : ""}
       ${nextSeal ? `<span class="badge">시련 ${b.seal+1}/${b.castle ? CASTLE_TRIALS.length : MENU_SEALS.length} · ${nextSeal}</span>` : b.guard ? `<span class="badge warn">${AREA_LABELS[b.guardArea]} 방어</span>` :
       b.streak >= 2 ? `<span class="badge streak">${b.streak} 연속 정답</span>` : ""}</div>`;
@@ -297,17 +304,30 @@ function createBattle(state, io) {
         <div class="battle-actions">${state.items.potion && unit.hp < companionMax(state.active,unit.xp) ? control(`회복차 사용 · ${state.items.potion}개`, "potion", "", "small") : ""}
         ${control("물러나기", "retreat", "", "small ghost")}</div>`;
     } else if (b.phase === "question" || b.phase === "feedback") {
-      content = `<div class="battle-bar"><span class="badge">${b.advanced || question.advanced ? "심화 연습문제" : "연습문제"} · ${AREA_LABELS[question.stage]}</span>${questionTypeBadge(question)}<span class="badge">${stance && b.move === "shield" ? "빛 가르기" : MOVES[b.move].name}</span></div>
-        <h2 tabindex="-1" data-battle-focus>${html(question.prompt)}</h2>${questionContext(question)}${optionsFor(question,"answer",b.choice)}
-        ${b.phase === "feedback" ? `${explainQuestion(question,b.choice)}<p>${html(b.log)}</p>
-        <div class="battle-actions">${control(b.outcome ? "결과 확인" : "확인 · 다음 턴", "advance", "", "gold")}</div>` : ""}`;
+      const move = MOVES[b.move];
+      const name = stance && b.move === "shield" ? "빛 가르기" : move.name;
+      const heading = `<div class="battle-bar"><span class="duel-tech" style="--move:${move.color}">
+        <span aria-hidden="true">${move.mark}</span>${name} · ${b.advanced || question.advanced ? "심화 연습문제" : "연습문제"}</span>
+        <span class="badge">${AREA_LABELS[question.stage]}</span>${questionTypeBadge(question)}</div>`;
+      content = b.phase === "question"
+        ? `${heading}<h2 tabindex="-1" data-battle-focus>${html(question.prompt)}</h2>${questionContext(question)}${optionsFor(question,"answer")}`
+        : `${heading}<h2 tabindex="-1" data-battle-focus>${question.answer === b.choice ? "정답! 기술이 나갔어요" : "오답 · 해설을 확인해요"}</h2>
+          ${explainQuestion(question,b.choice)}<p class="battle-log">${html(b.log)}</p>
+          <div class="battle-actions">${control(b.outcome ? "결과 확인" : "확인 · 다음 턴", "advance", "", "gold")}</div>
+          <details class="review-answers"><summary>문제와 보기 다시 보기</summary><p>${html(question.prompt)}</p>
+          ${questionContext(question)}${optionsFor(question,"",b.choice)}</details>`;
     } else {
       const title = b.phase === "won" ? "전투에서 이겼어요!" : b.phase === "joined" ? `${enemy.name}가 동료가 됐어요` : "동료가 지쳤어요";
       content = `${bar}<h2 tabindex="-1" data-battle-focus>${title}</h2><p>${html(b.log)}</p>
         <div class="actions">${control(b.phase === "lost" ? "마을에서 회복" : "탐험 계속하기", "battle-end", "", "gold")}</div>`;
     }
-    return `${meter(state.active, `Lv. ${companionLevel(unit.xp)}`, unit.hp, companionMax(state.active,unit.xp),"friend")}
+    const stage = html(FIELDS[state.field].name);
+    return `<div class="duel-stage">
+      <div class="duel-location"><span aria-hidden="true">✦</span><strong>${stage}</strong></div>
+      <button type="button" class="duel-sound" data-act="sound" aria-label="전투 소리" aria-pressed="${state.sound}">${state.sound ? "소리 켜짐" : "소리 꺼짐"}</button>
+      ${meter(state.active, `Lv. ${companionLevel(unit.xp)}`, unit.hp, companionMax(state.active,unit.xp),"friend")}
       ${meter(b.enemy,trial?.name ?? stance?.name ?? (b.guardian ? "수호 생물" : "야생 생물"),b.enemyHp,b.max,"enemy")}
+      </div>
       <div class="battle-dock${stance || trial ? " castle-duel" : ""}"${stance || trial ? ` style="--stance:${(trial ?? stance).ink}"` : ""}><div class="battle-deck">${lights}${content}</div></div>`;
   }
 

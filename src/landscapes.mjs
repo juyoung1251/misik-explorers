@@ -1,5 +1,6 @@
 import * as T from "three";
 import { TAU, PI, smooth, mat, put, joint, batches, seeded } from "./visual.mjs";
+import { courtBlend, COURT_FLOOR } from "./observatory.mjs";
 
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
@@ -12,7 +13,7 @@ export const ART = {
   castle:{sky:"#243f62",horizon:"#67749e",ground:"#39484e",stone:"#9f8c67",sun:"#e6d9bb",shade:"#97acda",fog:76,light:2.28,ambient:1.44},
   ridge:{sky:"#738caf",horizon:"#edba8e",ground:"#9e8c52",stone:"#d1a886",sun:"#ffe3ad",shade:"#c0bfd6",fog:85,light:2.85,ambient:1.60,grass:["#b29354","#c6ab68","#937b49","#b8a26e"]},
   jangyard:{sky:"#3c355f",horizon:"#c17b7e",ground:"#715854",stone:"#ad8374",sun:"#ffcb9c",shade:"#abb0df",fog:65,light:2.04,ambient:1.57,grass:["#805c59","#a46c62","#95736d","#76697b"]},
-  observatory:{sky:"#18274b",horizon:"#5a779a",ground:"#3d5676",stone:"#8296a9",sun:"#c5ecff",shade:"#97baff",fog:72,light:2.04,ambient:1.78,grass:["#5d819b","#537891","#577981","#668591"]}
+  observatory:{sky:"#09152e",horizon:"#31516d",ground:"#3a5167",stone:"#718891",sun:"#d6e6ff",shade:"#a2bdff",fog:85,light:1.85,ambient:1.74,grass:["#577b88","#476b78","#55717e","#527a81"],night:true}
 };
 
 export function heightAt(field,x,z) {
@@ -21,7 +22,10 @@ export function heightAt(field,x,z) {
   const hill=(Math.sin(x*.16+z*.15)*1.17+Math.cos(z*.27)*.64)*smooth(14,33,Math.abs(x));
   const back=(Math.sin(z*.17+x*.20)*1.12+1.01)*smooth(18,38,-z);
   const rise=field.tier ? smooth(6,27,-z)*(field.id==="ridge"?2.0:field.id==="observatory"?1.15:.48) : 0;
-  return ripple+hill+back+rise;
+  const elevation=ripple+hill+back+rise;
+  if(field.id!=="observatory") return elevation;
+  const flat=courtBlend(x,z);
+  return elevation*(1-flat)+COURT_FLOOR*flat;
 }
 
 function trailDistance(field,x,z) {
@@ -40,13 +44,19 @@ export function dreamSky(art) {
   const g=new T.SphereGeometry(150,24,16);
   const m=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{ top:{value:new T.Color(art.sky)},low:{value:new T.Color(art.horizon)},sun:{value:new T.Color(art.sun)}},
+    uniforms:{ top:{value:new T.Color(art.sky)},low:{value:new T.Color(art.horizon)},sun:{value:new T.Color(art.sun)},night:{value:art.night?1:0}},
     vertexShader:"varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader:[
-      "uniform vec3 top;uniform vec3 low;uniform vec3 sun;varying vec3 vDir;",
+      "uniform vec3 top;uniform vec3 low;uniform vec3 sun;uniform float night;varying vec3 vDir;",
+      "float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}",
       "void main(){vec3 d=normalize(vDir);vec3 c=mix(low,top,smoothstep(-.14,.39,d.y));",
       "float s=max(0.,dot(d,normalize(vec3(-.63,.42,-.65))));",
-      "c=mix(c,sun,pow(s,15.)*.24);c+=sun*pow(s,370.)*.65;gl_FragColor=vec4(c,1.);",
+      "c=mix(c,sun,pow(s,15.)*.24*(1.-night));c+=sun*pow(s,370.)*.65*(1.-night);",
+      "if(night>0.){vec2 a=vec2(atan(d.x,-d.z),atan(d.y,length(d.xz)));vec2 grid=a*vec2(113.,95.);vec2 cell=floor(grid);",
+      "float h=hash(cell);vec2 q=fract(grid)-(.18+.64*vec2(hash(cell+4.),hash(cell+17.)));",
+      "float g=(1.-smoothstep(.018,.135,length(q)))*step(.924,h)*smoothstep(.035,.22,d.y);",
+      "float band=1.-smoothstep(.01,.22,abs(a.y-.46-a.x*.31)); c+=vec3(.014,.031,.067)*band+vec3(.66,.78,1.)*g;}",
+      "gl_FragColor=vec4(c,1.);",
       "#include <tonemapping_fragment>",
       "#include <colorspace_fragment>",
       "}"
@@ -206,7 +216,7 @@ export function outdoor(root,field,art) {
   const obstacles=[];
   const landmarks=[];
   earth(root,field,art);
-  for(let i=0;i<32;i++) {
+  for(let i=0;i<32&&!art.night;i++) {
     const x=-72+i*4.8+rand()*3;
     const z=-40-rand()*27,h=6+rand()*16;
     const tint=field.id==="forge"?"#8a5b5a":field.id==="pier"?"#6f9db3":i%2?"#5d7a77":"#698c85";
@@ -214,13 +224,13 @@ export function outdoor(root,field,art) {
   }
   for(let i=0;i<88;i++) {
     const x=(rand()<.5?-1:1)*(16+rand()*31),z=18-rand()*74;
-    if(field.id==="pier"&&x>0) continue;
+    if(field.id==="pier"&&x>0 || art.night&&z<-14) continue;
     if(field.id==="market"&&Math.abs(z)<22&&Math.abs(x)<26) continue;
     tree(add,field,art,x,z,1.9+rand()*4.8,field.id==="garden"&&i%5===0?"#d393a8":field.trees,i%3===0?"fir":"oak",rand()*TAU);
   }
   for(let i=0;i<2900;i++) {
     const x=(rand()-.5)*51,z=14-rand()*53;
-    if(trailDistance(field,x,z)<2.33 || (field.id==="pier"&&x>6.9)
+    if(trailDistance(field,x,z)<2.33 || (field.id==="pier"&&x>6.9) || (field.id==="observatory"&&Math.abs(x)<9.1&&z<-16)
       || field.props.some(([kind,px,pz,w,d])=>kind==="pond"&&Math.abs(x-px)<w*.53&&Math.abs(z-pz)<d*.53)) continue;
     const y=heightAt(field,x,z);
     const base=(field.id==="forest"?1.30:field.id==="market"?.61:1)*(.10+rand()*.43);
@@ -316,17 +326,6 @@ export function outdoor(root,field,art) {
         add("trunk",x,base+.59,z,.4,.52,.4,"#485c78",{finish:"stone"});
         add("jewel",x,base+1.03,z,.3,.49,.3,"#b2ddee",{finish:"glow",shadow:false});
         break;
-      case "starGate":
-        add("disk",x,base+.05,z,11.7,.24,8.8,"#657e98",{finish:"stone"});
-        add("disk",x,base+.17,z,8.9,.14,7.2,"#a29492",{finish:"metal"});
-        for(const side of [-1,1]) {
-          add("box",x+side*3.45,base+1.47,z,1.24,2.95,1.35,"#63738d",{finish:"stone"});
-          add("jewel",x+side*3.45,base+3.30,z,.51,.82,.51,"#bad9fb",{finish:"glow",shadow:false});
-          add("box",x+side*2.07,base+.035,z+3.8,.16,.07,4.3,"#d1b891",{finish:"metal",shadow:false});
-        }
-        for(let i=0;i<3;i++) add("ring",x,base+3.6,z-.24,5.15-i*.31,5.15-i*.31,1.6,i%2?"#9bd5f0":"#dfb980",{turn:i===1?.9:i===2?-.9:0,pitch:i*.28,finish:"metal",shadow:false});
-        add("jewel",x,base+3.59,z-.23,.69,.97,.69,"#bde8fc",{finish:"glow",shadow:false});
-        break;
       case "crate":
         add("box",x,base+.33,z,.89,.66,.72,"#b7875b",{finish:"wood",turn:.14});
         for(const offset of [-.27,.26]) add("box",x+offset,base+.34,z+.37,.08,.61,.051,"#d9ae73",{finish:"wood",turn:.14});
@@ -384,11 +383,6 @@ export function outdoor(root,field,art) {
       add("box",x,heightAt(field,x,z),z,1.19,.09,.24,"#a87c65",{finish:"wood",turn:(i%3-1)*.17});
     }
     for(const x of [-10.6,10.6]) lamp(add,field,art,x,-.39);
-  } else if(field.id==="observatory") {
-    for(let i=0;i<52;i++) {
-      const x=-40+rand()*80,z=-37-rand()*34,y=12+rand()*26,size=.033+rand()*.091;
-      add("jewel",x,y,z,size,size,size,i%5?"#b4d6fa":"#f3c897",{finish:"glow",shadow:false});
-    }
   }
   batch.flush();
   return { waterClocks, obstacles, landmarks };

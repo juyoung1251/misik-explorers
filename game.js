@@ -107,6 +107,7 @@ const battle = createBattle(state, {
     }
   },
   effect: cueEffect,
+  impact: () => fx?.amount && time-fx.time < .93 ? fx : null,
   sound: effect => music.play(effect)
 });
 const learning = createLearning(state, { save, toast, open: openPanel, panel: () => panelMode });
@@ -129,8 +130,8 @@ function toast(message) {
   toastTimeout = setTimeout(() => { toastRoot.hidden = true; }, 3000);
 }
 
-function cueEffect(side, effect, color, amount) {
-  fx = { side, effect, color, time };
+function cueEffect(side, effect, color, amount, element) {
+  fx = { side, effect, color, time, amount, element };
   impactAnimation?.cancel();
   impactRoot.hidden = true;
   if (!amount || motionPreference.matches) return;
@@ -556,6 +557,8 @@ function encounter(entry) {
   }
   if (!state.seen.includes(entry.key)) state.seen.push(entry.key);
   clearInput();
+  clearTimeout(toastTimeout);
+  toastRoot.hidden = true;
   fx = null;
   battle.start(entry, field, player.x, player.z);
 }
