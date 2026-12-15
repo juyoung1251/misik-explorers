@@ -631,6 +631,16 @@ function interact() {
 
 function blocked(x, z) {
   if (field.id === "castle") return castleBoundary(x,z,state.flags);
+  if (field.pond) {
+    const {x:px,z:pz,rx,rz}=field.pond;
+    const pondDistance = Math.hypot((x-px)/rx,(z-pz)/rz);
+    const previous = Math.hypot((player.x-px)/rx,(player.z-pz)/rz);
+    if (pondDistance < .965 && pondDistance <= previous) return "연못은 돌 가장자리로 돌아가요.";
+    if (field.forestTrees.some(([tx,tz,size])=>{
+      const approach = Math.hypot(x-tx,z-tz);
+      return approach < size*.40 && approach <= Math.hypot(player.x-tx,player.z-tz);
+    })) return "나무뿌리 옆으로 돌아가요.";
+  }
   if (field.id === "ridge" && gustActive() && Math.abs(x) < 10.6 && z > -1.57 && z < .34 &&
     (player.z <= -1.57 || player.z >= .34)) return "강풍이에요. 바람이 잦아들 때 건너거나 서쪽 낙엽길로 돌아가요.";
   if (field.id === "forge" && steamActive() && Math.abs(x) < 2.35 &&

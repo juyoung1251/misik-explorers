@@ -474,3 +474,27 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
   .duel-stage .battler{padding:4px 7px}
 }
 @media(prefers-reduced-motion:reduce){.duel-stage .meter-hit i{animation:none}}
+
+#game[data-mode=battle][data-field=forest]{
+  --arena-height:clamp(228px,62dvh,748px);
+}
+#game[data-mode=battle][data-field=forest] .vignette{
+  background:linear-gradient(180deg,#1729213b 0%,transparent 25% 82%,#1b2b2373);
+  box-shadow:inset 0 0 68px #1d302549;
+}
+#game[data-field=forest] .duel-location,#game[data-field=forest] .duel-tech{
+  background:#21463c;
+  border-color:#b7a477;
+}
+#game[data-field=forest] .battle-dock{
+  background:radial-gradient(ellipse at 50% -3%,#3d5949,#233a36 68%,#182c2b);
+}
+#game[data-field=forest] .battle-deck{
+  background:repeating-linear-gradient(47deg,#98723d0a 0 1px,#fff8e105 1px 4px),radial-gradient(ellipse at 43% 12%,#fff3d8,#eddbb3 88%);
+}
+@media(max-width:680px){
+  #game[data-mode=battle][data-field=forest]{--arena-height:clamp(198px,44dvh,440px)}
+}
+@media(max-height:476px) and (orientation:landscape){
+  #game[data-mode=battle][data-field=forest]{--arena-height:48dvh}
+}

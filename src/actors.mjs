@@ -1,5 +1,5 @@
 import * as T from "three";
-import { PI, blend, put, joint, tube, contact, smooth } from "./visual.mjs";
+import { PI, TAU, blend, mat, put, joint, tube, contact, smooth } from "./visual.mjs";
 
 function detail(root,shape,p,size,color,options) {
   return put(root,shape,...p,...size,color,options);
@@ -287,6 +287,101 @@ function currentOtter(body,spec,groups) {
   tail.position.set(0,.294,.30);
   oval(tail,[0,-.071,.345],[.411,.161,.86],"#285d95").rotation.x=.26;
   oval(tail,[0,.008,.475],[.306,.087,.49],wave).rotation.x=.21;
+  for(const side of [-1,1]) {
+    const ring=joint(body,side*.269,.408,.152);
+    for(let i=0;i<10;i++) {
+      const a=i*.47,r=.012+i*.015;
+      const b=a+.47,d=r+.015;
+      tube(ring,[side*(.022-r*.19),Math.cos(a)*r,Math.sin(a)*r],
+        [side*(.022-d*.19),Math.cos(b)*d,Math.sin(b)*d],.021,flax);
+    }
+  }
+}
+
+let elderCrown, elderMantle;
+
+function mushroomCrown() {
+  if(elderCrown) return elderCrown;
+  elderCrown=new T.LatheGeometry([[.04,.02],[.41,.035],[.91,.025],[1.19,.01],[1.25,.10],
+    [1.23,.22],[1.13,.34],[.94,.47],[.69,.56],[.32,.59],[.01,.57]].map(([x,y])=>new T.Vector2(x,y)),48);
+  const pos=elderCrown.attributes.position,colors=[];
+  const c=new T.Color(),gill=new T.Color("#cbb295"),edge=new T.Color("#d3a8bb"),
+    violet=new T.Color("#91638e"),plum=new T.Color("#6f4d7d"),light=new T.Color("#ae7eaa");
+  for(let i=0;i<pos.count;i++) {
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),a=Math.atan2(z,x),r=Math.hypot(x,z);
+    const material=1+.033*Math.sin(a*7)+.026*Math.sin(a*4+.33);
+    const undulation=(.049*Math.sin(a*5+.45)+.038*Math.sin(a*9))*smooth(.30,1.1,r);
+    pos.setXYZ(i,x*material,y+undulation+.063*x-.122*z,z*material*.87);
+    const pattern=.5+.22*Math.sin(a*8+r*11)+.20*Math.sin(a*13+r*17);
+    c.copy(gill).lerp(edge,smooth(.04,.13,y)).lerp(violet,smooth(.12,.23,y));
+    if(y>.13)c.lerp(pattern>.53?light:plum,Math.abs(pattern-.53)*1.04);
+    colors.push(c.r,c.g,c.b);
+  }
+  elderCrown.setAttribute("color",new T.Float32BufferAttribute(colors,3));elderCrown.computeVertexNormals();
+  return elderCrown;
+}
+
+function forestElder(body,spec,groups) {
+  const cream=spec.pale, bark="#675547", cloak=spec.color, edge="#b899b9";
+  oval(body,[0,.58,.035],[1.14,1.09,.95],"#9a7963");
+  if(!elderMantle) {
+    elderMantle=new T.LatheGeometry([[.51,0],[.76,.085],[.76,.27],[.65,.63],[.44,.91],[.34,1.04]].map(([x,y])=>new T.Vector2(x,y)),35);
+  }
+  const mantle=new T.Mesh(elderMantle,mat(cloak,"fabric"));
+  mantle.position.set(0,.125,.08);mantle.scale.z=.72;
+  mantle.castShadow=true;mantle.receiveShadow=true;body.add(mantle);
+  for(const side of [-1,1]) {
+    const foot=joint(body,side*.369,.25,.016);
+    groups.legs.push(foot);
+    oval(foot,[0,-.09,-.074],[.33,.30,.49],bark);
+    for(let t=0;t<3;t++) {
+      oval(foot,[(t-1)*.095,-.162,-.27],[.123,.128,.19],t%2?"#948166":"#7f6b57");
+    }
+    const arm=joint(body,side*.54,.642,-.02);
+    arm.rotation.z=side*.25;
+    oval(arm,[0,-.10,-.052],[.253,.440,.31],"#795b83");
+    oval(arm,[side*.066,-.31,-.081],[.199,.224,.203],cream);
+    for(let i=0;i<3;i++) {
+      const z=-.31+i*.14;
+      const fold=oval(body,[side*(.47+i*.07),.27+i*.087,z],[.14,.31,.18],i===1?edge:"#887294");
+      fold.rotation.z=side*.29;
+    }
+  }
+  const head=groups.head;
+  head.position.set(0,1.125,-.155);
+  oval(head,[0,-.058,.017],[.69,.70,.66],cream);
+  oval(head,[0,-.162,-.227],[.429,.244,.279],"#dcc0a2");
+  ball(head,[0,-.1,-.352],[.143,.106,.114],"#b68a63");
+  for(const side of [-1,1]) {
+    const brow=oval(head,[side*.163,.118,-.245],[.212,.073,.164],"#ad926f");
+    brow.rotation.z=side*.36;
+    for(let i=0;i<3;i++){
+      const beard=oval(head,[side*(.075+i*.076),-.222-i*.037,-.294+i*.023],[.175,.34-i*.034,.132],i===0?"#f0dabb":"#e0c5ab");
+      beard.rotation.z=side*(.26+i*.27);
+    }
+  }
+  face(head,.162,.035,-.275,.083,"#775038");
+  const crown=new T.Mesh(mushroomCrown(),new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide}));
+  crown.userData.material=true;
+  crown.castShadow=true;crown.receiveShadow=true;
+  crown.rotation.z=-.035;crown.position.set(0,.263,.08);head.add(crown);
+  for(let i=0;i<24;i++) {
+    const a=i/24*TAU;
+    const s=Math.sin(a),c=Math.cos(a);
+    const rim=.024+(.039*Math.sin(a*5+.45)+.027*Math.sin(a*9));
+    tube(head,[.365*s,.298,.08+.25*c],[1.116*s,.261+rim+.061*s-.112*c,.08+.93*c],.021+(i%3)*.004,i%2?"#e1c6a5":"#d2b28e");
+  }
+  for(const [x,y,z,s] of [[-.43,.79,.24,.24],[-.56,.72,.44,.17],[-.15,.83,.34,.15],[.55,.68,.28,.20],[.73,.60,.13,.14]]) {
+    oval(head,[x,y-.04,z],[s*2.11,s*.70,s*1.67],"#85915a");
+    oval(head,[x,y+s*.16,z],[s*.32,s*.69,s*.32],"#dbc4a9");
+    oval(head,[x,y+s*.41,z],[s*.92,s*.35,s*.85],edge);
+  }
+  tube(head,[.64,.63,.24],[.88,.91,.30],.066,"#695549","wood");
+  tube(head,[.88,.91,.30],[1.07,1.06,.36],.048,"#8a6c4b","wood");
+  tube(head,[1.07,1.06,.36],[1.18,1.25,.30],.034,"#916f4d","wood");
+  for(const [x,y,z,tilt] of [[1.21,1.25,.296,-.47],[1.08,1.088,.322,.62],[.86,.92,.32,.69]]) {
+    detail(head,"dart",[x,y,z],[.23,.25,.30],"#a6ab69",{turn:.87,tilt,finish:"herb",cast:false});
+  }
 }
 
 function starGuardian(body,spec,groups) {
@@ -382,8 +477,9 @@ export function creature(key,spec) {
   const air=["moth","bird","fish"].includes(spec.model);
   const long=["otter","rabbit","goat","regent"].includes(spec.model);
   const heavy=["crab","beetle","snail"].includes(spec.model);
-  const shadow=contact(root,heavy?1.41:1.12,1.00);
+  const shadow=contact(root,key==="gForest"?2.05:heavy?1.41:1.12,key==="gForest"?1.4:1.00);
   if(key==="gObservatory") starGuardian(body,spec,groups);
+  else if(key==="gForest") forestElder(body,spec,groups);
   else if(key==="current") currentOtter(body,spec,groups);
   else if(long) pup(body,spec,key,groups);
   else if(heavy) crawler(body,spec,groups);
@@ -428,5 +524,5 @@ export function creature(key,spec) {
 
 export function vanish(actor) {
   actor.root.removeFromParent();
-  actor.root.traverse(node => { if(node.material?.map && node.material.transparent) node.material.dispose(); });
+  actor.root.traverse(node => { if(node.userData.material || node.material?.map && node.material.transparent) node.material.dispose(); });
 }

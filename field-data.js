@@ -40,7 +40,7 @@ const SPECIES = {
   finch: { name: "솔방울새", model: "bird", color: "#c68f5d", pale: "#fbddaa", detail: "#739d75", hp: 64, move: "leaf", note: "샛길 위의 돌기둥에 둥지를 만들어요." },
   petal: { name: "꽃무늬달팽", model: "snail", color: "#d087a2", pale: "#f8cfce", detail: "#9f87bd", hp: 68, move: "leaf", note: "정원의 꽃잎과 함께 천천히 움직여요." },
   basket: { name: "밥풀새", model: "bird", color: "#d1ad73", pale: "#fff0cb", detail: "#c58170", hp: 62, move: "local", note: "쌀알을 닮은 머리 깃이 움직일 때마다 흔들려요." },
-  gForest: { name: "숲의 우산장로", model: "mushroom", color: "#886baf", pale: "#f6dcba", detail: "#ceb9fa", hp: 104, guardian: true, note: "이슬숲의 수호 생물." },
+  gForest: { name: "우산장로", model: "mushroom", color: "#8e6598", pale: "#ead5b2", detail: "#c8a8d2", hp: 104, guardian: true, note: "이슬 연못 곁의 오래된 버섯 우산 아래에서 숲을 지켜요." },
   gForge: { name: "황동 등껍질", model: "beetle", color: "#ad674a", pale: "#ffca80", detail: "#fa9c58", hp: 110, guardian: true, note: "불씨 작업장의 수호 생물." },
   gPier: { name: "깊은물 집게", model: "crab", color: "#528aaf", pale: "#b2e6e3", detail: "#92a9ff", hp: 112, guardian: true, note: "푸른 부두의 수호 생물." },
   gMarket: { name: "달등불 큰나방", model: "moth", color: "#b1638c", pale: "#ffd9ab", detail: "#ffb478", hp: 109, guardian: true, note: "달빛시장의 수호 생물." },
@@ -80,7 +80,13 @@ const REGIONS = [
   {
     id: "forest", name: "이슬숲", area: "hygiene", number: "01", sky: "#a0c7bb", grass: "#638b59", path: "#a6966d", trees: "#426a50", accent: "#d9bc75",
     goal: "풀숲을 살피고, 버섯이 줄지은 길에서 작은 보물함을 찾아요.",
-    props: [["grove",-9,1],["grove",9,-8],["grove",-12,-10],["grove",12,3],["mushrooms",-7,-6],["mushrooms",-9,-1],["mushrooms",-11,-4],["rock",4,-10],["pond",11,-4,5,3],["flowers",3,5]],
+    pond:{x:5.37,z:-10.45,rx:2.78,rz:2.67},
+    forestTrees:[[-6.2,-11.98,1.91,1],[-9.0,-15.6,1.29,1],[-8.8,-5.21,1.06,-1],[-12.4,-8.92,1.22,1],
+      [8.6,-14.22,1.74,-1],[9.79,-5.57,1.21,1],[10.8,-20.4,1.31,-1],[4.20,-22.96,1.18,1],
+      [-4.64,-21.16,.97,-1],[-8.5,-22.44,1.18,1],[-6.9,4.81,1.30,1],[5.72,4.52,1.04,-1],
+      [-6.23,-.10,1.07,1],[5.87,-3.34,1.11,1],[-1.85,-24.41,1.26,1],[10.4,.43,1.12,-1]],
+    route:[[0,14],[.23,8],[-.75,2],[-2.3,-4],[-5.9,-5.7],[-11,-7.2],[-4.4,-8.9],[-4.95,-13.6],[0,-13]],
+    props: [["grove",-9,1],["grove",9,-8],["grove",-12,-10],["grove",12,3],["mushrooms",-7,-6],["mushrooms",-9,-1],["mushrooms",-11,-4],["rock",7.15,-14.56],["pond",5.37,-10.45,5.56,5.34],["flowers",3,5]],
     wild: [{ key:"sprig",x:3,z:1,mode:"hide" }, { key:"spore",x:-8,z:-5,mode:"hide" }, { key:"sprig",x:7,z:-6,mode:"roam" }],
     points: [{ kind:"chest",x:-11,z:-7,label:"버섯길 보물함",action:"보물함 열기" }],
     boss: { key:"gForest",x:0,z:-13,area:"safety" }

@@ -1,10 +1,11 @@
 import * as T from "three";
 import { TAU, PI, smooth, mat, put, joint, batches, seeded } from "./visual.mjs";
 import { courtBlend, COURT_FLOOR } from "./observatory.mjs";
+import { forestHeight } from "./dew-forest.mjs";
 
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
-  forest:{sky:"#5da3b0",horizon:"#c4ddad",ground:"#527c50",stone:"#b8a78a",sun:"#ffe6ab",shade:"#94d5c2",fog:50,light:2.66,ambient:1.67},
+  forest:{sky:"#729eb4",horizon:"#789ca7",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#b1d8ea",fog:33.0,light:2.98,ambient:1.57},
   forge:{sky:"#9c696e",horizon:"#ffcb9b",ground:"#a26c53",stone:"#bc9474",sun:"#ffd7a1",shade:"#b8a9d0",fog:64,light:2.75,ambient:1.63},
   pier:{sky:"#5bafce",horizon:"#ccecf0",ground:"#a2aa69",stone:"#d9bf88",sun:"#fff0d4",shade:"#9bd2ea",fog:77,light:2.75,ambient:1.95},
   market:{sky:"#383760",horizon:"#d78c8c",ground:"#70677b",stone:"#b39b87",sun:"#ffd79d",shade:"#9395da",fog:62,light:1.77,ambient:1.66},
@@ -18,6 +19,7 @@ export const ART = {
 
 export function heightAt(field,x,z) {
   if (field.id==="castle") return 0;
+  if (field.id==="forest") return forestHeight(field,x,z);
   const ripple=Math.sin(x*.23)*.20+Math.cos((z+1)*.18+x*.074)*.14;
   const hill=(Math.sin(x*.16+z*.15)*1.17+Math.cos(z*.27)*.64)*smooth(14,33,Math.abs(x));
   const back=(Math.sin(z*.17+x*.20)*1.12+1.01)*smooth(18,38,-z);
