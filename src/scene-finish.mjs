@@ -1,0 +1,104 @@
+import * as T from "three";
+
+export function sceneFinish(renderer) {
+  const usable=renderer.extensions.has("EXT_color_buffer_float");
+  const stage=new T.Scene();
+  const screen=new T.Camera();
+  const surface=new T.ShaderMaterial({
+    depthTest:false,depthWrite:false,
+    uniforms:{
+      sceneColor:{value:null},sceneDepth:{value:null},inverseProjection:{value:new T.Matrix4()},
+      pixel:{value:new T.Vector2()},projectionScale:{value:new T.Vector2()},mode:{value:0},detail:{value:0}
+    },
+    vertexShader:`varying vec2 screenUV;
+      void main(){screenUV=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`
+      uniform sampler2D sceneColor,sceneDepth;
+      uniform mat4 inverseProjection;
+      uniform vec2 pixel,projectionScale;
+      uniform float mode,detail;
+      varying vec2 screenUV;
+
+      vec3 eyePosition(vec2 uv,float depth){
+        vec4 eye=inverseProjection*vec4(uv*2.-1.,depth*2.-1.,1.);
+        return eye.xyz/eye.w;
+      }
+      float tap(vec2 uv,vec3 eye,vec3 normal){
+        float depth=texture2D(sceneDepth,uv).r;
+        vec3 delta=eyePosition(uv,depth)-eye;
+        float lengthDelta=length(delta);
+        float slope=dot(normal,delta)/max(lengthDelta,.0001);
+        float angular=max(0.,slope-.085);
+        return angular*smoothstep(.016,.075,lengthDelta)*(1.-smoothstep(.10,.94,lengthDelta));
+      }
+      vec3 glowSample(vec2 uv){
+        vec3 value=texture2D(sceneColor,uv).rgb;
+        float brightness=dot(value,vec3(.24,.64,.12));
+        return value*smoothstep(1.2,2.9,brightness);
+      }
+      void main(){
+        vec2 uv=screenUV;
+        vec3 base=texture2D(sceneColor,uv).rgb;
+        float depth=texture2D(sceneDepth,uv).r;
+        vec3 eye=eyePosition(uv,depth);
+        vec3 dx=dFdx(eye),dy=dFdy(eye);
+        float luminance=dot(base,vec3(.21,.71,.08));
+        if(depth<.9994&&length(dx)+length(dy)<.31){
+          vec3 normal=normalize(cross(dx,dy));
+          vec2 radius=projectionScale*clamp(.34/max(.8,-eye.z),.0019,.052);
+          float theta=fract(sin(dot(floor(gl_FragCoord.xy/3.),vec2(12.9898,78.233)))*43758.5453)*1.5708;
+          vec2 a=vec2(cos(theta),sin(theta)),b=vec2(-a.y,a.x);
+          float shade=tap(uv+a*radius,eye,normal)+tap(uv-a*radius,eye,normal)+
+            tap(uv+b*radius*.58,eye,normal)+tap(uv-b*radius*.58,eye,normal)+
+            tap(uv+(a+b)*radius*.82,eye,normal)+tap(uv-(a+b)*radius*.82,eye,normal);
+          base*=max(.70,1.-shade*(.083+detail*.025));
+        }
+        vec3 halos=glowSample(uv+pixel*vec2(4.,2.))+glowSample(uv+pixel*vec2(-4.,-2.))+
+          glowSample(uv+pixel*vec2(2.,-4.))+glowSample(uv+pixel*vec2(-2.,4.));
+        base+=halos*.032;
+        if(mode>.5){
+          vec3 darkCool=vec3(.86,.96,1.12),sunWarm=vec3(1.04,1.00,.92);
+          base*=mix(darkCool,sunWarm,smoothstep(.06,.76,luminance));
+          vec2 centered=(uv-.5)*vec2(1.02,.75);
+          base*=1.-.129*smoothstep(.26,.65,length(centered));
+        }
+        gl_FragColor=vec4(max(base,vec3(0.)),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  const pass=new T.Mesh(new T.PlaneGeometry(2,2),surface);
+  pass.frustumCulled=false;stage.add(pass);
+  const viewport=new T.Vector2();
+  let target=null,used=false,calls=0,triangles=0;
+
+  function draw(scene,camera,quality,scale,forest) {
+    used=usable&&quality!=="light"&&scale>.79;
+    if(!used) {
+      renderer.render(scene,camera);
+      ({calls,triangles}=renderer.info.render);
+      return;
+    }
+    renderer.getDrawingBufferSize(viewport);
+    if(!target) {
+      const depthTexture=new T.DepthTexture(viewport.x,viewport.y,T.UnsignedIntType);
+      target=new T.WebGLRenderTarget(viewport.x,viewport.y,{type:T.HalfFloatType,depthTexture});
+      surface.uniforms.sceneColor.value=target.texture;
+      surface.uniforms.sceneDepth.value=target.depthTexture;
+    } else if(target.width!==viewport.x||target.height!==viewport.y) target.setSize(viewport.x,viewport.y);
+    renderer.setRenderTarget(target);
+    renderer.render(scene,camera);
+    ({calls,triangles}=renderer.info.render);
+    renderer.setRenderTarget(null);
+    surface.uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);
+    const projection=camera.projectionMatrix.elements;
+    surface.uniforms.projectionScale.value.set(projection[0],projection[5]);
+    surface.uniforms.pixel.value.set(1/viewport.x,1/viewport.y);
+    surface.uniforms.mode.value=Number(forest);
+    surface.uniforms.detail.value=Number(quality==="high");
+    renderer.render(stage,screen);
+    calls+=renderer.info.render.calls;triangles+=renderer.info.render.triangles;
+  }
+
+  return {draw,get report(){return {finish:used,calls,triangles};}};
+}

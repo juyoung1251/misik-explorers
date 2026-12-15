@@ -5,6 +5,7 @@ import { explorer, creature, vanish } from "./actors.mjs";
 import { buildObservatory, COURT_FLOOR, COURT_Z } from "./observatory.mjs";
 import { buildDewForest, DEW_ENCOUNTER_Z } from "./dew-forest.mjs";
 import { battleSpectacle, combatPose } from "./battle-visuals.mjs";
+import { sceneFinish } from "./scene-finish.mjs";
 
 export { impactDelay } from "./battle-visuals.mjs";
 
@@ -73,6 +74,7 @@ export function createScene(canvas, worldData) {
   gl.toneMapping=T.ACESFilmicToneMapping;
   gl.toneMappingExposure=1.04;
   gl.shadowMap.type=T.PCFShadowMap;
+  const finish=sceneFinish(gl);
   const scene=new T.Scene();
   const camera=new T.PerspectiveCamera(53,1,.13,156);
   const horizon=new T.FogExp2("#cdd5b5",.016);
@@ -634,12 +636,12 @@ export function createScene(canvas, worldData) {
     else sunlight.position.set(x-12,23,z+10);
     sunlight.target.position.set(x,0,z-3.5);
     if(quality==="auto"&&drawIndex%2===0)gl.shadowMap.needsUpdate=true;
-    gl.render(scene,camera);
+    finish.draw(scene,camera,quality,scaleFactor,field.id==="forest");
   }
 
   return {setField,draw,qualitySet,available:true,modern:true,
     onContextLost(callback){onContextLost=callback;},
     get hasRoseGlass(){return glass.ready;},
-    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,calls:gl.info.render.calls,triangles:gl.info.render.triangles,frameTime:avgInterval};}
+    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,woodlandAtlas:environment?.hasWoodlandAtlas??false,frameTime:avgInterval};}
   };
 }

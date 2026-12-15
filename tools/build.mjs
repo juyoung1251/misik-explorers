@@ -34,6 +34,7 @@ async function clearOutput(dir) {
 await build({
   entryPoints:[inRoot("src","world.mjs")],
   outfile:inRoot("assets","world-3d.js"),
+  loader:{".webp":"dataurl"},
   bundle:true, format:"iife", globalName:"BistroWorld3D", target:["chrome112","edge112","firefox115"],
   minify:true,legalComments:"eof"
 });

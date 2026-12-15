@@ -187,9 +187,77 @@ function atlas(element) {
   return 0;
 }
 
+function elementalPieces(parent) {
+  const count=44;
+  const leaf=new T.BufferGeometry();
+  leaf.setAttribute("position",new T.Float32BufferAttribute([
+    0,0,-.68,-.30,.037,-.30,-.42,.048,.12,-.21,.073,.50,.035,0,.75,
+    .23,.087,.43,.32,.035,.083,.23,.015,-.37,.019,.115,.04
+  ],3));
+  leaf.setIndex([8,1,0,8,2,1,8,3,2,8,4,3,8,5,4,8,6,5,8,7,6,8,0,7]);leaf.computeVertexNormals();
+  const leafMaterial=new T.MeshStandardMaterial({color:"#f5ffcf",emissive:"#73962c",emissiveIntensity:.38,side:T.DoubleSide,roughness:.63});
+  const waterMaterial=new T.MeshPhysicalMaterial({color:"#b3eeff",emissive:"#237f9f",emissiveIntensity:.47,
+    roughness:.18,metalness:.06,clearcoat:.60});
+  const emberMaterial=new T.MeshStandardMaterial({color:"#ffc387",emissive:"#ff511a",emissiveIntensity:.91,roughness:.47});
+  const options={
+    water:new T.InstancedMesh(new T.IcosahedronGeometry(.54,0),waterMaterial,count),
+    double:new T.InstancedMesh(leaf,leafMaterial,count),
+    ember:new T.InstancedMesh(new T.OctahedronGeometry(.52,0),emberMaterial,count)
+  };
+  for(const mesh of Object.values(options)) {
+    mesh.frustumCulled=false;mesh.visible=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);parent.add(mesh);
+  }
+  const transform=new T.Object3D(),color=new T.Color(),lighter=new T.Color();
+  const rand=seeded(50116);
+  const pattern=Array.from({length:count},()=>[rand(),rand(),rand()]);
+  return {
+    clear(){for(const mesh of Object.values(options))mesh.visible=false;},
+    draw(element,age,first,follow,source,target,floor,light) {
+      const mesh=options[element];
+      if(!mesh)return;
+      const [sx,sy,sz]=source,[tx,ty,tz]=target;
+      const water=element==="water",leaves=element==="double";
+      lighter.set(water?"#f0fbff":leaves?"#caf284":"#ffc08e");
+      let drawn=0;
+      for(let i=0;i<(light?19:count);i++) {
+        const [u,v,w]=pattern[i];
+        const contact=leaves&&i%2?follow:first;
+        const burst=age-contact-.055*u;
+        const visibleLife=(water?.44:.61)+w*.17;
+        const pre=age-contact;
+        if(water&&burst<0||pre<-.25||burst>visibleLife)continue;
+        const angle=i*2.399;
+        const fade=1-smooth(.28,visibleLife,burst);
+        const size=(water?.031+v*.061:leaves?.098+v*.104:.037+v*.067)*fade;
+        if(burst>=0) {
+          const acceleration=water?5.2:leaves?1.89:3.44;
+          const flight=burst*(.87+u*2.01);
+          const hop=(water?.44+v*2.4:.38+v*1.59)*burst-acceleration*burst*burst*.55;
+          transform.position.set(tx+Math.sin(angle)*flight,Math.max(floor+.045,ty+hop+(w-.48)*.43),tz+Math.cos(angle)*flight);
+        } else {
+          const progress=smooth(-.25,-.002,pre);
+          const curl=(.61+u*.37)*Math.sin(progress*PI);
+          transform.position.set(blend(sx,tx,progress)+Math.sin(angle+progress*4.)*curl,
+            blend(sy,ty,progress)+Math.cos(angle)*curl+Math.sin(progress*PI)*.42,
+            blend(sz,tz,progress)+Math.cos(angle+progress*4.)*curl);
+        }
+        transform.rotation.set(angle+age*8.,w*TAU+age*5.,v*TAU+age*6.6);
+        transform.scale.set(size,size*(leaves?1.:1.44),size*(water?.78:1.));
+        transform.updateMatrix();
+        color.set(water?"#589dd3":leaves?"#46894e":"#df662e").lerp(lighter,v*.81);
+        mesh.setMatrixAt(drawn,transform.matrix);mesh.setColorAt(drawn,color);drawn++;
+      }
+      mesh.count=drawn;mesh.visible=drawn>0;
+      mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    }
+  };
+}
+
 export function battleSpectacle(parent) {
   const arrows=Array.from({length:4},()=>ribbon(parent));
   const current=currentMesh(parent);
+  const fragments=elementalPieces(parent);
   const floor=Array.from({length:3},()=>{
     const disk=new T.Mesh(new T.PlaneGeometry(1,1),circleMaterial());
     disk.rotation.x=-PI/2;disk.visible=false;disk.renderOrder=5;
@@ -207,6 +275,7 @@ export function battleSpectacle(parent) {
     for(const arrow of arrows)arrow.mesh.visible=false;
     for(const surface of floor)surface.visible=false;
     halo.visible=dots.points.visible=current.mesh.visible=false;
+    fragments.clear();
     tower.intensity=0;
   }
 
@@ -228,6 +297,7 @@ export function battleSpectacle(parent) {
     }
     const first=style.contact,after=age-first, follow=style.follow??first;
     if(!still&&element!=="miss"){
+      fragments.draw(element,age,first,follow,source,[ex,ey,ez],targetFloor,light);
       if(element==="water"&&age>.155&&after<.192&&!light) {
         const launch=smooth(.155,first,age),trailing=smooth(.307,first+.16,age);
         if(launch-trailing>.006) {
