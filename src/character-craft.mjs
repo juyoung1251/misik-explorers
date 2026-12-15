@@ -398,10 +398,12 @@ export function sculptOtter(body,groups) {
     stitch(body,trail,.029,"#eed7b3","clay");
   }
   swell(head,[0,-.118,-.409],[.121,.080,.083],"#242229","eye");
-  const mouth=joint(head,.073,-.201,-.346);mouth.rotation.y=-.31;
-  swell(mouth,[0,0,.012],[.125,.096,.028],"#663c3a");
-  swell(mouth,[0,-.024,-.006],[.072,.045,.012],"#d48f83");
+  const mouth=joint(head,.033,-.197,-.365);mouth.rotation.y=-.18;
+  swell(mouth,[0,0,.009],[.137,.109,.041],"#492d2d");
+  swell(mouth,[0,-.026,-.017],[.074,.046,.012],"#d48f83");
+  stitch(mouth,[[-.060,.012,.009],[-.026,.039,-.009],[.024,.040,-.010],[.061,.010,.008]],.006,"#c39878","clay");
   expression.mouth=mouth;
+  groups.waterOutlet=joint(mouth,0,.001,-.092);
   const ripple=joint(head,0,.262,.036);
   groups.crown=ripple;
   for(const [dx,y,z,radius,turn] of [[-.104,.178,.011,.098,.55],[.096,.089,.090,.081,-.61]]) {
@@ -539,6 +541,7 @@ export function sculptElder(body,groups) {
     [.085,.303,.233,0,.023],[.229,.238,.174,0,.045],[.271,.105,.091,0,.037],[.285,.031,.047]],
     [0,0,0],wool,"clay",{around:42,deform:(a,y)=>1+.033*Math.cos(5*a-y*12)});
   swell(head,[0,-.085,-.272],[.186,.177,.161],"#cfaa84");
+  groups.waterContact=joint(body,0,.92,-.418);
   for(const side of [-1,1]) {
     expression.eyes.push(eye(head,side*.146,-.005,-.231,.385,"#80522d",{white:true,turn:-side*.23}));
     const brow=stitch(head,[[side*.062,.047,-.250],[side*.112,.092,-.250],[side*.213,.084,-.209]],.033,"#ab8969","clay");

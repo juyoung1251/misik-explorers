@@ -132,6 +132,7 @@ export function createScene(canvas, worldData) {
   let lost=false;
   let onContextLost=null;
   const desired=vector(),focus=vector(),projected=vector(),ray=new T.Ray(),collision=vector();
+  const waterOrigin=vector(),waterContact=vector();
   const ambientParticles=new T.Group();
   const dust=new T.Group();
   const spectacle=battleSpectacle(ambientParticles);
@@ -480,7 +481,8 @@ export function createScene(canvas, worldData) {
     const feet=ground+(observatory?.056:.136);
     const length=Math.hypot(bx-ax,bz-az);
     const xAxis=(bx-ax)/length,zAxis=(bz-az)/length;
-    const step=pose.forward, recoil=pose.hurt*.35;
+    const liquid=!frame.still&&pose.element==="water";
+    const step=pose.forward,recoil=pose.hurt*(liquid?.48:.35)-pose.counterweight*.068;
     const deltaA=hostile?-recoil:step,deltaB=hostile?-step:recoil;
     const movedA=ax+xAxis*deltaA,movedB=bx+xAxis*deltaB;
     const arcA=az+zAxis*deltaA,arcB=bz+zAxis*deltaB;
@@ -492,13 +494,17 @@ export function createScene(canvas, worldData) {
     const enemyScale=theater?.size??(observatory?1.59:forest?1.59:f.castle?1.50:f.guardian?1.40:1.20);
     const animation={time:frame.time,dt:frame.dt,still:frame.still};
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element};
+    const receiving={hurt:pose.hurt,flinch:pose.flinch,counterweight:pose.counterweight};
+    const defaultTurn=forest?-1.88:-1.14;
+    const focusTurn=liquid&&!hostile&&frame.friend.key==="current"?
+      blend(defaultTurn,Math.atan2(-xAxis,-zAxis),Math.max(pose.charge*.73,pose.strike*.79)):defaultTurn;
     fightActors[0].update({
-      ...animation,x:movedA,y:footA,z:arcA,turn:forest?-1.88:-1.14,scale:friendlyScale,level:frame.friend?.level??1,
-      ...(hostile?{hurt:pose.hurt}:acting),attention:f.phase==="question",applause:!frame.still&&f.phase==="won"?(.66+.34*Math.sin(frame.time*7.5)):0
+      ...animation,x:movedA,y:footA,z:arcA,turn:focusTurn,scale:friendlyScale,level:frame.friend?.level??1,
+      ...(hostile?receiving:acting),attention:f.phase==="question",applause:!frame.still&&f.phase==="won"?(.66+.34*Math.sin(frame.time*7.5)):0
     });
     fightActors[1].update({
       ...animation,x:movedB,y:footB,z:arcB,turn:observatory?2.02:forest?2.14:1.95,scale:enemyScale,stage:castleStage,
-      guard:f.guard,...(hostile?acting:{hurt:pose.hurt})
+      guard:f.guard,...(hostile?acting:receiving)
     });
     hero.root.visible=!arena;
     if(!arena) {
@@ -535,10 +541,13 @@ export function createScene(canvas, worldData) {
     }
     const A=[movedA,footA+(frame.friend.key==="current"?.92:.76)*friendlyScale+pose.lift*(hostile?0:1),arcA];
     const B=[movedB,footB+(theater?.center??(f.enemy==="gForest"?1.09:f.enemy==="gObservatory"?1.12:.75))*enemyScale+pose.lift*(hostile?1:0),arcB];
+    const caster=hostile?1:0,receiver=hostile?0:1;
+    const waterStart=liquid?fightActors[caster].waterAnchor(true,waterOrigin)?.toArray():null;
+    const waterEnd=liquid?fightActors[receiver].waterAnchor(false,waterContact)?.toArray():null;
     const wardRadius=theater?.ward??(forest?2.1:1.7);
     const breaking=!hostile&&!frame.still&&pose.element==="break"&&pose.age*1000<(frame.fx?.delay??0);
     ward.draw(f.guard||breaking,B,footB,wardRadius,theater?.light??"#dfe99a",frame);
-    return {castleStage,pose,hostile,observatory,forest,theater,A,B,footA,footB,wardRadius};
+    return {castleStage,pose,hostile,observatory,forest,theater,A,B,footA,footB,wardRadius,waterStart,waterEnd};
   }
 
   function cameraFrame(frame,isDuel) {
@@ -601,7 +610,7 @@ export function createScene(canvas, worldData) {
       const bias=isDuel.hostile?-1:1;
       const {pose}=isDuel;
       const screenScale=portrait?.54:1;
-      const movement=pose.camera*(isDuel.forest?.70:.89)*screenScale;
+      const movement=pose.camera*(isDuel.forest?(pose.element==="water"?.48:.70):.89)*screenScale;
       desired.x+=bias*(movement*.40+pose.orbit*.53*screenScale);
       desired.y-=movement*.28;
       desired.z-=movement;
@@ -658,9 +667,9 @@ export function createScene(canvas, worldData) {
     cameraFrame(frame,duel);
     let lens=null;
     if(duel) {
-      const {A,B,footA,footB,hostile,wardRadius}=duel;
-      spectacle.draw(frame.fx,duel.pose,hostile?B:A,hostile?A:B,hostile?footB:footA,hostile?footA:footB,camera,
-        {still:frame.still,light:quality==="light"||scaleFactor<.77,wardRadius});
+      const {A,B,footA,footB,hostile,wardRadius,waterStart,waterEnd}=duel;
+      spectacle.draw(frame.fx,duel.pose,waterStart??(hostile?B:A),waterEnd??(hostile?A:B),hostile?footB:footA,hostile?footA:footB,camera,
+        {still:frame.still,light:quality==="light"||scaleFactor<.77,wardRadius,contactAnchored:Boolean(waterEnd)});
       camera.updateMatrixWorld();
       const actorDepth=-projected.set(...A).applyMatrix4(camera.matrixWorldInverse).z;
       const rivalDepth=-projected.set(...B).applyMatrix4(camera.matrixWorldInverse).z;

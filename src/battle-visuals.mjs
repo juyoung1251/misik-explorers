@@ -16,7 +16,7 @@ const styles={
   stanceShift: { contact:.31, duration:.93, tint:"#b9b4e4", core:"#eee3fc", rim:"#8176b9", weight:.68 },
   miss: { contact:0, duration:.60, tint:"#8b9492", core:"#bcc2ba", rim:"#665e61", weight:0 }
 };
-const neutral={live:false,age:0,charge:0,forward:0,lift:0,strike:0,hurt:0,recover:0,twist:0,camera:0,contact:0,orbit:0,bank:0,look:0};
+const neutral={live:false,age:0,charge:0,forward:0,lift:0,strike:0,hurt:0,flinch:0,counterweight:0,recover:0,twist:0,camera:0,contact:0,orbit:0,bank:0,look:0};
 
 const movements={
   water:{step:.51,rise:.14,twist:.25,withdraw:.19,orbit:.24},
@@ -47,9 +47,12 @@ export function combatPose(fx,time,still) {
   const self=["heal","stanceShift","recruit"].includes(element);
   const power=style.weight;
   const motion=movements[element]??movements.hit;
-  const first=beat(age,style.contact-.015,style.contact+.36);
-  const second=style.follow?beat(age,style.follow-.024,style.follow+.26):0;
-  const contact=Math.max(beat(age,style.contact-.027,style.contact+.19),second*.68);
+  const first=beat(age,style.contact,style.contact+.36);
+  const second=style.follow?beat(age,style.follow,style.follow+.26):0;
+  const contact=Math.max(beat(age,style.contact,style.contact+.19),second*.68);
+  const flinch=Math.max(beat(age,style.contact,style.contact+.14),style.follow?beat(age,style.follow,style.follow+.13)*.79:0);
+  const back=style.follow??style.contact;
+  const counterweight=beat(age,back+.105,back+.415);
   const charge=beat(age,.001,style.contact*.73);
   const surge=(smooth(style.contact*.40,style.contact*.92,age)-smooth(style.contact+.06,style.duration-.06,age));
   const aim=smooth(.015,style.contact*.73,age)*(1-smooth(style.contact+.04,style.contact+.49,age));
@@ -59,7 +62,7 @@ export function combatPose(fx,time,still) {
     live:true,age,element,charge,forward,
     lift:(self?.14:motion.rise)*surge,
     strike:self?0:Math.max(surge*.83,second*.62),
-    hurt:self?0:Math.max(first,second*.68)*power,
+    hurt:self?0:Math.max(first,second*.68)*power,flinch:self?0:flinch,counterweight:self?0:counterweight,
     recover:beat(age,style.contact+.12,style.duration),twist:element==="double"?first*motion.twist-second*.78:surge*motion.twist,
     camera:self?0:.19*aim+.44*followThrough+contact*.45*power,contact,
     orbit:self?0:motion.orbit*(aim-.67*followThrough),bank:self?0:(contact-second*.45)*motion.orbit,
@@ -116,21 +119,80 @@ function currentMesh(parent) {
   geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);
   const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.FrontSide,toneMapped:false,
     uniforms:{flow:{value:0},strength:{value:0}},
-    vertexShader:"varying vec2 wave;void main(){wave=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader:`varying vec2 wave;uniform float flow,strength;
+    vertexShader:`varying vec2 wave;varying vec3 viewPoint;
+      void main(){wave=uv;vec4 v=modelViewMatrix*vec4(position,1.);viewPoint=v.xyz;gl_Position=projectionMatrix*v;}`,
+    fragmentShader:`varying vec2 wave;varying vec3 viewPoint;uniform float flow,strength;
       void main(){
-        float caustic=sin(wave.x*29.+wave.y*18.+sin(wave.y*21.+wave.x*9.)-flow*38.);
-        float ripples=sin(wave.x*46.-wave.y*23.-flow*24.);
-        float crest=pow(max(.0,caustic*.72+ripples*.28),4.);
-        float froth=pow(wave.x,6.)*.63+.16*pow(.5+.5*sin(wave.y*44.+wave.x*47.-flow*22.),7.);
-        vec3 deep=mix(vec3(.018,.17,.34),vec3(.042,.50,.64),.42+.31*caustic);
-        gl_FragColor=vec4(mix(deep,vec3(.75,.97,1.),clamp(crest+froth,0.,1.)),strength*(.46+crest*.39+froth*.21));
+        vec3 normal=normalize(cross(dFdx(viewPoint),dFdy(viewPoint)));
+        float rim=pow(1.-clamp(abs(dot(normal,normalize(-viewPoint))),0.,1.),2.2);
+        float caustic=sin(wave.x*38.+wave.y*22.+sin(wave.y*25.+wave.x*9.)-flow*43.);
+        float ripples=sin(wave.x*59.-wave.y*31.-flow*31.);
+        float filaments=pow(max(0.,caustic*.68+ripples*.32),5.);
+        float froth=pow(wave.x,5.)*.40+.24*pow(.5+.5*sin(wave.y*38.+wave.x*61.-flow*28.),7.);
+        vec3 deep=mix(vec3(.012,.10,.28),vec3(.027,.35,.50),.47+.29*caustic);
+        vec3 milk=mix(deep,vec3(.60,.88,.96),.18*rim+clamp(filaments*.68+froth*.56,0.,.8));
+        gl_FragColor=vec4(milk,strength*(.63+filaments*.23+rim*.07));
         #include <colorspace_fragment>
       }`
   });
   const mesh=new T.Mesh(geo,material);mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=4;
   parent.add(mesh);
   return {mesh,position};
+}
+
+function waterFan(parent) {
+  const spokes=28,ribs=7;
+  const vertices=new Float32Array(2*spokes*ribs*3);
+  const position=new T.BufferAttribute(vertices,3).setUsage(T.DynamicDrawUsage);
+  const uv=[],indices=[];
+  for(let wing=0;wing<2;wing++)for(let i=0;i<spokes;i++)for(let j=0;j<ribs;j++) {
+    const k=(wing*spokes+i)*ribs+j;
+    uv.push(i/(spokes-1),j/(ribs-1));
+    if(i+1<spokes&&j+1<ribs)indices.push(k,k+1,k+ribs,k+1,k+ribs+1,k+ribs);
+  }
+  const shape=new T.BufferGeometry();
+  shape.setAttribute("position",position);shape.setAttribute("uv",new T.Float32BufferAttribute(uv,2));shape.setIndex(indices);
+  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,
+    uniforms:{strength:{value:0},age:{value:0}},
+    vertexShader:`varying vec2 sheet;varying vec3 viewPoint;
+      void main(){sheet=uv;vec4 v=modelViewMatrix*vec4(position,1.);viewPoint=v.xyz;gl_Position=projectionMatrix*v;}`,
+    fragmentShader:`varying vec2 sheet;varying vec3 viewPoint;uniform float age,strength;
+      void main(){
+        float v=sheet.y,u=sheet.x;
+        vec3 n=normalize(cross(dFdx(viewPoint),dFdy(viewPoint)));
+        float fresnel=pow(1.-clamp(abs(dot(n,normalize(-viewPoint))),0.,1.),2.1);
+        float comb=sin(u*53.+sin(u*19.+age*5.)*1.7+v*9.8);
+        float porous=pow(.5+.5*sin(v*60.+u*78.+age*19.),8.)*smoothstep(.54,1.,v);
+        float edge=smoothstep(.61,.96,v)*(.32+comb*.24)+fresnel*.39;
+        float outflow=1.-smoothstep(.85+comb*.093,1.,v);
+        float tips=smoothstep(.015,.22,u)*(1.-smoothstep(.81,1.,u));
+        vec3 water=mix(vec3(.017,.18,.36),vec3(.65,.91,.97),clamp(edge+porous*.40,0.,.82));
+        gl_FragColor=vec4(water,strength*tips*outflow*(.48+edge*.42));
+        #include <colorspace_fragment>
+      }`
+  });
+  const mesh=new T.Mesh(shape,material);
+  mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=6;parent.add(mesh);
+  return {mesh,draw(after,x,y,z,dx,dz) {
+    if(after<0||after>.43)return;
+    const open=1-Math.exp(-after*13),radius=.13+open*.96;
+    const rise=.15+open*.62,gravity=after*after*3.8;
+    for(let wing=0;wing<2;wing++)for(let i=0;i<spokes;i++) {
+      const u=i/(spokes-1),swell=Math.sin(u*PI)**.61;
+      const side=wing?1:-1,theta=side*(.16+u*1.37);
+      const along=Math.cos(theta),across=Math.sin(theta);
+      for(let j=0;j<ribs;j++){
+        const v=j/(ribs-1),fan=radius*v*(.53+swell*.58);
+        const away=fan*(.23-along*.89),toSide=fan*across;
+        const crown=v*(rise*(.38+swell*.66)+.085*Math.sin(u*38.4+after*16)*v)-gravity*v;
+        position.setXYZ((wing*spokes+i)*ribs+j,x+dx*away-dz*toSide,y+crown,z+dz*away+dx*toSide);
+      }
+    }
+    position.needsUpdate=true;
+    mesh.visible=true;
+    material.uniforms.age.value=after;
+    material.uniforms.strength.value=(1-smooth(.19,.43,after))*smooth(0,.046,after);
+  }};
 }
 
 function haloMaterial() {
@@ -213,11 +275,11 @@ function elementalPieces(parent) {
   ],3));
   leaf.setIndex([8,1,0,8,2,1,8,3,2,8,4,3,8,5,4,8,6,5,8,7,6,8,0,7]);leaf.computeVertexNormals();
   const leafMaterial=new T.MeshStandardMaterial({color:"#f5ffcf",emissive:"#73962c",emissiveIntensity:.38,side:T.DoubleSide,roughness:.63});
-  const waterMaterial=new T.MeshPhysicalMaterial({color:"#b3eeff",emissive:"#237f9f",emissiveIntensity:.47,
-    roughness:.18,metalness:.06,clearcoat:.60});
+  const waterMaterial=new T.MeshPhysicalMaterial({color:"#9addf7",emissive:"#17668c",emissiveIntensity:.22,
+    roughness:.13,metalness:.06,clearcoat:.82});
   const emberMaterial=new T.MeshStandardMaterial({color:"#ffc387",emissive:"#ff511a",emissiveIntensity:.91,roughness:.47});
   const options={
-    water:new T.InstancedMesh(new T.IcosahedronGeometry(.54,0),waterMaterial,count),
+    water:new T.InstancedMesh(new T.IcosahedronGeometry(.54,1),waterMaterial,count),
     double:new T.InstancedMesh(leaf,leafMaterial,count),
     ember:new T.InstancedMesh(new T.OctahedronGeometry(.52,0),emberMaterial,count)
   };
@@ -225,6 +287,7 @@ function elementalPieces(parent) {
     mesh.frustumCulled=false;mesh.visible=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);parent.add(mesh);
   }
   const transform=new T.Object3D(),color=new T.Color(),lighter=new T.Color();
+  const up=new T.Vector3(0,1,0),velocity=new T.Vector3();
   const rand=seeded(50116);
   const pattern=Array.from({length:count},()=>[rand(),rand(),rand()]);
   return {
@@ -234,6 +297,7 @@ function elementalPieces(parent) {
       if(!mesh)return;
       const [sx,sy,sz]=source,[tx,ty,tz]=target;
       const water=element==="water",leaves=element==="double";
+      const length=Math.hypot(tx-sx,tz-sz)||1,dx=(tx-sx)/length,dz=(tz-sz)/length;
       lighter.set(water?"#f0fbff":leaves?"#caf284":"#ffc08e");
       let drawn=0;
       for(let i=0;i<(light?19:count);i++) {
@@ -246,7 +310,15 @@ function elementalPieces(parent) {
         const angle=i*2.399;
         const fade=1-smooth(.28,visibleLife,burst);
         const size=(water?.031+v*.061:leaves?.098+v*.104:.037+v*.067)*fade;
-        if(burst>=0) {
+        if(water) {
+          const fanAngle=(i%2?1:-1)*(.19+u*1.53);
+          const drift=.17-Math.cos(fanAngle),splay=Math.sin(fanAngle),speed=1.33+w*2.39;
+          const vx=(dx*drift-dz*splay)*speed,vz=(dz*drift+dx*splay)*speed,vy=.57+v*2.03;
+          const y=ty+vy*burst-4.72*burst*burst;
+          if(y<floor+.022)continue;
+          transform.position.set(tx+vx*burst,y+(w-.5)*.065,tz+vz*burst);
+          transform.quaternion.setFromUnitVectors(up,velocity.set(vx,vy-burst*9.44,vz).normalize());
+        } else if(burst>=0) {
           const acceleration=water?5.2:leaves?1.89:3.44;
           const flight=burst*(.87+u*2.01);
           const hop=(water?.44+v*2.4:.38+v*1.59)*burst-acceleration*burst*burst*.55;
@@ -258,8 +330,8 @@ function elementalPieces(parent) {
             blend(sy,ty,progress)+Math.cos(angle)*curl+Math.sin(progress*PI)*.42,
             blend(sz,tz,progress)+Math.cos(angle+progress*4.)*curl);
         }
-        transform.rotation.set(angle+age*8.,w*TAU+age*5.,v*TAU+age*6.6);
-        transform.scale.set(size,size*(leaves?1.:1.44),size*(water?.78:1.));
+        if(!water)transform.rotation.set(angle+age*8.,w*TAU+age*5.,v*TAU+age*6.6);
+        transform.scale.set(size,size*(water?1.50+w*.65:leaves?1.:1.44),size*(water?.78:1.));
         transform.updateMatrix();
         color.set(water?"#589dd3":leaves?"#46894e":"#df662e").lerp(lighter,v*.81);
         mesh.setMatrixAt(drawn,transform.matrix);mesh.setColorAt(drawn,color);drawn++;
@@ -363,6 +435,7 @@ function wardSplinters(parent) {
 export function battleSpectacle(parent) {
   const arrows=Array.from({length:4},()=>ribbon(parent));
   const current=currentMesh(parent);
+  const splash=waterFan(parent);
   const fragments=elementalPieces(parent);
   const brokenWard=wardSplinters(parent);
   const floor=Array.from({length:3},()=>{
@@ -381,17 +454,18 @@ export function battleSpectacle(parent) {
   function clear(){
     for(const arrow of arrows)arrow.mesh.visible=false;
     for(const surface of floor)surface.visible=false;
-    halo.visible=dots.points.visible=current.mesh.visible=false;
+    halo.visible=dots.points.visible=current.mesh.visible=splash.mesh.visible=false;
     fragments.clear();
     brokenWard.clear();
     tower.intensity=0;
   }
 
-  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light,wardRadius}) {
+  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light,wardRadius,contactAnchored}) {
     clear();
     if(!pose.live||!fx)return;
     const {age,element,charge,contact}=pose;
     const style=styles[element]??styles.hit;
+    const liquid=element==="water";
     const self=["heal","recruit","stanceShift"].includes(element);
     const [sx,sy,sz]=source;
     let [ex,ey,ez]=target;
@@ -400,36 +474,37 @@ export function battleSpectacle(parent) {
     core.set(style.core);rim.set(style.rim);
     const distance=Math.hypot(ex-sx,ez-sz)||1;
     const perpendicularX=(ez-sz)/distance,perpendicularZ=-(ex-sx)/distance;
-    if(element==="water") {
-      ex=blend(ex,sx,.095);ey=blend(ey,sy,.17);ez=blend(ez,sz,.095);
+    if(liquid&&!contactAnchored) {
+      ex=blend(ex,sx,.13);ey=blend(ey,sy,.13);ez=blend(ez,sz,.13);
     }
     const first=style.contact,after=age-first, follow=style.follow??first;
     if(!still&&element!=="miss"){
       fragments.draw(element,age,first,follow,source,[ex,ey,ez],targetFloor,light);
       if(element==="break")brokenWard.draw(ex,targetFloor,ez,wardRadius,after,color,light);
-      if(element==="water"&&age>.155&&after<.192&&!light) {
-        const launch=smooth(.155,first,age),trailing=smooth(.307,first+.16,age);
+      if(liquid&&!light){
+        const launch=smooth(.14,first,age),trailing=smooth(.34,first+.285,age);
+        splash.draw(after,ex,ey,ez,-perpendicularZ,perpendicularX);
         if(launch-trailing>.006) {
           current.mesh.visible=true;
           for(let i=0;i<waveSteps;i++) {
             const t=i/(waveSteps-1),p=blend(trailing,launch,t);
-            const arc=Math.sin(p*PI),sway=Math.sin(p*5.9)*arc*.51;
+            const arc=Math.sin(p*PI),sway=Math.sin(p*5.1)*arc*.36;
             const x=blend(sx,ex,p)+perpendicularX*sway, z=blend(sz,ez,p)+perpendicularZ*sway;
-            const y=blend(sy,ey,p)+arc*.62;
-            const width=(.059+.27*Math.sin(t*PI*.92))*(.68+.32*launch);
+            const y=blend(sy,ey,p)+arc*.52;
+            const width=(.039+.22*Math.sin(t*PI*.86))*(.64+.36*launch)*smooth(0,.19,p)+.021;
             for(let j=0;j<=waterSides;j++) {
               const a=j/waterSides*TAU;
-              const radius=width*(1.+.19*Math.sin(a*3.+t*17.-age*18.));
+              const radius=width*(1.+.18*Math.sin(a*3.+p*28.-age*25.));
               const side=Math.cos(a)*radius;
               current.position.setXYZ(i*(waterSides+1)+j,x+perpendicularX*side,y+Math.sin(a)*radius*.80,z+perpendicularZ*side);
             }
           }
           current.position.needsUpdate=true;
           current.mesh.material.uniforms.flow.value=age;
-          current.mesh.material.uniforms.strength.value=1-smooth(.02,.19,after);
+          current.mesh.material.uniforms.strength.value=1-smooth(.075,.25,after);
         }
       }
-      const n=light?2:4;
+      const n=light?2:liquid?0:4;
       for(let i=0;i<n;i++) {
         const second=element==="double"&&i%2===1;
         const end=second?follow:first;
@@ -439,17 +514,17 @@ export function battleSpectacle(parent) {
         const fade=1-smooth(end+.036,end+.23,age);
         const arrow=arrows[i];
         const projectile=element!=="glassFall"&&element!=="inkWave"&&!self;
-        const splash=element==="water"&&after>=i*.013&&after<.46;
-        arrow.mesh.visible=splash||projectile&&head-tail>.032&&fade>.02;
+        const spray=liquid&&after>=i*.013&&after<.39;
+        arrow.mesh.visible=spray||projectile&&head-tail>.032&&fade>.02;
         if(!arrow.mesh.visible)continue;
-        if(splash) {
-          const wave=smooth(i*.013,.46,after),flare=1-Math.exp(-5.1*wave);
-          const angle=i*1.41+.24;
+        if(spray) {
+          const wave=smooth(i*.013,.39,after),flare=1-Math.exp(-5.1*wave);
+          const angle=Math.atan2(perpendicularX,-perpendicularZ)+(i?1:-1)*1.84;
           for(let j=0;j<waveSteps;j++) {
             const t=j/(waveSteps-1),a=angle+(t-.40)*1.48;
-            const spread=(.34+flare*1.79)*(.64+t*.45);
+            const spread=(.10+flare*1.04)*(.64+t*.45);
             const x=ex+Math.cos(a)*spread,z=ez+Math.sin(a)*spread;
-            const ridge=.18+(.56+flare*.20)*Math.sin(t*PI)-wave*.49;
+            const ridge=.10+(.43+flare*.17)*Math.sin(t*PI)-wave*.42;
             const y=Math.max(targetFloor+.085,ey+ridge-(i%2)*.42),edge=(1.0-wave)*.15*Math.sin(t*PI);
             arrow.pos.setXYZ(j*2,x,y-edge,z);
             arrow.pos.setXYZ(j*2+1,x+Math.cos(a)*edge*.85,y+edge,z+Math.sin(a)*edge*.85);
@@ -457,7 +532,7 @@ export function battleSpectacle(parent) {
           arrow.pos.needsUpdate=true;
           arrow.uniforms.color.value.copy(i%2?rim:color);
           arrow.uniforms.hot.value.copy(core);
-          arrow.uniforms.strength.value=(1-wave)**1.42*(light?.42:.88);
+          arrow.uniforms.strength.value=(1-wave)**1.42*.49;
           arrow.uniforms.drift.value=age;
           continue;
         }
@@ -476,7 +551,7 @@ export function battleSpectacle(parent) {
         arrow.pos.needsUpdate=true;
         arrow.uniforms.color.value.copy(i%3===2?rim:color);
         arrow.uniforms.hot.value.copy(core);
-        arrow.uniforms.strength.value=fade*(element==="water"&&!light?.52:i<2?.92:.54);
+        arrow.uniforms.strength.value=fade*(liquid?.67:i<2?.92:.54);
         arrow.uniforms.drift.value=age;
       }
     }
@@ -491,17 +566,17 @@ export function battleSpectacle(parent) {
       ring.position.set(charging?sx:ex,(charging?sourceFloor:targetFloor)+.048+i*.012,charging?sz:ez);
       ring.scale.setScalar(width);
       ring.material.uniforms.tint.value.copy(i%2?rim:color);
-      ring.material.uniforms.intensity.value=charging?charge*.37:(1-progress)**1.44*(still?.55:.82);
+      ring.material.uniforms.intensity.value=charging?charge*.37:(1-progress)**1.44*(still?.55:liquid?.46:.82);
       ring.material.uniforms.offset.value=age*3.2+i*.81;
     }
     const peak=Math.max(contact,style.follow?beat(age,style.follow-.015,style.follow+.18):0);
-    halo.visible=peak>.025&&element!=="miss"&&!still;
+    halo.visible=peak>.025&&element!=="miss"&&!still&&!liquid;
     if(halo.visible) {
       halo.position.set(ex,ey,ez);
       halo.quaternion.copy(camera.quaternion);
       halo.scale.setScalar(1.21+peak*.83);
       halo.material.uniforms.tint.value.copy(core).lerp(color,.26);
-      halo.material.uniforms.power.value=peak*(light?.39:element==="water"?.47:.67);
+      halo.material.uniforms.power.value=peak*(light?.39:.67);
       halo.material.uniforms.time.value=age;
     }
     if(!still&&element!=="miss"){
@@ -527,7 +602,7 @@ export function battleSpectacle(parent) {
           px=ex+Math.cos(a)*spread;
           py=Math.max(targetFloor+.06,ey+(bounce*t-(bounce+.44)*t*t)*(1.31+w*.69)+(v-.38)*.28);
           pz=ez+Math.sin(a)*spread*.80;
-          alpha=local>0&&local<life&&i<(light?25:packetCount)?(1-t)**1.65*.88:0;
+          alpha=local>0&&local<life&&i<(light?25:packetCount)?(1-t)**1.65*(liquid?.22:.88):0;
           weight=(.48+w*.74)*(1-.56*t);
         }
         dots.position.setXYZ(i,px,py,pz);dots.weight.setX(i,weight);dots.visible.setX(i,alpha);
@@ -535,9 +610,10 @@ export function battleSpectacle(parent) {
       dots.position.needsUpdate=dots.weight.needsUpdate=dots.visible.needsUpdate=true;
       aim.set(ex,ey+.21,ez);
       if(after<0)aim.set(sx,sy,sz);
+      else if(liquid)aim.set(ex+perpendicularZ*.67,ey+.38,ez-perpendicularX*.67);
       tower.position.copy(aim);
       tower.color.copy(color);
-      tower.intensity=peak*(light?20:74)+charge*(light?9:26);
+      tower.intensity=liquid?peak*(light?5:10)+charge*8:peak*(light?20:74)+charge*(light?9:26);
     }
   }
   return {draw,clear};

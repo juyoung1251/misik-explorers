@@ -361,7 +361,7 @@ export function creature(key,spec) {
   const faceOffset=key.charCodeAt(key.length-1)*.079;
   let gait=0,guardPose=0;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
-    charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element}) {
+    charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -372,18 +372,19 @@ export function creature(key,spec) {
     root.scale.setScalar(scale*grow);
     const technique=techniqueStance[element]??techniqueStance.hit;
     const hover=air?.18+breathing*1.9+Math.max(0,strike)*.13:stage*.07;
-    body.position.y=hover+jump+(still?0:Math.abs(Math.sin(phase))*gait*.087)+breathing*.38-charge*technique.fold*.73-guardPose*.08+applause*.10;
+    const weight=spec.guardian?.64:1;
+    body.position.y=hover+jump+(still?0:Math.abs(Math.sin(phase))*gait*.087)+breathing*.38-charge*technique.fold*.73-guardPose*.08+applause*.10-flinch*.095*weight;
     body.position.z=-strike*technique.reach+charge*technique.fold*.73;
-    body.rotation.x=strike*(.11+technique.reach)-hurt*.30-charge*technique.fold+recover*.10+guardPose*.13;
+    body.rotation.x=strike*(.11+technique.reach)-hurt*.22-charge*technique.fold+recover*.10+guardPose*.13-flinch*.19*weight+counterweight*.10;
     body.rotation.y=twist*.30;
-    body.rotation.z=hurt*(still?.02:Math.sin(time*47)*.14)+twist*.19;
+    body.rotation.z=hurt*.055+twist*.19-counterweight*.071;
     body.scale.set(1+breathing*.4+charge*.072,1+breathing-strike*.075-charge*technique.fold*.67,1+strike*technique.stretch);
-    groups.head.rotation.x=-strike*.24+hurt*.23-charge*.10-guardPose*.21+applause*-.15;
+    groups.head.rotation.x=-strike*.24+hurt*.15-charge*.10-guardPose*.21+applause*-.15+flinch*.23-counterweight*.15;
     groups.head.rotation.y=twist*.20;
     groups.tail.rotation.y=still?0:Math.sin(time*4.2)*(.12+gait*.20)+twist*.37;
     groups.tail.rotation.x=tailPitch+hurt*.36-strike*technique.tail+charge*technique.fold;
     for(let i=0;i<groups.legs.length;i++) {
-      groups.legs[i].rotation.x=still?0:Math.sin(phase+i*PI)*gait*.51+(i%2?.33:-.26)*strike-hurt*.12;
+      groups.legs[i].rotation.x=still?0:Math.sin(phase+i*PI)*gait*.51+(i%2?.33:-.26)*strike-hurt*.12+flinch*(i%2?.12:-.18);
     }
     for(let i=0;i<groups.wings.length;i++) {
       const side=i?1:-1,theater=spec.guardian?1:0;
@@ -400,7 +401,7 @@ export function creature(key,spec) {
       groups.arms[i].rotation.set(-strike*(i?.61:1.05)-applause*.52+charge*(.21+technique.fold)+hurt*.37-guardPose*.58+recover*.19,
         side*(twist*.48+guardPose*.25),side*(.33+strike*(i?.56:.32)+applause*.62+hurt*.26-charge*.19-guardPose*.32));
     }
-    if(groups.crown)groups.crown.rotation.x=(key==="gForest"?.24:0)+strike*.051-hurt*.107+recover*.042+(still?0:breathing*.72);
+    if(groups.crown)groups.crown.rotation.x=(key==="gForest"?.24:0)+strike*.051-hurt*.084+recover*.042-flinch*.19+counterweight*.12+(still?0:breathing*.72);
     groups.claws?.forEach((thumb,i)=>{
       thumb.rotation.z=(i?1:-1)*(.40+charge*.42-strike*.24+(still?0:.08*Math.sin(time*4.3+i)));
     });
@@ -412,10 +413,10 @@ export function creature(key,spec) {
       const {eyes,brows,mouth}=groups.expression;
       const cycle=(time+faceOffset+x*.11)%4.73;
       const blink=still?0:1-smooth(.021,.108,Math.abs(cycle-2.17));
-      const openness=Math.max(.07,(1-blink*.96)*(1-charge*.38-guardPose*.18-(attention?.085:0)+hurt*.19+applause*.09));
+      const openness=Math.max(.055,(1-blink*.96)*(1-charge*.38-guardPose*.18-(attention?.085:0)+hurt*.12+applause*.09-flinch*.84));
       for(let i=0;i<eyes.length;i++) {
         eyes[i].scale.y=openness;
-        brows[i].position.y=hurt*.044+applause*.018-charge*.020-guardPose*.013;
+        brows[i].position.y=hurt*.044+applause*.018-charge*.020-guardPose*.013-flinch*.021;
       }
       if(mouth) mouth.scale.y=.38+strike*.98+hurt*.45+applause*.37;
     }
@@ -423,7 +424,11 @@ export function creature(key,spec) {
     crestAccent.visible=level>=6&&!spec.guardian;
     shadow.material.opacity=Math.max(.13,.31-(jump+hover)*.25);
   }
-  return {root,update};
+  function waterAnchor(launching,out) {
+    const socket=launching?groups.waterOutlet:groups.waterContact;
+    return socket?.getWorldPosition(out);
+  }
+  return {root,update,waterAnchor};
 }
 
 export function vanish(actor) {
