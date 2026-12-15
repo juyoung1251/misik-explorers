@@ -495,6 +495,7 @@ export function createScene(canvas, worldData) {
     const reveal=victory?smooth(.17,.99,elapsed):defeat?smooth(.76,1.51,elapsed):0;
     const pulse=(start,end)=>Math.sin(clamp((elapsed-start)/(end-start),0,1)*PI);
     const celebrate=victory?(frame.still?.24:pulse(.23,.79)+pulse(.87,1.28)*.48):0;
+    const liftFrame=victory&&frame.friend.key==="acorn"?smooth(.10,.37,elapsed)*(1-smooth(.92,1.37,elapsed)):0;
     const collapse=defeat?(frame.still?Number(elapsed>.66):smooth(.68,1.14,elapsed)):0;
     const castleStage=f.castle?Math.min(2,Math.floor(f.seal/2)):0;
     const ground=arena?0:observatory?COURT_FLOOR:Math.max(.11,fieldHeight(x-2,z+.84),fieldHeight(x+2.66,z-1.27));
@@ -593,7 +594,7 @@ export function createScene(canvas, worldData) {
     const breaking=!hostile&&!frame.still&&pose.element==="break"&&pose.age*1000<(frame.fx?.delay??0);
     ward.draw(f.guard||breaking,B,footB,wardRadius,theater?.light??"#dfe99a",frame);
     return {castleStage,pose,hostile,observatory,forest,forge,pier,market,valley,fixedCourt,theater,A,B,footA,footB,wardRadius,
-      waterStart,waterEnd,sockets,strikeGround,reveal,defeat};
+      waterStart,waterEnd,sockets,strikeGround,reveal,defeat,liftFrame};
   }
 
   function cameraFrame(frame,isDuel) {
@@ -665,7 +666,7 @@ export function createScene(canvas, worldData) {
       focus.y+=movement*.12;
     }
     if(isDuel?.reveal&&!frame.still) {
-      const {A,footA,reveal,defeat}=isDuel;
+      const {A,footA,reveal,defeat,liftFrame}=isDuel;
       const frameX=A[0]-(defeat?.36:.48),frameY=footA+(defeat?.89:1.33),frameZ=A[2]-.13;
       desired.x=blend(desired.x,frameX+(defeat?.65:1.04),reveal);
       desired.y=blend(desired.y,footA+(defeat?2.64:2.13)+(portrait?.42:0),reveal);
@@ -673,6 +674,9 @@ export function createScene(canvas, worldData) {
       focus.x=blend(focus.x,frameX,reveal);
       focus.y=blend(focus.y,frameY,reveal);
       focus.z=blend(focus.z,frameZ,reveal);
+      desired.y+=liftFrame*.38;
+      desired.z+=liftFrame*.66;
+      focus.y+=liftFrame*.82;
       if(reveal>.05)clipBattle();
     }
     if(!view || (changed&&frame.still)) {view=desired.clone();look=focus.clone();}

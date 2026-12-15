@@ -536,8 +536,8 @@ export function creature(key,spec) {
     if(key==="acorn") {
       groups.head.rotation.x-=regard*.12+celebrate*.20;
       body.rotation.z-=celebrate*.19;
-      body.position.y+=celebrate*.39;
-      groups.heat.scale.y+=celebrate*.51;
+      body.position.y+=celebrate*.33;
+      groups.heat.scale.y+=celebrate*.37;
     }
     if(collapse>0||yielding>0) {
       body.rotation.x+=collapse*.40+yielding*.21;
