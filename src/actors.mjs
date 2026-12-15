@@ -387,6 +387,22 @@ export function creature(key,spec) {
     for(let i=0;i<groups.legs.length;i++) {
       groups.legs[i].rotation.x=still?0:Math.sin(phase+i*PI)*gait*.51+(i%2?.33:-.26)*strike-hurt*.12+flinch*(i%2?.12:-.18);
     }
+    if(groups.riverLegs) {
+      const spring=element==="springStep";
+      for(const {leg,knee,front,side} of groups.riverLegs) {
+        const walking=still?0:Math.max(0,Math.sin(phase+(front?0:PI)+(side<0?0:PI)))*gait;
+        knee.rotation.x=walking*.29;
+        if(!spring)continue;
+        const raised=front?charge*(side<0?.73:1):charge*.19;
+        leg.rotation.x=front?.64*raised+.115*strike-.14*landing:.11-.17*charge+.39*strike;
+        knee.rotation.x+=raised*(front?.78:.40)-landing*(front?.17:.10);
+      }
+      if(spring) {
+        body.rotation.x+=charge*.10-strike*.31;
+        body.position.y-=landing*.083;
+        groups.head.rotation.x+=charge*.13-strike*.24+landing*.09;
+      }
+    }
     for(let i=0;i<groups.wings.length;i++) {
       const side=i?1:-1,theater=spec.guardian?1:0;
       const flutter=still?0:Math.sin(time*(spec.model==="moth"?12:9))*(.21+gait*.24+theater*strike*.12);
@@ -503,6 +519,7 @@ export function creature(key,spec) {
     if(element==="double"&&groups.pincers)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if(element==="tideSweep"&&groups.tidalFins)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if(element==="lanternGust"&&groups.lanternWings)return groups.lanternWings.map(tip=>tip.getWorldPosition(out).toArray());
+    if(element==="springStep"&&groups.riverLegs)return groups.riverLegs.filter(leg=>leg.front).map(({toe})=>toe.getWorldPosition(out).toArray());
     if(element==="ember"&&groups.emberTip)return [groups.emberTip.getWorldPosition(out).toArray()];
     if(element==="forgeSlam"&&groups.forge)return groups.forge.hammers.map(({tip})=>tip.getWorldPosition(out).toArray());
     return null;

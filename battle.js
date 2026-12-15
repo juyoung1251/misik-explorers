@@ -3,7 +3,8 @@
 const GUARDIAN_COUNTERS = {
   gForge: { effect: "forgeSlam", title: "모루 내려치기", windup: "황동 등껍질이 집게를 들어 올려요!" },
   gPier: { effect: "tideSweep", title: "너울 밀어치기", windup: "깊은물 집게가 두 집게 사이로 물을 끌어모아요!", color: "#98e8ef" },
-  gMarket: { effect: "lanternGust", title: "달빛 날갯짓", windup: "달등불 큰나방이 날개를 치켜들고 빛을 모아요!", color: "#ffce97" }
+  gMarket: { effect: "lanternGust", title: "달빛 날갯짓", windup: "달등불 큰나방이 날개를 치켜들고 빛을 모아요!", color: "#ffce97" },
+  gValley: { effect: "springStep", title: "샘물 내딛기", windup: "옹달샘 뿔사슴이 앞발을 들어 반격을 준비해요!", color: "#a5e8df" }
 };
 
 function companionLevel(xp) {

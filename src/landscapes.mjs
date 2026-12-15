@@ -310,7 +310,7 @@ export function outdoor(root,field,art) {
         add("rock",x+.29,base+.13,z+.44,.62,.38,.63,art.ground,{turn:rand()*TAU});
         break;
       case "pond":
-        if(harbor)break;
+        if(harbor||gorge)break;
         add("disk",x,base-.17,z,w+.74,.28,d+.71,"#a7aa7b",{finish:"stone"});
         waterClocks.push(water(root,x,base+.175,z,w,d,["#317584","#82bec2"]));
         break;

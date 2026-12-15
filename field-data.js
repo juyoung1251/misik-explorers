@@ -119,7 +119,7 @@ const REGIONS = [
   {
     id: "valley", name: "옹달샘 계곡", area: "basics", number: "05", sky: "#abbfcf", grass: "#7d9b89", path: "#8faaa0", trees: "#527b76", accent: "#9adfda",
     goal: "돌기둥 사이 갈림길과 폭포 뒤쪽의 숨은 길을 살펴요.",
-    props: [["grove",-13,-8],["grove",13,4],["rock",-4,-1],["rock",5,-3],["rock",-6,-8],["rock",8,-9],["rock",12,-12],["falls",6,-14],["pond",6,-11,7,4],["flowers",-5,3],["lantern",-2,-12]],
+    props: [["grove",-13,-8],["grove",13,4],["rock",-4,-1],["rock",5,-3],["rock",-6,-8],["rock",8,-9],["rock",12,-12],["falls",6,-14],["pond",6,-11,7,4],["flowers",-5,3],["lantern",-9.8,-12.4]],
     wild: [{ key:"finch",x:-5,z:1,mode:"roam" }, { key:"finch",x:4,z:-4,mode:"hide" }, { key:"stream",x:7,z:-17,mode:"hidden" }],
     points: [{ kind:"waterfall",x:9,z:-12,label:"폭포 옆 틈새",action:"폭포 뒤로 들어가기" }],
     boss: { key:"gValley",x:-5,z:-14,area:"menu" }

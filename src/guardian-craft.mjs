@@ -162,6 +162,7 @@ export function marketGuardian(body,groups) {
 export function hornGuardian(body,spec,groups,ridge=false) {
   const {color,pale,detail}=spec;
   const rootTone=ridge?"#5f4b48":"#4f6578",crest=ridge?"#c68d64":"#82a9ab",horn=ridge?"#c99e76":"#b3d7c9";
+  if(!ridge)groups.riverLegs=[];
   model(body,"horn-guardian-body",[[.56,.103,.29,0,.143],[.65,.30,.582,0,.169],[.83,.398,.769,0,.189],
     [1.045,.408,.750,0,.189],[1.215,.335,.654,0,.175],[1.307,.25,.50,0,.115],[1.337,.052,.168,0,.052]],
     [0,0,0],color,"fur",{around:49,deform:(a,y)=>1+.047*Math.sin(a*5+y*4)});
@@ -171,6 +172,18 @@ export function hornGuardian(body,spec,groups,ridge=false) {
   for(const side of [-1,1]) {
     for(const [i,z] of [-.419,.601].entries()) {
       const leg=joint(body,side*.249,.830,z);groups.legs.push(leg);
+      if(!ridge) {
+        model(leg,"river-deer-upper-leg",[[-.431,.087,.094,0,.058],[-.392,.116,.113,0,.049],[-.268,.137,.132,0,.040],
+          [-.078,.162,.153,0,.028],[.104,.137,.133,0,.028]],[0,0,0],i===0?crest:color,"fur",{around:32});
+        const knee=joint(leg,0,-.408,.056);
+        model(knee,"river-deer-cannon",[[-.355,.075,.089,0,-.099],[-.297,.071,.079,0,-.063],[-.218,.064,.069,0,-.014],
+          [-.112,.072,.077,0,.022],[.038,.093,.087,0,.008]],[0,0,0],i===0?"#a4b7bc":"#6f8a9e","fur",{around:27});
+        model(knee,"river-deer-hoof",[[-.431,.055,.071,0,-.093],[-.415,.104,.152,0,-.122],
+          [-.358,.109,.121,0,-.115],[-.302,.077,.076,0,-.054]],[0,0,0],rootTone,"stone",{around:27});
+        stitch(knee,[[0,-.405,-.252],[0,-.365,-.240],[0,-.335,-.197]],.009,crest,"stone");
+        groups.riverLegs.push({leg,knee,toe:joint(knee,0,-.419,-.122),front:i===0,side});
+        continue;
+      }
       model(leg,"horn-guardian-leg",[[-.748,.062,.089,0,-.049],[-.672,.076,.065,0,-.009],[-.570,.067,.070,0,.052],
         [-.417,.10,.098,0,.036],[-.253,.142,.133,0,.053],[-.092,.153,.157,0,.056],[.104,.133,.139,0,.039]],
         [0,0,0],i===0?crest:color,"fur",{around:32});
@@ -190,6 +203,7 @@ export function hornGuardian(body,spec,groups,ridge=false) {
     }
   }
   const head=groups.head;head.position.set(0,1.673,-.750);
+  if(!ridge)groups.waterContact=joint(head,0,-.144,-.284);
   const expression=groups.expression={eyes:[],brows:[]};
   model(head,"horn-guardian-tapered-face",[[-.271,.100,.198,0,-.09],[-.215,.185,.279,0,-.106],[-.107,.229,.283,0,-.114],
     [.032,.235,.242,0,-.018],[.168,.211,.180,0,.049],[.227,.134,.11,0,.052],[.244,.037,.032,0,.046]],
@@ -208,6 +222,7 @@ export function hornGuardian(body,spec,groups,ridge=false) {
     stitch(twig,[[side*.147,.290,.071],[side*.169,.501,.083],[side*.161,.610,.035]],.038,horn,"stone");
     stitch(twig,[[side*.275,.438,.107],[side*.366,.482,.007],[side*.453,.575,-.075]],.040,horn,"stone");
     stitch(twig,[[side*.352,.563,.128],[side*.484,.617,.161],[side*.566,.682,.148]],.030,horn,"stone");
+    if(!ridge)stitch(twig,[[side*.119,.240,-.011],[side*.226,.383,.057],[side*.348,.559,.089],[side*.432,.725,.048]],.013,"#e3ecce","glaze");
     for(const [x,y,z,size] of [[.453,.575,-.075,.10],[.161,.61,.035,.074],[.438,.734,.075,.09],[.566,.680,.148,.106]]){
       const gem=put(twig,"jewel",side*x,y,z,size,size*1.55,size,paint("glaze",detail));
       gem.rotation.z=-side*.21;

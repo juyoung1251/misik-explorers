@@ -1,5 +1,5 @@
 import * as T from "three";
-import { PI, TAU, seeded, smooth } from "./visual.mjs";
+import { PI, TAU, batches, seeded, smooth } from "./visual.mjs";
 import { forestTextures } from "./dew-forest.mjs";
 
 function cliffShape() {
@@ -160,7 +160,7 @@ function fallingWater(root,course,time,scale) {
         float channels=pow(.5+.5*sin(lane*86.+.39*sin(flow*7.)),3.1);
         float sheets=.5+.5*sin(lane*39.+.51*cos(q.y*7.));
         float taper=smoothstep(.01,.14,q.x)*(1.-smoothstep(.86,1.,q.x));
-        float rim=pow(1.-abs(dot(normalize(waterNormal),normalize(cameraPosition-waterPoint))),3.4);
+        float rim=pow(1.-clamp(abs(dot(normalize(waterNormal),normalize(cameraPosition-waterPoint))),0.,1.),3.4);
         vec3 c=mix(vec3(.048,.20,.27),vec3(.45,.81,.87),.30+sheets*.29+channels*.33);
         c=mix(c,vec3(.89,.97,.93),clamp(foam*channels*.88+rim*.50+smoothstep(.79,.98,q.y)*.45,0.,1.));
         gl_FragColor=vec4(c,taper*(.53+foam*.24+rim*.12)*(1.-.80*smoothstep(.91,1.,q.y)));
@@ -169,6 +169,61 @@ function fallingWater(root,course,time,scale) {
       }`
   });
   const sheet=new T.Mesh(geom,water);sheet.userData={geometry:true,material:true};root.add(sheet);
+}
+
+function cascadePool(root,x,y,z,rx,rz,splashX,splashZ,time) {
+  const span=104,rings=12,points=[],uv=[],index=[];
+  for(let row=0;row<=rings;row++)for(let i=0;i<=span;i++) {
+    const t=row/rings,a=i/span*TAU;
+    const ripple=1+.086*Math.cos(a*3+.25)+.054*Math.sin(a*6-1)+.023*Math.sin(a*11);
+    points.push(x+Math.sin(a)*rx*ripple*t,y,z+Math.cos(a)*rz*ripple*t);uv.push(t,i/span);
+    if(row<rings&&i<span){const k=row*(span+1)+i;index.push(k,k+span+1,k+1,k+1,k+span+1,k+span+2);}
+  }
+  const shape=new T.BufferGeometry();shape.setAttribute("position",new T.Float32BufferAttribute(points,3));
+  shape.setAttribute("uv",new T.Float32BufferAttribute(uv,2));shape.setIndex(index);
+  const material=new T.ShaderMaterial({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,
+    uniforms:{time,splash:{value:new T.Vector2(splashX,splashZ)}},
+    vertexShader:`varying vec3 p;varying float edge;
+      void main(){p=(modelMatrix*vec4(position,1.)).xyz;edge=uv.x;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    fragmentShader:`uniform float time;uniform vec2 splash;varying vec3 p;varying float edge;
+      void main(){
+        vec2 xz=p.xz-splash;
+        float distanceFromFall=length(xz);
+        float fallRipple=sin(distanceFromFall*15.-time*8.5+.32*cos(xz.x*4.1))*exp(-distanceFromFall*.63);
+        float wind=sin(p.x*4.9+p.z*3.6+1.8*cos(p.z*2.4-time*.78)-time*2.75);
+        float surface=cos(p.x*8.0-p.z*6.4+wind*.64+time*3.1);
+        vec3 n=normalize(vec3(.085*wind+.10*fallRipple,1.,.068*surface-.082*fallRipple));
+        vec3 view=normalize(cameraPosition-p);
+        float deep=1.-smoothstep(.17,.97,edge);
+        float fresnel=pow(1.-clamp(dot(n,view),0.,1.),3.0);
+        float glare=pow(max(0.,dot(reflect(-view,n),normalize(vec3(.30,.75,-.59)))),27.);
+        vec3 water=mix(vec3(.09,.32,.28),vec3(.029,.12,.17),deep);
+        water=mix(water,vec3(.36,.62,.67),fresnel*.67);
+        float froth=(1.-smoothstep(.12,1.15,distanceFromFall))*clamp(.48+wind*.34+surface*.2,0.,1.);
+        float shore=smoothstep(.89,.99,edge+.016*surface)*pow(max(0.,wind),4.);
+        water+=vec3(.64,.79,.73)*(glare*.47+froth*.49+shore*.19+max(0.,fallRipple)*.11);
+        gl_FragColor=vec4(water,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`});
+  const pool=new T.Mesh(shape,material);pool.userData={geometry:true,material:true};root.add(pool);
+}
+
+function riverBank(root,heightAt,random) {
+  const {add,flush}=batches(root);
+  for(const [x,z,rx,rz] of [[-4.37,-19.54,2.95,1.95],[6.28,-11.80,3.28,2.15]]) {
+    for(let i=0;i<25;i++) {
+      const a=(i+random()*.35)/25*TAU,px=x+Math.sin(a)*rx,pz=z+Math.cos(a)*rz;
+      const height=heightAt(px,pz),size=.24+random()*.64;
+      add("rock",px,height+size*.17,pz,size*1.58,size*.82,size*1.15,i%4?"#6b8480":"#9eaa8d",{finish:"stone",turn:random()*TAU});
+      if(i%2===0)for(let j=0;j<5;j++) {
+        const u=j*2.399,reach=.23+random()*.42;
+        add("dart",px+Math.sin(u)*.22,height+.13,pz+Math.cos(u)*.22,.26,reach,.63,j%2?"#708f57":"#a4ac74",
+          {finish:"herb",turn:u,pitch:.28,shadow:false});
+      }
+    }
+  }
+  flush();
 }
 
 function riverMist(root,origins,time,rand) {
@@ -203,6 +258,7 @@ export function buildRiverGorge(root,heightAt) {
   const rand=seeded(175102),time={value:0};
   boulders(root,heightAt,rand);
   conifers(root,heightAt,rand);
+  riverBank(root,heightAt,rand);
   const sources=[[6.38,-14.33,5.40,1.23],[-4.24,-21.90,4.91,1.12]];
   const bases=[];
   for(const [x,z,tall,width] of sources){
@@ -213,6 +269,8 @@ export function buildRiverGorge(root,heightAt) {
       [x-.64,base+.17,z+.91]],time,width*.40);
     bases.push([x-.14,base+.12,z+1.03,width*1.06]);
   }
+  cascadePool(root,-4.37,heightAt(-4.37,-19.54)+.116,-19.54,3.05,2.12,-4.38,-20.87,time);
+  cascadePool(root,6.28,heightAt(6.28,-11.80)+.182,-11.80,3.34,2.18,6.24,-13.30,time);
   const mist=riverMist(root,bases,time,rand);
   return {time,update(quality){mist.visible=quality!=="light";}};
 }
