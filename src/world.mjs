@@ -476,7 +476,7 @@ export function createScene(canvas, worldData) {
     const samples=stagePoints.map(()=>vector());
     let choice=origin,best=-Infinity;
     for(const [dx,dz] of [[0,0],[-2.1,0],[2.1,0],[0,-2.1],[0,2.1],[-2.8,-2.0],[-2.8,2.0],[2.8,-2.0],[2.8,2.0],
-      [-4.3,0],[4.3,0],[-.71,-3.85],[-.71,3.85]]){
+      [-4.3,0],[4.3,0],[-.71,-3.85],[-.71,3.85],[-4.6,-3.3],[3.9,3.4]]){
       const x=origin.x+dx,z=origin.z+dz,ground=fieldHeight(x,z);
       let score=2.6-Math.hypot(dx,dz)*.27;
       for(const [i,[px,pz,head]] of stagePoints.entries()){
@@ -488,10 +488,11 @@ export function createScene(canvas, worldData) {
         samples[i].set(rx,y+head,rz);
       }
       if(accessibleView(samples[0],samples[1],.30,.25)<samples[0].distanceTo(samples[1])-.13)score-=4.2;
-      for(const yaw of [0,-.35,.35,-.68,.68,-1.03,1.03,-1.47,1.47]){
+      for(const yaw of [0,-.22,.31,.58,.91,1.18,1.47]){
         const [ox,oz]=rotateView(-2.08,8.08,yaw);
         eye.set(x+ox,ground+2.67,z+oz);
-        let angleScore=score-Math.abs(yaw)*.29;
+        const separation=Math.abs(4.80*oz+2.15*ox)/Math.hypot(ox,oz);
+        let angleScore=score-Math.abs(yaw)*.28+separation*.72;
         for(const sample of samples){
           const fraction=accessibleView(sample,eye,.24,.21)/sample.distanceTo(eye);
           angleScore+=fraction>.975?2.42:1.66*fraction-1.46;
@@ -635,7 +636,7 @@ export function createScene(canvas, worldData) {
       const homeX=x-(observatory?4.32:forest?3.12:theater?3.42:4.05),homeZ=z+(observatory?2.55:forest?1.94:theater?2.16:1.68);
       const approach=(frame.still?0:reveal)*(defeat?.94:.76);
       const meet=Math.max(approach,trust*.91);
-      const greetX=accepted?blend(movedA-.85,movedA-.51,trust):movedA-.85;
+      const greetX=accepted?blend(movedA-.85,movedA-.79,trust):movedA-.85;
       const hx=blend(arrivalRoots?.hero.x??homeX,blend(homeX,greetX,meet),settle);
       const hz=blend(arrivalRoots?.hero.z??homeZ,blend(homeZ,arcA+(accepted?.55:.21),meet),settle);
       const tending=defeat?collapse*(frame.still?1:smooth(.94,1.64,elapsed)):0;
@@ -706,7 +707,7 @@ export function createScene(canvas, worldData) {
     const wardRadius=theater?.ward??(forest?2.1:1.7);
     const breaking=!hostile&&!frame.still&&pose.element==="break"&&pose.age*1000<(frame.fx?.delay??0);
     ward.draw(f.guard||breaking,B,footB,wardRadius,theater?.light??"#dfe99a",frame);
-    return {origin:{x,z},wildYaw:duelOrigin.yaw??0,castleStage,pose,hostile,observatory,forest,forge,pier,market,valley,fixedCourt,theater,A,B,footA,footB,wardRadius,
+    return {origin:{x,z},wildYaw:duelOrigin.yaw??0,castleStage,pose,hostile,observatory,forest,forge,pier,market,valley,theater,A,B,footA,footB,wardRadius,
       waterStart,waterEnd,sockets,strikeGround,reveal,defeat,liftFrame,intro,attempt,refused,joined,elapsed,joinView,
       offer:attempt&&hero.root.visible?hero.handAnchor(offerPoint).toArray():null};
   }
@@ -781,7 +782,7 @@ export function createScene(canvas, worldData) {
       focus.x+=bias*pose.look*.68*screenScale;
       focus.y+=movement*.12;
     }
-    if(isDuel?.intro!==undefined&&isDuel.intro!==null&&!frame.still){
+    if(isDuel?.intro!=null&&!frame.still){
       const drift=Math.sin(clamp(isDuel.intro/.84,0,1)*PI);
       desired.x+=drift*(portrait?.49:.91);
       desired.y+=drift*.21;
