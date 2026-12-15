@@ -599,11 +599,21 @@ export function sculptPebble(body,groups,variant="pebble") {
   const wet=variant==="gPier",pottery=variant==="gJangyard";
   const rust=wet?"#36506b":pottery?"#593e65":"#a95146",bronze=wet?"#487f94":pottery?"#896382":"#c8795b";
   const cream=wet?"#bef0d9":pottery?"#f3ca8f":"#f0c497",slate=wet?"#52768e":pottery?"#725c7d":"#686d64";
+  const shellRelief=(a,y)=>1+.084*Math.sin(3*a+y*8)+.054*Math.sin(7*a+y*11);
   model(body,"pebble-crustacean",[[.07,.03,.06],[.17,.40,.34],[.30,.52,.59],[.44,.58,.64],[.55,.54,.60],
     [.71,.43,.50],[.77,.25,.38],[.79,.035,.049]],[0,0,.062],rust,"leather",{around:38});
   model(body,"pebble-weathered-shell",[[.35,.43,.54,0,.11],[.44,.65,.63,0,.12], [.57,.678,.649,0,.13],
     [.70,.62,.58,0,.15],[.79,.52,.493,-.018,.12],[.90,.369,.411,-.035,.12], [.975,.16,.23,-.06,.116],[1.003,.014,.015,-.11,.108]],
-    [0,0,0],wet?"#72b5c4":pottery?"#997aa8":"#fffaf0",wet?"glaze":"stone",{around:51,tint:shellTint,deform:(a,y)=>1+.084*Math.sin(3*a+y*8)+.054*Math.sin(7*a+y*11)});
+    [0,0,0],wet?"#72b5c4":pottery?"#997aa8":"#fffaf0",wet?"glaze":"stone",{around:51,tint:shellTint,deform:shellRelief});
+  if(!wet&&!pottery)for(const side of [-1,1])for(const [h,x,z,center] of [[.57,.678,.649,.13],[.70,.62,.58,.15]]) {
+    const vein=[];
+    for(let i=0;i<=20;i++) {
+      const a=side*(.62+i*.116+h*.4);
+      const radius=shellRelief(a,h)+.006;
+      vein.push([Math.sin(a)*x*radius,h+Math.sin(a*7)*.009,center-Math.cos(a)*z*radius]);
+    }
+    stitch(body,vein,.009,h<.6?"#737968":"#b2ad89","stone");
+  }
   for(let i=0;i<9;i++) {
     const a=i*2.399, r=.21+(i%4)*.109, x=Math.sin(a)*r,z=.09+Math.cos(a)*r;
     if(wet) {
@@ -629,15 +639,17 @@ export function sculptPebble(body,groups,variant="pebble") {
     }
   }
   const head=groups.head;head.position.set(0,.425,-.484);
+  const expression=groups.expression={eyes:[],brows:[]};
   model(head,"pebble-undershell-face",[[-.140,.12,.09],[-.104,.274,.168],[-.016,.328,.249], [.09,.277,.211], [.169,.154,.109]],
     [0,0,.029],bronze,"leather",{around:34});
   stitch(head,[[-.108,-.043,-.191],[-.02,-.072,-.213],[.054,-.063,-.201],[.095,-.032,-.194]],.010,"#553534","clay");
-  groups.claws=[];
+  groups.pincers=[];
   for(const side of [-1,1]) {
     const eyeStalk=joint(head,side*.197,.131,-.051);
     stitch(eyeStalk,[[0,-.075,.03],[side*.033,.065,-.012],[side*.025,.15,-.025]],.048,bronze,"leather");
     swell(eyeStalk,[side*.025,.15,-.025],[.172,.177,.175],cream,"glaze");
-    eye(eyeStalk,side*.029,.162,-.093,.28,"#855332",{turn:side*.13});
+    expression.eyes.push(eye(eyeStalk,side*.029,.162,-.093,.34,"#855332",{turn:side*.13}));
+    expression.brows.push(stitch(eyeStalk,[[side*.000,.223,-.099],[side*.036,.233,-.104],[side*.071,.222,-.090]],.010,rust,"clay"));
     groups.ears.push(eyeStalk);
     for(let i=0;i<3;i++) {
       const leg=joint(body,side*.501,.316,.06+i*.21);groups.legs.push(leg);
@@ -654,10 +666,12 @@ export function sculptPebble(body,groups,variant="pebble") {
     const jab=joint(palm,side*.068,.103,-.023);jab.rotation.z=side*.20;
     model(jab,`pebble-jaw-${side}`,[[0,.128,.087],[.124,.109,.071],[.213,.080,.060,-side*.037],[.284,.039,.039,-side*.100],[.293,.007,.011,-side*.145]],
       [0,0,0],cream,"leather",{around:37});
+    stitch(jab,[[side*.075,.057,-.071],[side*.052,.144,-.062],[side*.011,.206,-.049],[-side*.087,.274,-.017]],.009,wet?"#86b0a1":"#aa785b","clay");
     const thumb=joint(palm,-side*.126,.065,.011);
     model(thumb,`pebble-thumb-${side}`,[[0,.082,.074],[.093,.071,.060],[.185,.043,.039,side*.044],[.227,.008,.011,side*.100]],
       [0,0,0],slate,"stone",{around:33});
-    groups.claws.push(thumb);
+    const tip=joint(jab,-side*.10,.258,-.013);
+    groups.pincers.push({arm,palm,jab,thumb,tip,side});
   }
 }
 
@@ -670,6 +684,7 @@ function seedTint(out,angle,y) {
 export function sculptAcorn(body,groups) {
   const bark="#623c32",clay="#914b39",toffee="#bd7951",cream="#f6cd92";
   const head=groups.head;head.position.y=.11;
+  const expression=groups.expression={eyes:[],brows:[]};
   model(head,"glowing-acorn-seed",[[.055,.019,.016],[.091,.181,.18],[.218,.312,.289],[.38,.415,.34],
     [.605,.440,.375],[.741,.424,.37],[.865,.303,.277],[.925,.016,.018]],
     [0,0,0],"#ffffff","clay",{around:44,tint:seedTint,deform:(a,y)=>1+.030*Math.cos(a*7+y*3)});
@@ -682,11 +697,16 @@ export function sculptAcorn(body,groups) {
       const a=(i+(row%2)*.5)/count*TAU, r=.418-(row*.059),y=.779+row*.064;
       const scale=joint(head,Math.sin(a)*r,y,.026-Math.cos(a)*r*.901);
       scale.rotation.set(.50+row*.13,a,0);
-      swell(scale,[0,.011,-.017],[.124,.103,.062],(i+row)%3?toffee:clay,"stone");
+      const rim=(.87+.13*Math.sin(i*5+row));
+      scale.scale.set(rim,1+.11*Math.cos(i*4),rim);
+      model(scale,"acorn-cup-carved-scale",[[-.052,.006,.009],[-.033,.049,.019],[-.004,.059,.031],
+        [.024,.047,.024],[.063,.018,.010],[.073,.004,.004]],
+        [0,0,-.019],(i+row)%3?toffee:clay,"leather",{around:19,deform:(a,y)=>1+.081*Math.sin(a*3+y*29)});
     }
   }
   for(const side of [-1,1]) {
-    eye(head,side*.170,.527,-.325,.466,"#855338",{white:true,turn:side*.24});
+    expression.eyes.push(eye(head,side*.170,.527,-.325,.466,"#855338",{white:true,turn:side*.24}));
+    expression.brows.push(stitch(head,[[side*.107,.626,-.334],[side*.164,.648,-.346],[side*.222,.628,-.309]],.015,bark,"clay"));
     swell(head,[side*.245,.414,-.288],[.13,.081,.055],"#e49262","clay");
     const leg=joint(body,side*.213,.186,-.085);groups.legs.push(leg);
     swell(leg,[side*.013,-.104,-.047],[.271,.162,.249],bark,"leather");
@@ -695,13 +715,17 @@ export function sculptAcorn(body,groups) {
       [0,0,0],toffee,"leather");
     swell(arm,[0,-.181,-.012],[.117,.123,.13],cream,"clay");
   }
-  stitch(head,[[-.094,.394,-.315],[0,.363,-.338],[.085,.393,-.315]],.012,bark,"clay");
+  const mouth=joint(head,0,.384,-.324);
+  swell(mouth,[0,-.008,-.020],[.163,.108,.036],"#67392d","clay");
+  swell(mouth,[.012,-.024,-.039],[.091,.035,.012],"#ce8254","clay");
+  expression.mouth=mouth;
   const flame=joint(head,0,1.004,.017);groups.heat=flame;
   model(flame,"acorn-ember-silhouette",[[.014,.064,.061],[.091,.134,.102],[.178,.115,.106,.021],[.263,.084,.080,.034],
     [.344,.039,.046,.021,.027],[.427,.006,.011,-.041,.063],[.469,.002,.004,-.069,.078]],
     [0,0,0],"#ed8532","ember",{around:34,deform:(a,y)=>1+.092*Math.sin(a*5+y*21)});
   model(flame,"acorn-ember-heart",[[.039,.045,.037],[.104,.071,.052],[.168,.064,.043,.012],[.232,.029,.023,.011],[.30,.004,.006,-.019]],
     [0,0,-.065],"#ffe28e","ember",{around:29});
+  groups.emberTip=joint(flame,.01,.225,-.031);
   stitch(head,[[.103,1.01,.012],[.155,1.150,.070],[.252,1.208,.103]],.023,bark,"leather");
   const leaf=joint(head,.198,1.131,.083);leaf.rotation.z=-.82;
   model(leaf,"acorn-leaf-tip",[[0,.008,.008],[.060,.067,.019],[.137,.073,.022],[.190,.053,.016],[.251,.003,.005]],

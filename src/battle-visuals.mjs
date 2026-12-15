@@ -16,7 +16,7 @@ const styles={
   stanceShift: { contact:.31, duration:.93, tint:"#b9b4e4", core:"#eee3fc", rim:"#8176b9", weight:.68 },
   miss: { contact:0, duration:.60, tint:"#8b9492", core:"#bcc2ba", rim:"#665e61", weight:0 }
 };
-const neutral={live:false,age:0,charge:0,forward:0,lift:0,strike:0,hurt:0,flinch:0,counterweight:0,recover:0,twist:0,camera:0,contact:0,orbit:0,bank:0,look:0};
+const neutral={live:false,age:0,charge:0,forward:0,lift:0,strike:0,hurt:0,flinch:0,counterweight:0,recover:0,twist:0,camera:0,contact:0,orbit:0,bank:0,look:0,firstCut:0,secondCut:0,lateral:0,landing:0};
 
 const movements={
   water:{step:.51,rise:.14,twist:.25,withdraw:.19,orbit:.24},
@@ -57,16 +57,22 @@ export function combatPose(fx,time,still) {
   const surge=(smooth(style.contact*.40,style.contact*.92,age)-smooth(style.contact+.06,style.duration-.06,age));
   const aim=smooth(.015,style.contact*.73,age)*(1-smooth(style.contact+.04,style.contact+.49,age));
   const followThrough=smooth(style.contact-.025,style.contact+.09,age)*(1-smooth(style.contact+.15,style.duration-.07,age));
-  const forward=self?0:(surge*motion.step-charge*motion.withdraw+second*.17)*power;
+  const firstCut=element==="double"?beat(age,style.contact-.135,style.contact+.135):0;
+  const secondCut=element==="double"?beat(age,style.follow-.125,style.follow+.155):0;
+  const lateral=(firstCut*.54-secondCut*.58)*power;
+  const ember=element==="ember";
+  const landing=ember?beat(age,style.contact-.028,style.contact+.22):0;
+  const advance=ember?smooth(.15,style.contact,age)*(1-smooth(style.contact+.11,style.duration-.06,age)):surge;
+  const forward=self?0:(advance*motion.step-charge*motion.withdraw+secondCut*.19)*power;
   return {
     live:true,age,element,charge,forward,
-    lift:(self?.14:motion.rise)*surge,
-    strike:self?0:Math.max(surge*.83,second*.62),
+    lift:ember?beat(age,.185,style.contact+.019)*.67:(self?.14:motion.rise)*surge,
+    strike:self?0:Math.max(surge*.83,secondCut*.91),
     hurt:self?0:Math.max(first,second*.68)*power,flinch:self?0:flinch,counterweight:self?0:counterweight,
-    recover:beat(age,style.contact+.12,style.duration),twist:element==="double"?first*motion.twist-second*.78:surge*motion.twist,
+    recover:beat(age,style.contact+.12,style.duration),twist:element==="double"?firstCut*motion.twist-secondCut*.81:surge*motion.twist,
     camera:self?0:.19*aim+.44*followThrough+contact*.45*power,contact,
     orbit:self?0:motion.orbit*(aim-.67*followThrough),bank:self?0:(contact-second*.45)*motion.orbit,
-    look:self?0:followThrough*.61+contact*.26
+    look:self?0:followThrough*.61+contact*.26,firstCut,secondCut,lateral,landing
   };
 }
 
@@ -88,15 +94,26 @@ function ribbon(parent) {
   geom.setIndex(idx);
   const mat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
-    uniforms:{color:{value:new T.Color()},hot:{value:new T.Color()},strength:{value:0},drift:{value:0}},
+    uniforms:{color:{value:new T.Color()},hot:{value:new T.Color()},strength:{value:0},drift:{value:0},kind:{value:0}},
     vertexShader:"varying vec2 q; void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader:`
-      varying vec2 q;uniform vec3 color, hot;uniform float strength, drift;
+      varying vec2 q;uniform vec3 color, hot;uniform float strength, drift, kind;
       void main() {
         float edge=1.-smoothstep(.14,.51,abs(q.y-.50));
         float stripe=pow(max(0.,1.0-abs(q.y-.50)*2.0),3.);
         float current=.45+.55*smoothstep(-.52,.68,sin(q.x*36.+sin(q.y*11.)*2.-drift*18.));
         float fade=smoothstep(0.,.28,q.x)*(1.-smoothstep(.89,1.,q.x));
+        float etched=pow(max(0.,sin(q.x*65.+abs(q.y-.5)*20.-drift*24.)),3.5);
+        float sharp=1.-smoothstep(.05,.22,abs(q.y-.71));
+        float flame=sin(q.x*19.+q.y*5.+sin(q.x*42.-drift*31.)*1.4-drift*24.);
+        float burning=smoothstep(.06,.70,flame)*.42+.56;
+        if(kind>.5&&kind<1.5) {
+          edge*=.60+etched*.17+sharp*.43;
+          stripe=max(stripe*.76,sharp*.88);
+        } else if(kind>1.5) {
+          edge*=burning;
+          stripe*=.45+etched*.45;
+        }
         gl_FragColor=vec4(mix(color,hot,stripe*.92),strength*edge*fade*mix(current,1.,stripe));
         #include <colorspace_fragment>
       }`
@@ -460,12 +477,13 @@ export function battleSpectacle(parent) {
     tower.intensity=0;
   }
 
-  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light,wardRadius,contactAnchored}) {
+  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light,wardRadius,contactAnchored,sockets}) {
     clear();
     if(!pose.live||!fx)return;
     const {age,element,charge,contact}=pose;
     const style=styles[element]??styles.hit;
-    const liquid=element==="water";
+    const liquid=element==="water",leaves=element==="double",fire=element==="ember";
+    const flameWake=fire&&sockets?.length;
     const self=["heal","recruit","stanceShift"].includes(element);
     const [sx,sy,sz]=source;
     let [ex,ey,ez]=target;
@@ -504,15 +522,40 @@ export function battleSpectacle(parent) {
           current.mesh.material.uniforms.strength.value=1-smooth(.075,.25,after);
         }
       }
-      const n=light?2:liquid?0:4;
+      const n=light?2:liquid?0:flameWake?3:4;
       for(let i=0;i<n;i++) {
-        const second=element==="double"&&i%2===1;
-        const end=second?follow:first;
-        const cast=end*.43+i*.014,travel=end-cast;
-        const head=clamp((age-cast)/travel,0,1.08);
-        const tail=clamp((age-cast-.20)/travel,0,1.08);
-        const fade=1-smooth(end+.036,end+.23,age);
         const arrow=arrows[i];
+        arrow.uniforms.kind.value=leaves?1:fire?2:0;
+        if(flameWake) {
+          const drive=smooth(.16,.31,age)*(1-smooth(first+.05,first+.34,age));
+          if(drive<.026)continue;
+          const [tipX,tipY,tipZ]=sockets[0],lane=i-1;
+          const length=(.64+drive*1.38)*(i===1?1:.79);
+          for(let j=0;j<waveSteps;j++) {
+            const t=j/(waveSteps-1),bent=t*t;
+            const billow=Math.sin(t*8.1-age*22+i*.61)*t*.19;
+            const side=lane*t*(.27+bent*.41)+billow;
+            const x=tipX+perpendicularZ*length*t+perpendicularX*side;
+            const z=tipZ-perpendicularX*length*t+perpendicularZ*side;
+            const y=Math.max(sourceFloor+.17,tipY-.06-t*(.47+lane*.22)-bent*.30+billow*.31);
+            const edge=Math.sin(t*PI)**.61*(i===1?.33:.22)*drive;
+            arrow.pos.setXYZ(j*2,x-perpendicularX*edge*.65,y-edge,z-perpendicularZ*edge*.65);
+            arrow.pos.setXYZ(j*2+1,x+perpendicularX*edge*.65,y+edge,z+perpendicularZ*edge*.65);
+          }
+          arrow.pos.needsUpdate=true;arrow.mesh.visible=true;
+          arrow.uniforms.color.value.copy(i===1?color:rim);
+          arrow.uniforms.hot.value.copy(core);
+          arrow.uniforms.strength.value=drive*(i===1?.98:.77);
+          arrow.uniforms.drift.value=age;
+          continue;
+        }
+        const second=leaves&&i%2===1;
+        const end=second?follow:first;
+        const swing=leaves?(sockets?.[Number(second)]??source):source;
+        const cast=leaves?end-.146+i*.008:end*.43+i*.014,travel=end-cast;
+        const head=clamp((age-cast)/travel,0,1.08);
+        const tail=clamp((age-cast-(leaves?.15:.20))/travel,0,1.08);
+        const fade=1-smooth(end+.036,end+.23,age);
         const projectile=element!=="glassFall"&&element!=="inkWave"&&!self;
         const spray=liquid&&after>=i*.013&&after<.39;
         arrow.mesh.visible=spray||projectile&&head-tail>.032&&fade>.02;
@@ -539,14 +582,14 @@ export function battleSpectacle(parent) {
         for(let j=0;j<waveSteps;j++) {
           const t=j/(waveSteps-1),f=blend(tail,head,t),path=clamp(f,0,1);
           const arc=Math.sin(path*PI);
-          const side=Math.sin(path*(element==="double"?PI:TAU*.85)+i*.92)*arc*
-            (element==="double"?(second?-.89:.88):element==="water"?.52:.35);
-          const width=Math.sin(t*PI)**.70*(i<2?.24:.11)*(element==="water"?1.62:element==="ember"?1.12:.84);
-          const lift=arc*(element==="ember"?.91:element==="water"?.39:second?.52:.75);
-          const x=blend(sx,ex,path)+perpendicularX*side,z=blend(sz,ez,path)+perpendicularZ*side;
-          const y=blend(sy,ey,path)+lift+(i-1.5)*.056;
-          arrow.pos.setXYZ(j*2,x-perpendicularX*width*.43,y-width,z-perpendicularZ*width*.43);
-          arrow.pos.setXYZ(j*2+1,x+perpendicularX*width*.43,y+width,z+perpendicularZ*width*.43);
+          const bend=leaves?Math.sin(path*PI*.94)*(second?-.82:.74):Math.sin(path*TAU*.85+i*.92)*arc*(liquid?.52:.35);
+          const width=Math.sin(t*PI)**.70*(i<2?.24:.11)*(liquid?1.62:fire?1.12:leaves?1.53:.84);
+          const lift=arc*(fire?.91:liquid?.39:second?.76:.48);
+          const x=blend(swing[0],ex,path)+perpendicularX*bend,z=blend(swing[2],ez,path)+perpendicularZ*bend;
+          const y=blend(swing[1],ey,path)+lift+(i-1.5)*.056;
+          const bladePitch=leaves?(second?-1:1)*.94:.43;
+          arrow.pos.setXYZ(j*2,x-perpendicularX*width*bladePitch,y-width,z-perpendicularZ*width*bladePitch);
+          arrow.pos.setXYZ(j*2+1,x+perpendicularX*width*bladePitch,y+width,z+perpendicularZ*width*bladePitch);
         }
         arrow.pos.needsUpdate=true;
         arrow.uniforms.color.value.copy(i%3===2?rim:color);
@@ -576,7 +619,7 @@ export function battleSpectacle(parent) {
       halo.quaternion.copy(camera.quaternion);
       halo.scale.setScalar(1.21+peak*.83);
       halo.material.uniforms.tint.value.copy(core).lerp(color,.26);
-      halo.material.uniforms.power.value=peak*(light?.39:.67);
+      halo.material.uniforms.power.value=peak*(light?.39:leaves?.38:flameWake?.51:.67);
       halo.material.uniforms.time.value=age;
     }
     if(!still&&element!=="miss"){
@@ -613,7 +656,7 @@ export function battleSpectacle(parent) {
       else if(liquid)aim.set(ex+perpendicularZ*.67,ey+.38,ez-perpendicularX*.67);
       tower.position.copy(aim);
       tower.color.copy(color);
-      tower.intensity=liquid?peak*(light?5:10)+charge*8:peak*(light?20:74)+charge*(light?9:26);
+      tower.intensity=liquid?peak*(light?5:10)+charge*8:peak*(light?20:leaves?28:flameWake?42:74)+charge*(light?9:26);
     }
   }
   return {draw,clear};

@@ -361,7 +361,8 @@ export function creature(key,spec) {
   const faceOffset=key.charCodeAt(key.length-1)*.079;
   let gait=0,guardPose=0;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
-    charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0}) {
+    charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
+    firstCut=0,secondCut=0,landing=0}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -402,12 +403,37 @@ export function creature(key,spec) {
         side*(twist*.48+guardPose*.25),side*(.33+strike*(i?.56:.32)+applause*.62+hurt*.26-charge*.19-guardPose*.32));
     }
     if(groups.crown)groups.crown.rotation.x=(key==="gForest"?.24:0)+strike*.051-hurt*.084+recover*.042-flinch*.19+counterweight*.12+(still?0:breathing*.72);
-    groups.claws?.forEach((thumb,i)=>{
-      thumb.rotation.z=(i?1:-1)*(.40+charge*.42-strike*.24+(still?0:.08*Math.sin(time*4.3+i)));
-    });
+    if(groups.pincers) {
+      const activeCut=firstCut+secondCut;
+      body.rotation.y+=twist*.47;
+      body.rotation.z+=twist*.23;
+      body.position.y-=activeCut*.11;
+      for(const [i,{arm,palm,jab,thumb,side}] of groups.pincers.entries()) {
+        const cut=i?secondCut:firstCut;
+        const ready=charge*(i?.61:1.0)+recover*.12;
+        const swing=element==="double"?cut:strike*.41;
+        arm.rotation.x+=ready*.43-swing*.88;
+        arm.rotation.y+=side*(.19*ready-.70*swing);
+        arm.rotation.z+=side*(.24*ready-.26*swing);
+        palm.rotation.x=-1.22-ready*.28+swing*.31;
+        palm.rotation.z=side*(.32+.20*ready-.39*swing);
+        jab.rotation.z=side*(.20-.13*swing);
+        thumb.rotation.z=side*(.40+charge*.52-swing*.79+(still?0:.055*Math.sin(time*4.3+i)));
+      }
+    }
     if(groups.heat){
-      groups.heat.rotation.z=strike*.24+(still?0:Math.sin(time*7.8)*.13);
-      groups.heat.scale.y=1+charge*.28+(still?0:Math.sin(time*12)*.077);
+      const rush=element==="ember"?strike:0;
+      const tuck=element==="ember"?charge:0;
+      body.rotation.x+=tuck*.19-rush*.88+landing*.26;
+      body.position.y+=tuck*.074+landing*.03;
+      body.scale.x+=landing*.13;
+      body.scale.y-=landing*.26;
+      groups.head.rotation.x+=tuck*.24-rush*.08+landing*.21;
+      groups.heat.rotation.set(.63*rush-tuck*.26,0,strike*.24+(still?0:Math.sin(time*7.8)*.13));
+      groups.heat.scale.set(1+landing*.22,1+charge*.53+rush*.31-landing*.34+(still?0:Math.sin(time*12)*.077),1+.28*rush);
+      for(let i=0;i<groups.legs.length;i++) {
+        groups.legs[i].rotation.x+=rush*(i?.37:.72)-tuck*.32-landing*.51;
+      }
     }
     if(groups.expression) {
       const {eyes,brows,mouth}=groups.expression;
@@ -428,7 +454,12 @@ export function creature(key,spec) {
     const socket=launching?groups.waterOutlet:groups.waterContact;
     return socket?.getWorldPosition(out);
   }
-  return {root,update,waterAnchor};
+  function attackAnchors(element,out) {
+    if(element==="double"&&groups.pincers)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
+    if(element==="ember"&&groups.emberTip)return [groups.emberTip.getWorldPosition(out).toArray()];
+    return null;
+  }
+  return {root,update,waterAnchor,attackAnchors};
 }
 
 export function vanish(actor) {
