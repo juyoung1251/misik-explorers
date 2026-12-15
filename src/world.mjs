@@ -475,8 +475,8 @@ export function createScene(canvas, worldData) {
     const hostile=frame.fx?.side==="enemy";
     const castleStage=f.castle?Math.min(2,Math.floor(f.seal/2)):0;
     const ground=arena?0:observatory?COURT_FLOOR:Math.max(.11,fieldHeight(x-2,z+.84),fieldHeight(x+2.66,z-1.27));
-    const ax=x-(observatory?2.43:forest?1.84:2.15),az=z+(observatory?.93:forest?.90:.78);
-    const bx=x+(observatory?2.81:forest?2.48:2.65),bz=z-(observatory?1.06:forest?1.45:1.37);
+    const ax=x-(observatory?2.43:forest?1.60:2.15),az=z+(observatory?.93:forest?.76:.78);
+    const bx=x+(observatory?2.81:forest?2.93:2.65),bz=z-(observatory?1.06:forest?1.19:1.37);
     const feet=ground+(observatory?.056:.136);
     const length=Math.hypot(bx-ax,bz-az);
     const xAxis=(bx-ax)/length,zAxis=(bz-az)/length;
@@ -488,12 +488,12 @@ export function createScene(canvas, worldData) {
     duelDecks[1]?.position.set(bx,ground,bz);
     const natural=field.id==="forest"||theater;
     const footA=natural?fieldHeight(movedA,arcA)+.024:feet, footB=natural?fieldHeight(movedB,arcB)+.024:feet;
-    const friendlyScale=forest?1.63:theater?1.52:observatory?1.45:1.25;
-    const enemyScale=theater?.size??(observatory?1.59:forest?1.66:f.castle?1.50:f.guardian?1.40:1.20);
+    const friendlyScale=forest?1.55:theater?1.52:observatory?1.45:1.25;
+    const enemyScale=theater?.size??(observatory?1.59:forest?1.59:f.castle?1.50:f.guardian?1.40:1.20);
     const animation={time:frame.time,dt:frame.dt,still:frame.still};
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element};
     fightActors[0].update({
-      ...animation,x:movedA,y:footA,z:arcA,turn:forest?-1.69:-1.14,scale:friendlyScale,level:frame.friend?.level??1,
+      ...animation,x:movedA,y:footA,z:arcA,turn:forest?-1.88:-1.14,scale:friendlyScale,level:frame.friend?.level??1,
       ...(hostile?{hurt:pose.hurt}:acting),attention:f.phase==="question",applause:!frame.still&&f.phase==="won"?(.66+.34*Math.sin(frame.time*7.5)):0
     });
     fightActors[1].update({
@@ -502,7 +502,7 @@ export function createScene(canvas, worldData) {
     });
     hero.root.visible=!arena;
     if(!arena) {
-      const hx=x-(observatory?4.32:forest?3.22:theater?3.42:4.05),hz=z+(observatory?2.55:forest?2.57:theater?2.16:1.68);
+      const hx=x-(observatory?4.32:forest?3.37:theater?3.42:4.05),hz=z+(observatory?2.55:forest?1.87:theater?2.16:1.68);
       hero.update({x:hx,y:observatory?feet:fieldHeight(hx,hz),z:hz,turn:forest||theater?-.96:-1.11,
         ...animation,ready:true,command:hostile?0:Math.max(pose.charge*.55,pose.strike),brace:hostile?pose.hurt:0,
         terrain:observatory?null:fieldHeight});
@@ -551,7 +551,7 @@ export function createScene(canvas, worldData) {
     const mode=frame.battle?"battle":frame.story?frame.story:frame.intro?"intro":"field";
     const changed=mode!==currentMode;
     currentMode=mode;
-    const desiredFov=isDuel?.forest?(portrait?53:37):isDuel?.observatory?(portrait?53:40):isDuel?.theater?(portrait?53:isDuel.theater.lens):portrait?58:mode==="battle"?43:mode==="field"?55:49;
+    const desiredFov=isDuel?.forest?(portrait?53:32.5):isDuel?.observatory?(portrait?53:40):isDuel?.theater?(portrait?53:isDuel.theater.lens):portrait?58:mode==="battle"?43:mode==="field"?55:49;
     if(Math.abs(camera.fov-desiredFov)>.10) {
       camera.fov=blend(camera.fov,desiredFov,Math.min(1,frame.dt*5));
       camera.updateProjectionMatrix();
@@ -563,8 +563,8 @@ export function createScene(canvas, worldData) {
       focus.set(.02+wobble,COURT_FLOOR+(portrait?1.77:2.15),COURT_Z-1.26);
     } else if(isDuel?.forest) {
       const wobble=frame.still?0:isDuel.pose.contact*.11*Math.sin(frame.time*63);
-      desired.set((portrait?-1.81:-2.28)+wobble,portrait?4.07:2.75,DEW_ENCOUNTER_Z+(portrait?9.94:6.60));
-      focus.set((portrait?.02:.20)+wobble,portrait?1.42:1.59,DEW_ENCOUNTER_Z-.82);
+      desired.set((portrait?-1.81:-2.35)+wobble,portrait?4.07:2.91,DEW_ENCOUNTER_Z+(portrait?9.94:7.53));
+      focus.set((portrait?.02:-.08)+wobble,portrait?1.42:1.53,DEW_ENCOUNTER_Z-.73);
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;
@@ -667,7 +667,7 @@ export function createScene(canvas, worldData) {
       const target=hostile?A:B;
       projected.set(...target).project(camera);
       lens={far:Math.max(actorDepth,rivalDepth)+1.09,
-        blur:duel.pose.live&&!frame.still?.38:.73,x:(projected.x+1)*.5,y:(projected.y+1)*.5,
+        blur:duel.pose.live&&!frame.still?.38:duel.forest?.47:.73,x:(projected.x+1)*.5,y:(projected.y+1)*.5,
         impact:frame.still||!frame.fx?.amount?0:duel.pose.contact};
       if(frame.fx?.amount&&impactAnchor&&duel.pose.live) {
         const mark=hostile?A:B;

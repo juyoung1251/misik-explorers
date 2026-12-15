@@ -360,13 +360,14 @@ function createBattle(state, io) {
     const stage = html(FIELDS[state.field].name);
     const retreatHome = ["choose", "question"].includes(b.phase)
       ? `<button type="button" class="duel-home" data-act="retreat-home" title="전투에서 물러나 마을에서 모든 동료를 회복해요">마을 회복</button>` : "";
+    const binding = state.field === "forest" ? `<div class="fieldbook-binding" aria-hidden="true"><i></i><i></i><i></i></div>` : "";
     return `<div class="duel-stage">
       <div class="duel-location"><span aria-hidden="true">✦</span><strong>${stage}</strong></div>
       <div class="duel-tools">${retreatHome}<button type="button" class="duel-sound" data-act="sound" aria-label="전투 소리" aria-pressed="${state.sound}">${state.sound ? "소리 켜짐" : "소리 꺼짐"}</button></div>
       ${meter(state.active, `Lv. ${companionLevel(unit.xp)}`, unit.hp, companionMax(state.active,unit.xp),"friend")}
       ${meter(b.enemy,trial?.name ?? stance?.name ?? (b.guardian ? "수호 생물" : "야생 생물"),b.enemyHp,b.max,"enemy")}
       </div>
-      <div class="battle-dock${stance || trial ? " castle-duel" : ""}"${stance || trial ? ` style="--stance:${(trial ?? stance).ink}"` : ""}><div class="battle-deck">${lights}${content}</div></div>`;
+      <div class="battle-dock${stance || trial ? " castle-duel" : ""}" data-phase="${b.phase}"${stance || trial ? ` style="--stance:${(trial ?? stance).ink}"` : ""}><div class="battle-deck">${lights}${content}</div>${binding}</div>`;
   }
 
   return { start, choose, answer, advance, potion, end, deck };

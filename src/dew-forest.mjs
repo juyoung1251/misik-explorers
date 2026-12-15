@@ -558,6 +558,50 @@ function sunLanes(parent) {
   return lanes;
 }
 
+function oldArch(root,field,{stone,moss},obstacles,leaves) {
+  const x=7.72,z=-20.98,y=forestHeight(field,x,z)-.08;
+  const arch=joint(root,x,y,z);
+  const turn=-.25;
+  arch.rotation.y=turn;
+  const mortar=forestSurface(new T.MeshStandardMaterial({color:"#a5b2a0",map:stone,bumpMap:stone,bumpScale:.052,roughness:.98}),"arch-stone",`
+    float stained=dewNoise(dewPosition.xz*2.3+vec2(dewPosition.y*3.2,-dewPosition.y));
+    float mossPatch=smoothstep(.51,.79,stained)*(1.-smoothstep(2.3,3.7,dewPosition.y)*.29);
+    vec3 spores=texture2D(archMoss,dewPosition.xy*vec2(1.9,1.2)+dewPosition.z*.61).rgb;
+    diffuseColor.rgb=mix(diffuseColor.rgb,spores*.65,mossPatch*.68);
+  `,{archMoss:moss});
+  const inner=1.05,outer=1.53,spring=1.60;
+  const bevel={steps:1,depth:.55,bevelThickness:.045,bevelSize:.038,bevelSegments:2,curveSegments:5};
+  function masonry(outline,x,y,z,keystone=false) {
+    const mesh=new T.Mesh(new T.ExtrudeGeometry(new T.Shape(outline.map(([px,py])=>new T.Vector2(px,py))),bevel),mortar);
+    mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;
+    if(keystone)mesh.scale.set(1.01,1.04,1.23);
+    mesh.userData={geometry:true,material:arch.children.length===0};arch.add(mesh);
+  }
+  let i=0;
+  for(const side of [-1,1]) {
+    const pier=side*(inner+outer)*.5;
+    const foot=side*1.32;
+    obstacles.push([x+Math.cos(turn)*foot,y,z-Math.sin(turn)*foot,.34,.52,1.72]);
+    for(const [level,width,height] of [[0,.73,.38],[.35,.50,.46],[.79,.53,.43],[1.2,.52,.39]]) {
+      const w=width/2,j=(i%3-1)*.025;
+      masonry([[-w+.046,0],[w-.012,.008],[w,height-.065],[w-.06,height],[-w+.025,height-.012],[-w,.068]],
+        pier+j,level,-.29+(i++%2)*.027);
+    }
+  }
+  for(let block=0;block<9;block++) {
+    const a=(block+.05)*PI/9,b=(block+.95)*PI/9;
+    const edge=outer+(block===4?.11:.025*Math.sin(block*3));
+    const outline=[[a,inner],[(a+b)*.5,inner-.019],[b,inner],[b,edge-.04],[(a+b)*.5,edge],[a,edge-.021]]
+      .map(([angle,radius])=>[Math.cos(angle)*radius,Math.sin(angle)*radius]);
+    masonry(outline,0,spring,-.29-(block===4?.052:0),block===4);
+  }
+  const random=seeded(28215);
+  for(const [dx,dz,scale] of [[-1.60,.45,.57],[1.61,.29,.46],[1.07,.94,.53]]) {
+    const fx=x+dx,fz=z+dz;
+    fern(leaves,fx,forestHeight(field,fx,fz),fz,scale,random()*TAU,random);
+  }
+}
+
 export function buildDewForest(root,field) {
   const rand=seeded(145330),obstacles=[],leaves=[];
   const textures=forestTextures();
@@ -566,6 +610,7 @@ export function buildDewForest(root,field) {
   trees(root,field,textures,rand,obstacles,leaves,crowns);
   patches(root,field,textures,rand,leaves);
   thickets(root,field,leaves);
+  oldArch(root,field,textures,obstacles,leaves);
   const foliage=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.81});
   foliage.onBeforeCompile=shader=>{
     shader.vertexShader="varying vec2 leaflet;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nleaflet=uv;");

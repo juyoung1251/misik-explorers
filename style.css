@@ -498,8 +498,30 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
   border-color:#b7a477;
 }
 #game[data-field=forest] .battle-dock{
+  position:relative;
   padding-inline:clamp(10px,1.6vw,25px);
   background:radial-gradient(ellipse at 50% -3%,#3d5949,#233a36 68%,#182c2b);
+}
+#game[data-field=forest] .battle-dock[data-phase=question] .battle-deck{
+  height:100%;align-content:safe center;
+}
+.fieldbook-binding{display:none}
+@media(min-width:840px) and (min-height:525px){
+  .fieldbook-binding{
+    position:absolute;display:flex;flex-direction:column;justify-content:space-between;
+    left:max(calc(clamp(10px,1.6vw,25px) - 7px),calc((100% - 1520px) / 2 - 7px));
+    top:50%;height:58%;width:31px;transform:translateY(-50%);pointer-events:none;
+  }
+  .fieldbook-binding i{
+    position:relative;display:block;height:10px;transform:rotate(-7deg);
+    border-block:1px solid #4c3a23;border-radius:49% 42% 35% 48%;
+    background:linear-gradient(#694c2c 0%,#ceb27b 20%,#ffdf9d 32%,#bc945a 49%,#755731 71%,#5a4125 91%);
+    box-shadow:1px 2px 3px #392a20ae,inset 2px 0 #efe1ae5c;
+  }
+  .fieldbook-binding i::before{
+    content:"";position:absolute;right:1px;top:-4px;z-index:-1;width:10px;height:13px;
+    background:#735a3c;border:1px solid #4c3823;border-radius:50%;box-shadow:0 1px 1px #f5d6a2;
+  }
 }
 #game[data-field=forest] .battle-deck{
   width:min(1520px,100%);
@@ -516,9 +538,10 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 #game[data-field=forest] .battle-deck h2{
   margin-block:9px 16px;
   text-align:center;
+  color:#35291e;
 }
 #game[data-field=forest] .battle-dock .answer{
-  background:linear-gradient(128deg,#2b514a,#183b38);
+  background:linear-gradient(128deg,#23534b,#123e37);
   border:2px solid #b69c69;
   box-shadow:inset 0 0 0 2px #142e29,0 1px 3px #634d3c59;
 }

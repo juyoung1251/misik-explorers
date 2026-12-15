@@ -326,7 +326,7 @@ export function tailoredExplorer() {
   }};
 }
 
-const otterBlue=new T.Color("#477eba"),otterLight=new T.Color("#6fa7cf"),otterCream=new T.Color("#f3ddbb"),otterDark=new T.Color("#2f5d91");
+const otterBlue=new T.Color("#396cac"),otterLight=new T.Color("#6299cb"),otterCream=new T.Color("#f3ddbb"),otterDark=new T.Color("#264d84");
 function bodyTint(out,a,h) {
   const front=Math.cos(a), soft=.20+.16*Math.cos(a-h*7)+.075*Math.sin(a*6+h*19);
   const fringe=Math.sin(h*80+a*5)*.017+Math.sin(h*38-a*4)*.021;
@@ -340,7 +340,7 @@ function cheekTint(out,a,h) {
 }
 
 export function sculptOtter(body,groups) {
-  const blue="#477fba",warm="#f4dabb",deep="#2f5d90",white="#f6e4bd";
+  const blue="#396dac",warm="#f4dabb",deep="#2b558b",white="#f6e4bd";
   const shell=[[.064,.079,.088,0,.039],[.102,.220,.211,0,.046],[.193,.274,.294,0,.039],[.340,.326,.335,0,.030],
     [.496,.319,.331,0,.006],[.673,.256,.281,0,-.045],[.813,.201,.201,0,-.098],[.879,.139,.149,0,-.121],[.898,.029,.044,0,-.128]];
   model(body,"otter-pear-body",shell,[0,0,0],"#ffffff","fur",{tint:bodyTint,around:54});
@@ -423,7 +423,7 @@ export function sculptOtter(body,groups) {
   }
 }
 
-const mantlePlum=new T.Color("#7d5e83"),mantleDark=new T.Color("#553e67"),mantleLight=new T.Color("#ae81a3");
+const mantlePlum=new T.Color("#785484"),mantleDark=new T.Color("#4c345d"),mantleLight=new T.Color("#ad7fa8");
 function mantleTint(out,a,y) {
   const direction=.5+.5*Math.cos(a+.67), fold=.5+.5*Math.sin(a*8+y*1.6);
   out.copy(mantleDark).lerp(mantlePlum,.55+direction*.37).lerp(mantleLight,fold*.28);
@@ -437,13 +437,14 @@ function elderHatGeometry() {
     tan=new T.Color("#b08a6b"),hue=new T.Color();
   const profile=(r,angle,under)=>{
     const skew=1+.071*Math.cos(angle*3+.37)+.033*Math.sin(angle*7-1.1);
-    const valance=(.057*Math.sin(angle*5)+.031*Math.cos(angle*12))*smooth(.32,1,r);
+    const valance=(.073*Math.sin(angle*5)+.033*Math.cos(angle*12)+.052*Math.sin(angle*2-.7))*smooth(.32,1,r);
     const x=Math.sin(angle)*r*1.27*skew,z=-Math.cos(angle)*r*1.02*skew;
     if(under) {
-      const ridges=.074*Math.pow(.5+.5*Math.sin(angle*38+3.8*r),1.52)*smooth(.08,.35,r)*(1-.75*smooth(.87,1,r));
+      const fan=38*angle+3.8*r+.42*Math.sin(angle*9+2*r);
+      const ridges=.095*Math.pow(.5+.5*Math.sin(fan),1.52)*smooth(.08,.35,r)*(1-.75*smooth(.87,1,r));
       return [x,.15+.15*r+.14*Math.sin(r*PI)+valance-z*.101-ridges,z];
     }
-    return [x,.31+.51*(1-r*r)**.84+.10*Math.sin(r*PI*1.32)+valance-z*.101,z];
+    return [x,.31+.57*(1-r*r)**.84+.10*Math.sin(r*PI*1.32)+valance-z*.101,z];
   };
   for(let layer=0;layer<2;layer++) {
     const under=layer===1;
@@ -454,11 +455,12 @@ function elderHatGeometry() {
         positions.push(...profile(w,a,under));uv.push(s/segments*2,w*2);
         const strokes=.5+.5*Math.sin(a*27+w*21+Math.cos(a*7-w*8));
         if(under) {
-          const lig=.5+.5*Math.sin(a*38+3.8*w);
-          hue.copy(tan).lerp(linenColor,.35+lig*.40+w*.07);
+          const lig=.5+.5*Math.sin(a*38+3.8*w+.42*Math.sin(a*9+2*w));
+          const forks=.5+.5*Math.sin(a*76+5.6*w+2.1*Math.sin(a*6));
+          hue.copy(tan).lerp(linenColor,.29+lig*.40+forks*smooth(.46,.98,w)*.19+w*.06);
         } else {
           hue.copy(violet).lerp(light,strokes*.60+.15*Math.cos(a*4+w*13));
-          hue.lerp(linenColor,smooth(.91,1.0,w)*.87);
+          hue.lerp(linenColor,smooth(.87,1.0,w)*(.67+.22*Math.sin(a*7+w*18)**2));
         }
         colors.push(hue.r,hue.g,hue.b);
         if(r===rings||s===segments)continue;
@@ -523,6 +525,13 @@ export function sculptElder(body,groups) {
       [.031,.141,.054],[.140,.089,.042],[.165,.020,.012]],
       [0,0,0],side<0?"#aa7eac":"#9f79a5","velvet",{around:30,deform:(a,y)=>1+.080*Math.sin(a*3+y*23)});
     stitch(lapel,[[0,.130,-.028],[.009,.035,-.049],[.011,-.094,-.053],[-.018,-.240,-.041]],.012,"#d2a1b0");
+    const shelf=joint(body,side*.625,.674,.079);
+    shelf.rotation.set(.12,side*.31,side*-.23);
+    model(shelf,"elder shoulder fungus lip",[[-.072,.16,.12],[-.036,.245,.225,side*.028],
+      [.017,.253,.213,side*.018],[.067,.172,.137],[.101,.029,.068]],
+      [0,0,0],"#ab8ba8","cap",{around:31,deform:(a,y)=>1+.077*Math.cos(a*5+y*11)});
+    model(shelf,"elder shoulder fungus underside",[[-.083,.125,.102],[-.065,.235,.197,side*.021],[-.038,.235,.193]],
+      [0,0,0],"#caab8d","cap",{around:31});
   }
   const head=groups.head;head.position.set(0,1.135,-.172);
   const expression=groups.expression={eyes:[],brows:[]};
