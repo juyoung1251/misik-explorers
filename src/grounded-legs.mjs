@@ -15,7 +15,7 @@ export function groundedLegs(legs) {
     segment.quaternion.setFromUnitVectors(down,aim.subVectors(to,from).normalize());
   }
 
-  function drive({x,y,z,turn,run,motion,still,ready,command,brace,dt,body,terrain,onPlant}) {
+  function drive({x,y,z,turn,run,motion,still,ready,command,brace,kneel=0,dt,body,terrain,onPlant}) {
     const dx=x-priorX,dz=z-priorZ,distance=Math.hypot(dx,dz);
     const reset=!initialized||distance>1.40;
     const moving=!ready&&!still&&!reset&&distance>.0015&&motion>.05;
@@ -31,7 +31,8 @@ export function groundedLegs(legs) {
     for(let i=0;i<legs.length;i++) {
       const leg=legs[i],state=footwork[i],side=i===0?-1:1;
       const phase=(travelPhase+i*.50)%1,oldPhase=(previous+i*.50)%1;
-      const width=side*(ready?.247:.168),length=ready?(i===0?-.181: .138)+command*.039-brace*.06:0;
+      const width=side*(ready?.247:.168);
+      const length=ready?(i===0?-.181-kneel*.16:.138+kneel*.21)+command*.039-brace*.06:0;
       const restX=x+ct*width+forwardX*length,restZ=z-st*width+forwardZ*length;
       const swing=moving&&phase>=stance;
       const progressed=swing?(phase-stance)/(1-stance):0;
@@ -79,7 +80,7 @@ export function groundedLegs(legs) {
       aimSegment(leg.upper,hip,pivot);
       aimSegment(leg.lower,pivot,target);
       leg.ankle.position.copy(target);
-      leg.ankle.rotation.set(toe,side*(ready?.17:.085),0);
+      leg.ankle.rotation.set(toe+(i===0?kneel*.14:0),side*(ready?.17:.085),0);
     }
     priorX=x;priorZ=z;initialized=true;
     return travelPhase*TAU;

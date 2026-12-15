@@ -225,7 +225,9 @@ function trees(root,field,{bark,moss},rand,obstacles,detail,forest) {
     const major=custom?.43:.27;
     const wander=(rand()-.5)*.76;
     const trailTop=custom?1.57:wander;
-    treeTube(branches,[point(0,0,0),point(-.22,.82,.21),point(.13,2.03,.06),point(trailTop*.50,3.40,-.18),point(trailTop,4.27,-.52),point(trailTop*1.27,5.74,-.82)],
+    const spine=[point(0,0,0),point(-.22,.82,.21),point(.13,2.03,.06),
+      point(trailTop*.50,3.40,-.18),point(trailTop,4.27,-.52),point(trailTop*1.27,5.74,-.82)];
+    treeTube(branches,spine,
       [major*s,.041*s],x+z,custom?24:12,custom?22:10);
     if(!far) {
       for(let i=0;i<5;i++) {
@@ -234,7 +236,12 @@ function trees(root,field,{bark,moss},rand,obstacles,detail,forest) {
           point(Math.sin(a)*1.07,-.03,Math.cos(a)*.99)],
           [(custom?.22:.13)*s,.016*s],a,6,7);
       }
-      obstacles.push([x,y,z,major*s*1.05,major*s*1.05,4.52*s]);
+      for(let i=0;i<4;i++) {
+        const [ax,ay,az]=spine[i],[bx,by,bz]=spine[i+1];
+        const radius=major*s*(1.02-i*.18);
+        obstacles.push([(ax+bx)*.5,ay-.05,(az+bz)*.5,
+          Math.abs(ax-bx)*.5+radius,Math.abs(az-bz)*.5+radius,by-ay+.10]);
+      }
     }
     const eight=custom?8:4;
     for(let i=0;i<eight;i++) {

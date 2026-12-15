@@ -136,6 +136,7 @@ export function createScene(canvas, worldData) {
   let onContextLost=null;
   const desired=vector(),focus=vector(),projected=vector(),ray=new T.Ray(),collision=vector();
   const cameraProbe=vector(),safeView=vector(),cameraBox=new T.Box3();
+  const portraitFriend=vector(),portraitHero=vector();
   const waterOrigin=vector(),waterContact=vector();
   const ambientParticles=new T.Group();
   const dust=new T.Group();
@@ -514,7 +515,7 @@ export function createScene(canvas, worldData) {
     duelDecks[1]?.position.set(bx,ground,bz);
     const natural=field.id==="forest"||theater;
     const footA=natural?fieldHeight(movedA,arcA)+.024:feet, footB=natural?fieldHeight(movedB,arcB)+.024:feet;
-    const friendlyScale=forest?1.55:theater?1.52:observatory?1.45:1.25;
+    const friendlyScale=forest?1.44:theater?1.46:observatory?1.42:1.25;
     const enemyScale=theater?.size??(observatory?1.59:forest?1.59:f.castle?1.50:f.guardian?1.40:1.20);
     const animation={time:frame.time,dt:frame.dt,still:frame.still};
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element,
@@ -536,14 +537,21 @@ export function createScene(canvas, worldData) {
     });
     hero.root.visible=!arena;
     if(!arena) {
-      const homeX=x-(observatory?4.32:forest?3.37:theater?3.42:4.05),homeZ=z+(observatory?2.55:forest?1.87:theater?2.16:1.68);
+      const homeX=x-(observatory?4.32:forest?3.12:theater?3.42:4.05),homeZ=z+(observatory?2.55:forest?1.94:theater?2.16:1.68);
       const approach=(frame.still?0:reveal)*(defeat?.94:.76);
       const hx=blend(homeX,movedA-.85,approach),hz=blend(homeZ,arcA+.21,approach);
+      const tending=defeat?collapse*(frame.still?1:smooth(.94,1.64,elapsed)):0;
+      const curtain=victory?smooth(.67,1.50,elapsed)*.71:0;
+      const glanceX=hostile&&!defeat?movedB:blend(movedA,hx+.55,curtain);
+      const glanceZ=hostile&&!defeat?arcB:blend(arcA,hz+4.30,curtain);
+      const lookUp=hostile&&!defeat?footB+1.31:footA+blend(.97,.50,tending)+curtain*.65;
       hero.update({x:hx,y:observatory?feet:fieldHeight(hx,hz),z:hz,
-        turn:blend(forest||theater?-.96:-1.11,defeat?-1.32:-2.09,approach),
-        ...animation,ready:true,motion:frame.still?0:reveal*(1-reveal)*1.85,
+        turn:blend(forest||theater?-.96:-1.11,defeat?Math.atan2(hx-movedA,hz-arcA):-2.16-curtain*.49,approach),
+        ...animation,ready:reveal<.18||reveal>.87,
+        motion:frame.still?0:reveal*(1-reveal)*2.86,
         command:victory?celebrate*.71:hostile?0:Math.max(pose.charge*.55,pose.strike),
-        brace:Math.max(hostile?pose.hurt:0,collapse*.68),
+        brace:hostile?pose.hurt:0,attention:Number(f.phase==="question"),comfort:tending,
+        target:[glanceX,lookUp,glanceZ],
         terrain:observatory?null:fieldHeight});
     }
     const grade=quality==="light"?0:1;
@@ -677,7 +685,7 @@ export function createScene(canvas, worldData) {
       desired.y+=liftFrame*.38;
       desired.z+=liftFrame*.66;
       focus.y+=liftFrame*.82;
-      if(reveal>.05)clipBattle();
+      if(reveal>.05)clipBattle(isDuel);
     }
     if(!view || (changed&&frame.still)) {view=desired.clone();look=focus.clone();}
     const easing=1-Math.exp(-frame.dt*(mode==="field"?6.45:4.79));
@@ -689,13 +697,14 @@ export function createScene(canvas, worldData) {
     sky.position.copy(view);
   }
 
-  function accessibleView(anchor,from,minHit) {
+  function accessibleView(anchor,from,minHit,padding=0) {
     const length=anchor.distanceTo(from);
     ray.origin.copy(anchor);
     ray.direction.copy(from).sub(anchor).normalize();
     let nearest=length;
     for(const [x,base,z,dx,dz,h] of environment.obstacles) {
-      cameraBox.min.set(x-dx,base,z-dz);cameraBox.max.set(x+dx,base+h,z+dz);
+      cameraBox.min.set(x-dx-padding,base,z-dz-padding);
+      cameraBox.max.set(x+dx+padding,base+h,z+dz+padding);
       if(ray.intersectBox(cameraBox,collision)) {
         const hit=anchor.distanceTo(collision);
         if(hit<nearest&&hit>minHit)nearest=hit;
@@ -710,18 +719,23 @@ export function createScene(canvas, worldData) {
     if(nearest<length) desired.copy(anchor).addScaledVector(ray.direction,Math.max(2.0,nearest-.30));
   }
 
-  function clipBattle() {
-    const distance=desired.distanceTo(focus);
-    let available=accessibleView(focus,desired,.36);
-    if(available>=distance-.12)return;
+  function clipBattle({A,footA,defeat}) {
+    portraitFriend.set(A[0]+(defeat?.21:0),footA+(defeat?.47:1.04),A[2]+(defeat?.08:0));
+    portraitHero.copy(hero.root.position);portraitHero.y+=defeat?1.13:1.40;
+    const clearFraction=(point,eye)=>accessibleView(point,eye,.20,.19)/Math.max(.25,point.distanceTo(eye));
+    const visibility=eye=>Math.min(clearFraction(focus,eye),clearFraction(portraitFriend,eye),
+      hero.root.visible?clearFraction(portraitHero,eye):1);
+    let available=visibility(desired);
+    if(available>.985)return;
     safeView.copy(desired);
-    for(const offset of [-1.50,1.50,-2.64,2.64]) {
+    for(const offset of [-1.24,1.24,-2.42,2.42]) {
       cameraProbe.copy(desired);cameraProbe.x+=offset;
-      const reach=accessibleView(focus,cameraProbe,.36);
-      if(reach>available+.10){available=reach;safeView.copy(cameraProbe);}
-      if(reach>=cameraProbe.distanceTo(focus)-.12)break;
+      const visibilityAtProbe=visibility(cameraProbe);
+      if(visibilityAtProbe>available+.025){available=visibilityAtProbe;safeView.copy(cameraProbe);}
+      if(visibilityAtProbe>.985)break;
     }
-    const fraction=clamp((available-.19)/safeView.distanceTo(focus),.28,1);
+    const center=clearFraction(focus,safeView);
+    const fraction=center>.985?1:clamp(center-.045,.33,1);
     desired.copy(focus).lerp(safeView,fraction);
   }
 

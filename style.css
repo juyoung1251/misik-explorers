@@ -493,6 +493,9 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
   background:linear-gradient(180deg,#1729213b 0%,transparent 25% 82%,#1b2b2373);
   box-shadow:inset 0 0 68px #1d302549;
 }
+@media(min-width:761px){
+  #game[data-field=forest] .duel-stage .battler.friend{width:min(226px,28vw)}
+}
 #game[data-field=forest] .duel-location,#game[data-field=forest] .duel-tech{
   background:#21463c;
   border-color:#b7a477;
