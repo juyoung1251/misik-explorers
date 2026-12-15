@@ -414,6 +414,25 @@ export function creature(key,spec) {
         wing.rotation.z+=side*(charge*.48-strike*.33);
         wing.rotation.y+=side*(charge*.24-strike*.34);
       }
+      if(groups.gardenFeathers) {
+        const wing=groups.wings[i],gale=element==="petalGale";
+        wing.rotation.x=.26-guardPose*.19-(gale?charge*.43:strike*.27);
+        wing.rotation.z+=side*(charge*.73-(gale?strike*.64:0)+recover*.14);
+        wing.rotation.y+=side*(charge*.42-strike*.49);
+      }
+    }
+    if(groups.gardenFeathers) {
+      const {tail,plume}=groups.gardenFeathers;
+      const display=stage/11;
+      for(const [i,{pivot,fan}] of tail.entries()) {
+        const sway=still?0:Math.sin(time*4.5+i*.63)*.037;
+        pivot.rotation.set(1.02+display*.12-charge*.71+strike*.48+recover*.13+sway,fan*.12,
+          fan*(1+display*.08+guardPose*.31+charge*.36-strike*.23));
+      }
+      for(const [i,{pivot,fan}] of plume.entries()) {
+        pivot.rotation.x=.73+display*.14-charge*.45+strike*.39+flinch*.52+(still?0:Math.sin(time*4.1+i*.42)*.040);
+        pivot.rotation.z=fan*(1+charge*.19-flinch*.24);
+      }
     }
     if(groups.lanternGlow)groups.lanternGlow.emissiveIntensity=.55+charge*.88+strike*.36+(still?0:Math.sin(time*4.1)*.07);
     for(let i=0;i<groups.ears.length;i++) {
@@ -519,6 +538,7 @@ export function creature(key,spec) {
     if(element==="double"&&groups.pincers)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if(element==="tideSweep"&&groups.tidalFins)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if(element==="lanternGust"&&groups.lanternWings)return groups.lanternWings.map(tip=>tip.getWorldPosition(out).toArray());
+    if(element==="petalGale"&&groups.gardenWings)return groups.gardenWings.map(tip=>tip.getWorldPosition(out).toArray());
     if(element==="springStep"&&groups.riverLegs)return groups.riverLegs.filter(leg=>leg.front).map(({toe})=>toe.getWorldPosition(out).toArray());
     if(element==="ember"&&groups.emberTip)return [groups.emberTip.getWorldPosition(out).toArray()];
     if(element==="forgeSlam"&&groups.forge)return groups.forge.hammers.map(({tip})=>tip.getWorldPosition(out).toArray());

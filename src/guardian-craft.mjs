@@ -236,6 +236,9 @@ export function hornGuardian(body,spec,groups,ridge=false) {
 
 export function gardenGuardian(body,spec,groups) {
   const {color,pale,detail}=spec;
+  const expression=groups.expression={eyes:[],brows:[]};
+  const feathers=groups.gardenFeathers={tail:[],plume:[]};
+  groups.gardenWings=[];
   model(body,"garden-plumage-body",[[.22,.038,.125,0,.178],[.315,.267,.344,0,.098],[.533,.368,.548,0,.094],
     [.778,.366,.549,0,.10],[.991,.280,.407,0,-.098],[1.141,.18,.224,0,-.191],[1.239,.096,.119,0,-.237]],
     [0,0,0],color,"fur",{around:43,deform:(a,y)=>1+.060*Math.cos(a*5+y*9)});
@@ -244,6 +247,7 @@ export function gardenGuardian(body,spec,groups) {
     [0,0,-.29],pale,"fur",{around:34,deform:(a,y)=>1+.063*Math.cos(a*7+y*17)});
   for(const side of [-1,1]) {
     const wing=joint(body,side*.267,.792,.063);groups.wings.push(wing);
+    groups.gardenWings.push(joint(wing,side*.66,-.31,.22));
     const pad=model(wing,"garden-wing-pad",[[-.44,.034,.049],[-.34,.114,.120],[-.176,.177,.159],[-.005,.198,.176],[.086,.131,.144]],
       [side*.064,-.038,.089],"#a6658c","fur",{around:31});
     pad.rotation.set(-.36,0,side*.72);
@@ -254,6 +258,14 @@ export function gardenGuardian(body,spec,groups) {
       model(quill,"garden-long-quill",[[-.637,.005,.009],[-.554,.058,.035],[-.406,.110,.071,-.022],
         [-.251,.119,.076],[-.046,.078,.057],[.044,.035,.036]],
         [0,0,0],i%3===0?"#e4b18d":i%3===1?"#bc728d":"#95779c","fur",{around:25,deform:(a,y)=>1+.057*Math.sin(a*7+y*11)});
+      stitch(quill,[[0,-.57,-.029],[.009,-.40,-.084],[.012,-.24,-.075],[0,-.078,-.060]],
+        .008,i%3===0?"#f4caa3":"#e7a6ab","fur");
+    }
+    for(let i=0;i<3;i++) {
+      const barb=joint(body,side*(.116+i*.054),1.064-i*.055,-.299+i*.032);
+      barb.rotation.z=side*(.86+i*.15);
+      model(barb,"garden-bib-feather",[[-.156,.012,.008],[-.105,.045,.013],[-.039,.057,.020],[.047,.027,.016]],
+        [0,0,0],i===1?"#f4e3af":pale,"fur",{around:15});
     }
     const foot=joint(body,side*.189,.375,.046);groups.legs.push(foot);
     stitch(foot,[[0,0,0],[side*.021,-.095,.050],[side*.019,-.239,-.043]],.042,"#b48867","stone");
@@ -262,22 +274,29 @@ export function gardenGuardian(body,spec,groups) {
   const head=groups.head;head.position.set(0,1.154,-.273);
   model(head,"garden-round-head",[[-.184,.10,.112],[-.112,.224,.187],[.022,.257,.224],[.167,.187,.178],[.234,.093,.089],[.254,.024,.044]],
     [0,0,0],color,"fur",{around:37});
-  for(const side of [-1,1])eye(head,side*.143,.034,-.171,.391,"#754167",{white:true,turn:-side*.40});
+  for(const side of [-1,1]) {
+    expression.eyes.push(eye(head,side*.143,.034,-.171,.391,"#903955",{white:true,turn:-side*.40}));
+    expression.brows.push(stitch(head,[[side*.094,.100,-.203],[side*.143,.111,-.197],[side*.195,.098,-.151]],.014,"#974e76","fur"));
+  }
   const beak=joint(head,0,-.063,-.192);beak.rotation.x=-1.67;
   model(beak,"garden-petal-beak",[[0,.126,.075],[.100,.103,.058],[.178,.060,.030],[.220,.007,.006]],
     [0,0,0],detail,"glaze",{around:29});
   for(let i=0;i<5;i++) {
     const plume=joint(head,(i-2)*.047,.173,.052+Math.abs(i-2)*.019);plume.rotation.set(.73,0,-(i-2)*.42);
+    feathers.plume.push({pivot:plume,fan:plume.rotation.z});
     model(plume,"garden-flower-plume",[[0,.031,.023],[.089,.051,.027],[.178,.093,.030],[.252,.074,.033],[.302,.007,.007]],
       [0,0,0],i%2?pale:detail,"fur",{around:22});
   }
   const tail=groups.tail;tail.position.set(0,.704,.484);
   for(let i=0;i<6;i++) {
     const feather=joint(tail,(i-2.5)*.054,0,.11);feather.rotation.set(1.02,0,-(i-2.5)*.39);
+    feathers.tail.push({pivot:feather,fan:feather.rotation.z});
     feather.scale.y=.80+.31*Math.sin(i/5*PI);
     model(feather,"garden-splayed-tail",[[0,.048,.029],[.230,.091,.044],[.482,.114,.047,0,.033],[.717,.142,.059,0,.049],
       [.968,.123,.065,0,.104],[1.159,.072,.034,0,.167],[1.275,.006,.005,0,.152]],
       [0,0,0],i%2?"#d88d9a":"#9c729c","fur",{around:27});
     swell(feather,[0,.938,-.012],[.123,.199,.029],i%2?"#e7ae8c":"#c89ab5","fur");
+    stitch(feather,[[0,.207,-.040],[.010,.478,-.016],[.018,.718,-.012],[.015,.996,.043],[0,1.194,.128]],
+      .010,i%2?"#f5c9a2":"#e7add2","fur");
   }
 }

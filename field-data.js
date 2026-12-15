@@ -125,9 +125,9 @@ const REGIONS = [
     boss: { key:"gValley",x:-5,z:-14,area:"menu" }
   },
   {
-    id: "garden", name: "한상차림 정원", area: "menu", number: "06", sky: "#d1bac6", grass: "#929969", path: "#c4a98c", trees: "#847a92", accent: "#f7bdad",
+    id: "garden", name: "한상차림 정원", area: "menu", number: "06", sky: "#d1bac6", grass: "#929969", path: "#c4a98c", trees: "#847a92", accent: "#f7bdad", sealCount: MENU_SEALS.length,
     goal: "정원 가장 안쪽에서 열한 가지 한식 조리 봉인을 차례로 풀어요.",
-    props: [["blossom",-8,-5],["blossom",8,-5],["blossom",-12,-10],["blossom",12,-10],["blossom",-6,-13],["blossom",6,-14],["flowers",-5,3],["flowers",5,3],["garden",-8,-3],["garden",8,-3],["pond",-10,-7,5,4],["lantern",2,-10],["lantern",-2,-10]],
+    props: [["blossom",-8,-5],["blossom",8,-5],["blossom",-12,-10],["blossom",12,-10],["blossom",-6.8,-14],["blossom",6.9,-14.9],["flowers",-5,3],["flowers",5,3],["garden",-8,-3],["garden",8,-3],["pond",-10,-7,5,4],["lantern",4,-9],["lantern",-4,-9]],
     wild: [{ key:"petal",x:-6,z:0,mode:"hide" },{ key:"basket",x:4,z:-5,mode:"chase" },{ key:"petal",x:7,z:-9,mode:"lure" }],
     points: [{ kind:"chest",x:-9,z:2,label:"꽃잎 보물함",action:"보물함 열기" }],
     boss: { key:"gGarden",x:0,z:-15,area:"menu" }

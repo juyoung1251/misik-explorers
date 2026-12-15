@@ -17,7 +17,7 @@ const guardianScenes={
   pier:{distance:8.00,rise:2.80,aim:1.40,lens:36,size:1.62,center:.72,ward:1.99,light:"#ace9eb"},
   market:{distance:8.61,rise:2.94,aim:1.68,lens:36.8,size:1.52,center:.81,ward:2.14,light:"#f4ac9d"},
   valley:{distance:8.77,rise:3.05,aim:1.66,lens:37,size:1.50,center:1.06,ward:2.06,light:"#b0e8dc"},
-  garden:{distance:8.04,rise:2.87,aim:1.62,lens:41,size:1.47,center:.94,ward:1.93,light:"#eed5a6"},
+  garden:{distance:8.48,rise:3.12,aim:1.79,lens:34.5,size:1.59,center:.94,ward:1.93,light:"#eed5a6"},
   ridge:{distance:8.47,rise:3.10,aim:1.94,lens:41,size:1.45,center:1.06,ward:2.03,light:"#ffe2a8"},
   jangyard:{distance:8.09,rise:2.87,aim:1.58,lens:41,size:1.54,center:.89,ward:1.98,light:"#f1b694"}
 };
@@ -473,7 +473,8 @@ export function createScene(canvas, worldData) {
     const pier=field.id==="pier"&&f.guardian;
     const market=field.id==="market"&&f.guardian;
     const valley=field.id==="valley"&&f.guardian;
-    const fixedCourt=forge||pier||market||valley;
+    const garden=f.garden;
+    const fixedCourt=forge||pier||market||valley||garden;
     const theater=f.guardian?guardianScenes[field.id]:null;
     const x=observatory||forest?0:fixedCourt?field.boss.x:f.origin.x;
     const z=observatory?COURT_Z:forest?DEW_ENCOUNTER_Z:fixedCourt?field.boss.z:f.origin.z;
@@ -511,7 +512,8 @@ export function createScene(canvas, worldData) {
       ...(hostile?receiving:acting),attention:f.phase==="question",applause:!frame.still&&f.phase==="won"?(.66+.34*Math.sin(frame.time*7.5)):0
     });
     fightActors[1].update({
-      ...animation,x:movedB,y:footB,z:arcB,turn:observatory?2.02:forest?2.14:forge?1.99:pier?2.04:market?2.22:valley?2.08:1.95,scale:enemyScale,stage:castleStage,
+      ...animation,x:movedB,y:footB,z:arcB,turn:observatory?2.02:forest?2.14:forge?1.99:pier?2.04:market?2.22:valley?2.08:1.95,
+      scale:enemyScale,stage:garden?frame.gardenSeals:castleStage,
       guard:f.guard,...(hostile?acting:receiving)
     });
     hero.root.visible=!arena;
@@ -714,6 +716,6 @@ export function createScene(canvas, worldData) {
   return {setField,draw,qualitySet,available:true,modern:true,
     onContextLost(callback){onContextLost=callback;},
     get hasRoseGlass(){return glass.ready;},
-    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,woodlandAtlas:environment?.hasWoodlandAtlas??false,characterMaterials:characterMaterialsReady(),frameTime:avgInterval};}
+    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,woodlandAtlas:environment?.hasWoodlandAtlas??false,gardenBlooms:environment?.gardenBlooms??0,characterMaterials:characterMaterialsReady(),frameTime:avgInterval};}
   };
 }

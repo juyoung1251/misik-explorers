@@ -4,8 +4,13 @@ const GUARDIAN_COUNTERS = {
   gForge: { effect: "forgeSlam", title: "모루 내려치기", windup: "황동 등껍질이 집게를 들어 올려요!" },
   gPier: { effect: "tideSweep", title: "너울 밀어치기", windup: "깊은물 집게가 두 집게 사이로 물을 끌어모아요!", color: "#98e8ef" },
   gMarket: { effect: "lanternGust", title: "달빛 날갯짓", windup: "달등불 큰나방이 날개를 치켜들고 빛을 모아요!", color: "#ffce97" },
-  gValley: { effect: "springStep", title: "샘물 내딛기", windup: "옹달샘 뿔사슴이 앞발을 들어 반격을 준비해요!", color: "#a5e8df" }
+  gValley: { effect: "springStep", title: "샘물 내딛기", windup: "옹달샘 뿔사슴이 앞발을 들어 반격을 준비해요!", color: "#a5e8df" },
+  gGarden: { effect: "petalGale", title: "꽃바람 돌개", windup: "꽃갓 왕관새가 꼬리깃을 펼쳐 꽃잎을 모아요!", color: "#efb1c6" }
 };
+
+function shownGardenSeals(battle,opening) {
+  return battle?.garden ? Math.max(0,battle.seal-Number(Boolean(opening))) : 0;
+}
 
 function companionLevel(xp) {
   return 1 + Math.floor(xp / 58);
@@ -174,6 +179,9 @@ function createBattle(state, io) {
         const stance = castleStance(b.seal - 1);
         io.effect("friend", "sealPulse", stance.ink, 20);
         io.sound(b.seal === CASTLE_TRIALS.length ? "sealFinal" : "sealPulse");
+      } else if (b.garden && b.move === "shield") {
+        io.effect("friend", "gardenBloom", "#ffd3a5", dealt);
+        io.sound("gardenBloom");
       } else if (b.expeditionGuard) {
         io.effect("friend","sealPulse",trial.ink,dealt,move.effect);
         io.sound("sealPulse");
@@ -322,30 +330,36 @@ function createBattle(state, io) {
     const nextSeal = b.castle ? AREA_LABELS[CASTLE_TRIALS[b.seal]] : b.garden ? MENU_SEALS[b.seal]?.[0] : "";
     const stance = b.castle ? castleStance(b.seal) : null;
     const trial = b.expedition ? expeditionStance(b.expedition,b.seal) : null;
+    const impact = io.impact();
+    const opening = b.garden && impact?.effect === "gardenBloom" && impact.pending > 0;
+    const gardenSeals = shownGardenSeals(b,opening);
     const lights = stance ? `<div class="trials" style="--stance:${stance.ink}">
       <span class="trial-stance">${stance.name}</span><span class="trial-lights" aria-label="시련 ${b.seal}개 완료">${CASTLE_TRIALS.map((area,i) => `<i class="${i < b.seal ? "lit" : i === b.seal ? "current" : ""}" style="--jewel:${CASTLE_LAMPS[i]}" title="${AREA_LABELS[area]}"></i>`).join("")}</span></div>` : "";
     const battleLabel = trial ? "등불 원정 결전" : b.castle ? "월영성 결전" : b.guardian ? "지역 우두머리" : "야생 조우";
+    const bloomProgress = b.garden ? `<div class="garden-progress" data-garden-progress role="progressbar" aria-label="꽃봉인 해제" aria-valuemin="0" aria-valuemax="${MENU_SEALS.length}" aria-valuenow="${gardenSeals}">
+      <span data-garden-count aria-hidden="true">${gardenSeals} / ${MENU_SEALS.length}</span>
+      <span class="garden-buds" aria-hidden="true">${MENU_SEALS.map(([label],i)=>`<i class="${i<gardenSeals?"lit":""}" title="${html(label)}"></i>`).join("")}</span></div>` : "";
     const difficulty = b.challenge ? '<span class="badge warn">도전 난이도</span>' : "";
     const bar = `<div class="battle-bar"><span class="badge">${battleLabel}</span>
       ${difficulty}
       ${trial ? `<span class="badge">${Math.min(b.seal+1,trial.total)}/${trial.total} · ${AREA_LABELS[trial.area]}</span>` : ""}
-      ${nextSeal ? `<span class="badge">시련 ${b.seal+1}/${b.castle ? CASTLE_TRIALS.length : MENU_SEALS.length} · ${nextSeal}</span>` : b.guard ? `<span class="badge warn">${AREA_LABELS[b.guardArea]} 방어</span>` :
+      ${nextSeal ? `<span class="badge">${b.garden ? html(nextSeal) : `시련 ${b.seal+1}/${CASTLE_TRIALS.length} · ${nextSeal}`}</span>` : b.guard ? `<span class="badge warn">${AREA_LABELS[b.guardArea]} 방어</span>` :
       b.streak >= 2 ? `<span class="badge streak">${b.streak} 연속 정답</span>` : ""}</div>`;
     const moveButtons = () => offered(b).map(id => {
       const move = MOVES[id];
       const castleStrike = stance && id === "shield";
-      const name = castleStrike ? "빛 가르기" : move.name;
+      const gardenStrike = b.garden && id === "shield";
+      const name = castleStrike ? "빛 가르기" : gardenStrike ? "꽃봉인 풀기" : move.name;
       const effective = trial && id === trial.move;
-      const detail = effective ? "약점 기술 · 봉인 돌파" : trial && id !== "heal" ? "정답이면 견제 피해" : castleStrike ? `${nextSeal} 문제 · 정답이면 봉인 해제` : move.description;
+      const detail = effective ? "약점 기술 · 봉인 돌파" : trial && id !== "heal" ? "정답이면 견제 피해" : castleStrike || gardenStrike ? `${nextSeal} 문제 · 정답이면 봉인 해제` : move.description;
       return `<button type="button" class="move ${id}${effective ? " effective" : ""}" data-act="move" data-value="${id}" style="--move:${move.color}">
         <span class="move-icon" aria-hidden="true">${move.mark}</span><span><strong>${name}</strong><small>${detail}</small></span></button>`;
     }).join("");
 
     let content;
     if (b.phase === "choose") {
-      const counter = io.impact();
       const guardianCounter = GUARDIAN_COUNTERS[b.enemy];
-      const windingUp = Boolean(guardianCounter && counter?.effect === guardianCounter.effect && counter.pending > 0);
+      const windingUp = Boolean(guardianCounter && impact?.effect === guardianCounter.effect && impact.pending > 0);
       content = `${bar}<h2 tabindex="-1" data-battle-focus>${b.reviewId ? "복습할 문제가 돌아왔어요" : trial?.name ?? "기술을 골라요"}</h2>
         ${trial ? `<p class="weakness-tip">${trial.tip}</p>` : ""}
         <p${windingUp ? ' class="counter-windup" data-counter-windup aria-live="polite"' : ""}>${windingUp ? guardianCounter.windup : html(b.log)}</p><div class="move-grid" style="margin-top:8px">${moveButtons()}</div>
@@ -353,14 +367,14 @@ function createBattle(state, io) {
         ${control("물러나기", "retreat", "", "small ghost")}</div>`;
     } else if (b.phase === "question" || b.phase === "feedback") {
       const move = MOVES[b.move];
-      const name = stance && b.move === "shield" ? "빛 가르기" : move.name;
+      const name = stance && b.move === "shield" ? "빛 가르기" : b.garden && b.move === "shield" ? "꽃봉인 풀기" : move.name;
       const heading = `<div class="battle-bar"><span class="duel-tech" style="--move:${move.color}">
         <span aria-hidden="true">${move.mark}</span>${name} · ${b.advanced || question.advanced ? "심화 연습문제" : "연습문제"}</span>
         <span class="badge">${AREA_LABELS[question.stage]}</span>${questionTypeBadge(question)}${difficulty}</div>`;
       content = b.phase === "question"
         ? `${heading}<h2 tabindex="-1" data-battle-focus>${html(question.prompt)}</h2>${questionContext(question)}${optionsFor(question,"answer")}`
         : `${heading}<h2 tabindex="-1" data-battle-focus>${question.answer === b.choice ? "정답! 기술이 나갔어요" : "오답 · 해설을 확인해요"}</h2>
-          ${explainQuestion(question,b.choice)}<p class="battle-log">${html(b.log)}</p>
+          ${explainQuestion(question,b.choice)}<p class="battle-log"${opening ? ' data-garden-result aria-live="polite"' : ""}>${opening ? "봉인에 빛이 다가가요." : html(b.log)}</p>
           <div class="battle-actions">${control(b.outcome ? "결과 확인" : "확인 · 다음 턴", "advance", "", "gold")}</div>
           <details class="review-answers"><summary>문제와 보기 다시 보기</summary><p>${html(question.prompt)}</p>
           ${questionContext(question)}${optionsFor(question,"",b.choice)}</details>`;
@@ -379,7 +393,7 @@ function createBattle(state, io) {
       ${meter(state.active, `Lv. ${companionLevel(unit.xp)}`, unit.hp, companionMax(state.active,unit.xp),"friend")}
       ${meter(b.enemy,trial?.name ?? stance?.name ?? (b.guardian ? "수호 생물" : "야생 생물"),b.enemyHp,b.max,"enemy")}
       </div>
-      <div class="battle-dock${stance || trial ? " castle-duel" : ""}" data-phase="${b.phase}"${stance || trial ? ` style="--stance:${(trial ?? stance).ink}"` : ""}><div class="battle-deck">${lights}${content}</div>${binding}</div>`;
+      <div class="battle-dock${stance || trial ? " castle-duel" : ""}" data-phase="${b.phase}"${stance || trial ? ` style="--stance:${(trial ?? stance).ink}"` : ""}><div class="battle-deck">${lights}${bloomProgress}${content}</div>${binding}</div>`;
   }
 
   return { start, choose, answer, advance, potion, end, deck };

@@ -568,6 +568,15 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 #game[data-field=valley] .battle-dock{background:radial-gradient(ellipse at 50% -10%,#405955,#213139 77%);border-top-color:#8c9f91}
 #game[data-field=valley] .battle-deck{outline-color:#8b9a82}
 #game[data-field=valley] .battle-dock .counter-windup{color:#365750;font-weight:850}
+#game[data-field=garden] .duel-location,#game[data-field=garden] .duel-tech{background:#563a50;border-color:#ceb09a}
+#game[data-field=garden] .battle-dock{background:radial-gradient(ellipse at 50% -10%,#564050,#302631 76%);border-top-color:#b58a92}
+#game[data-field=garden] .battle-deck{outline-color:#a67b81}
+#game[data-field=garden] .battle-dock .counter-windup{color:#6f3d59;font-weight:850}
+.garden-progress{display:flex;align-items:center;gap:10px;margin:0 0 7px;color:#69434e;font-size:.77rem;font-weight:850}
+.garden-progress [data-garden-count]{min-width:3.4em;font-variant-numeric:tabular-nums}
+.garden-buds{display:flex;flex-wrap:wrap;gap:clamp(3px,1vw,8px)}
+.garden-buds i{width:10px;height:10px;border:1px solid #94746f;border-radius:65% 35% 58% 44%;background:#cbb9a4;transform:rotate(-28deg)}
+.garden-buds i.lit{background:#cd7798;border-color:#9d446d;box-shadow:inset 1px 1px #ffe0bf}
 @media(min-width:840px) and (min-height:715px){
   #game[data-field=forest] .battle-deck{padding-block:22px}
   #game[data-field=forest] .battle-dock .answer{min-height:64px}

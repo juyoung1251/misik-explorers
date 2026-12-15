@@ -6,6 +6,7 @@ import { buildRiverGorge } from "./river-gorge.mjs";
 import { forgeCourt } from "./forge-court.mjs";
 import { dock, dockHeight, pierBed, pierCourt } from "./pier-court.mjs";
 import { marketCourt } from "./market-court.mjs";
+import { blossomTree, gardenCourt } from "./garden-court.mjs";
 
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
@@ -255,10 +256,12 @@ export function outdoor(root,field,art) {
   const kiln=field.id==="forge"?forgeCourt(root,(x,z)=>heightAt(field,x,z),field.boss):null;
   const harbor=field.id==="pier"?pierCourt(root,(x,z)=>groundAt(field,x,z)):null;
   const lanternMarket=field.id==="market"?marketCourt(root,(x,z)=>heightAt(field,x,z)):null;
+  const flowerCourt=field.id==="garden"?gardenCourt(root,(x,z)=>heightAt(field,x,z),field.boss,field.sealCount):null;
   if(gorge)waterClocks.push(gorge.time);
   if(kiln)waterClocks.push(kiln.time);
   if(harbor)waterClocks.push(harbor.time);
   if(lanternMarket)waterClocks.push(lanternMarket.time);
+  if(flowerCourt)waterClocks.push(flowerCourt.time);
   earth(root,field,art);
   for(let i=0;i<32&&!art.night&&!harbor;i++) {
     const x=-72+i*4.8+rand()*3;
@@ -277,6 +280,7 @@ export function outdoor(root,field,art) {
     if(trailDistance(field,x,z)<2.33 || (kiln&&Math.hypot((x-field.boss.x)*.81,(z-field.boss.z)*.91)<4.87)
       || (harbor&&(x>6.9||z<-17.7||x>dock.left&&x<dock.right&&z>dock.far&&z<dock.near))
       || (lanternMarket&&Math.abs(x)<4.8&&z<-3.5)
+      || (flowerCourt&&Math.hypot(x*.75,(z-field.boss.z)*1.12)<4.76)
       || (field.id==="observatory"&&Math.abs(x)<9.1&&z<-16)
       || field.props.some(([kind,px,pz,w,d])=>kind==="pond"&&Math.abs(x-px)<w*.53&&Math.abs(z-pz)<d*.53)) continue;
     const y=heightAt(field,x,z);
@@ -287,6 +291,7 @@ export function outdoor(root,field,art) {
     const z=14-rand()*38,x=(rand()-.5)*5.6;
     if(rand()<.45 || (field.tier && trailDistance(field,x,z)>3.3)) continue;
     if(harbor&&(z<-17.7||z>dock.far&&z<dock.near))continue;
+    if(flowerCourt&&Math.hypot(x*.75,(z-field.boss.z)*1.12)<4.76)continue;
     const y=heightAt(field,x,z),c=rand();
     add("pebble",x,y-.022,z,.17+c*.35,.075+c*.064,.16+c*.36,art.stone,{turn:rand()*TAU,shadow:false});
   }
@@ -297,8 +302,11 @@ export function outdoor(root,field,art) {
         architecture(add,field,art,x,z,kind);
         obstacles.push([x,base+.15,z,1.86,1.64,2.67]);
         break;
-      case "tree":case "blossom":
-        tree(add,field,art,x,z,3.8+rand()*1.6,kind==="blossom"?"#d98fae":field.trees,"oak",rand()*TAU);
+      case "tree":
+        tree(add,field,art,x,z,3.8+rand()*1.6,field.trees,"oak",rand()*TAU);
+        break;
+      case "blossom":
+        blossomTree(add,(px,pz)=>heightAt(field,px,pz),x,z,3.6+rand()*1.35,rand()*TAU,rand);
         break;
       case "grove":
         if(gorge)break;
@@ -399,19 +407,6 @@ export function outdoor(root,field,art) {
       add("disk",x,.35+h,z,.48,.092,.47,"#66504b",{finish:"stone"});
       add("bowl",x,.415+h,z,.54,.091,.54,"#95694e",{finish:"stone"});
     }
-  } else if(field.id==="garden") {
-    for(let i=0;i<10;i++) {
-      const a=i*TAU/10;
-      petals(add,field,Math.cos(a)*4.72,-12+Math.sin(a)*3.3,rand,i%2?"#eba1a7":"#edd093",8);
-    }
-    for(const side of [-1,1]) for(let i=0;i<5;i++) {
-      const x=side*(3.43+i*.57),z=-17.8-i*.65,s=.58+rand()*.34;
-      petals(add,field,x,z,rand,i%2?"#eeafc4":"#f3c69e",19);
-      const y=heightAt(field,x,z);
-      add("disk",x,y+.06,z,s,.19,s,"#8b8178",{finish:"stone"});
-      add("trunk",x,y+.23,z,s*.62,.43,s*.62,"#b0a296",{finish:"stone"});
-      if(i%2===0)tree(add,field,art,x+side*.94,z-.66,4.32+rand()*1.47,i%3?"#d494b4":"#bc7c9c","oak",rand()*TAU);
-    }
   } else if(field.id==="forge") {
     for(const vent of field.steam) {
       add("box",0,heightAt(field,0,vent.z)+.025,vent.z,4.51,.10,.61,"#686461",{finish:"metal"});
@@ -436,7 +431,8 @@ export function outdoor(root,field,art) {
     for(const x of [-10.6,10.6]) lamp(add,field,art,x,-.39);
   }
   batch.flush();
-  return { waterClocks, obstacles, landmarks, update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update };
+  return { waterClocks, obstacles, landmarks, update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update??flowerCourt?.update,
+    get gardenBlooms(){return flowerCourt?.blooms;} };
 }
 
 export function palace(root,layout,art,arena) {

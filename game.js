@@ -213,6 +213,20 @@ function finishImpactHealth() {
       windup.classList.remove("counter-windup");
       delete windup.dataset.counterWindup;
     }
+    if(fx.effect==="gardenBloom"&&state.battle.garden) {
+      const progress=gameRoot.querySelector("[data-garden-progress]");
+      const result=gameRoot.querySelector("[data-garden-result]");
+      if(progress) {
+        const count=state.battle.seal;
+        progress.setAttribute("aria-valuenow",count);
+        progress.querySelector("[data-garden-count]").textContent=`${count} / ${MENU_SEALS.length}`;
+        progress.querySelectorAll(".garden-buds i").forEach((bud,index)=>bud.classList.toggle("lit",index<count));
+      }
+      if(result) {
+        result.textContent=state.battle.log;
+        delete result.dataset.gardenResult;
+      }
+    }
   }
 }
 
@@ -237,7 +251,8 @@ function createSoundtrack() {
   const notes = {
     encounter: [392, 523.25, 659.25], hit: [212, 130], water: [470, 620, 730],
     double: [400, 590], ember: [178, 260, 119], forgeSlam: [114, 168], tideSweep: [208, 316],
-    lanternGust: [587.33, 440, 739.99], springStep: [180, 392], heal: [523, 659, 784],
+    lanternGust: [587.33, 440, 739.99], springStep: [180, 392], petalGale: [392, 587, 523],
+    gardenBloom: [329.63, 493.88, 659.25], heal: [523, 659, 784],
     recruit: [523, 659, 880], break: [311, 493, 587], shield: [160, 233],
     miss: [330, 247], win: [392, 493, 587, 784],
     sealPulse: [196, 587.33, 783.99, 1174.66], sealFinal: [233.08, 349.23, 523.25, 698.46, 1046.5],
@@ -302,7 +317,7 @@ function createSoundtrack() {
     if(!audio||!state.sound||audio.state!=="running"||document.hidden||!impact)return;
     const accents={
       water:[660,2870,196],double:[910,3210,226],ember:[248,1460,102],forgeSlam:[186,2190,77],tideSweep:[360,2510,112],lanternGust:[530,3010,147],
-      springStep:[390,2240,92],
+      springStep:[390,2240,92],petalGale:[640,2710,176],gardenBloom:[720,2670,220],
       break:[690,2670,160],sealPulse:[524,2412,142],glassFall:[1230,3410,130],
       inkWave:[202,1100,83],ivoryArc:[529,1884,151],hit:[232,1050,118]
     };
@@ -1071,7 +1086,10 @@ function loop(now) {
     time, dt, interval, player,
     cameraYaw, friend: state.active ? { ...companion, key: state.active, level: companionLevel(state.crew[state.active].xp) } : null,
     intro: panelMode === "intro", story: sceneStory?.kind, battle: state.battle, fx, wild: fauna, flags: state.flags,
-    steamActive: steamActive(), lowTide: lowTide(), gustActive: gustActive(), routeStep: routeProgress(field,state.flags), footprints, still: motionPreference.matches
+    steamActive: steamActive(), lowTide: lowTide(), gustActive: gustActive(), routeStep: routeProgress(field,state.flags),
+    gardenSeals: state.battle?.garden ? shownGardenSeals(state.battle,fx?.effect==="gardenBloom"&&fx.healthRemaining>0)
+      : state.cleared.includes("garden") ? MENU_SEALS.length : 0,
+    footprints, still: motionPreference.matches
   });
   requestAnimationFrame(loop);
 }
