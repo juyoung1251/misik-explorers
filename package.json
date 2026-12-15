@@ -1,1 +1,13 @@
-ewogICJuYW1lIjogIm1pc2lrLWV4cGxvcmVycyIsCiAgInZlcnNpb24iOiAiMS4xMS4wIiwKICAicHJpdmF0ZSI6IHRydWUsCiAgImxpY2Vuc2UiOiAiTUlUIiwKICAic2NyaXB0cyI6IHsKICAgICJidWlsZCI6ICJub2RlIHRvb2xzL2J1aWxkLm1qcyIsCiAgICAicGFja2FnZSI6ICJub2RlIHRvb2xzL3JlbGVhc2UubWpzIiwKICAgICJkZXBsb3kiOiAid3JhbmdsZXIgZGVwbG95IgogIH0sCiAgImRlcGVuZGVuY2llcyI6IHsgInRocmVlIjogIjAuMTgwLjAiIH0sCiAgImRldkRlcGVuZGVuY2llcyI6IHsgImVzYnVpbGQiOiAiMC4yNS4xMiIsICJ3cmFuZ2xlciI6ICI0LjUwLjAiIH0KfQo=
+{
+  "name": "misik-explorers",
+  "version": "1.11.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "package": "node tools/release.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": { "three": "0.180.0" },
+  "devDependencies": { "esbuild": "0.25.12", "wrangler": "4.50.0" }
+}

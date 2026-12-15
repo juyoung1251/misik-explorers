@@ -1,1 +1,89 @@
-aW1wb3J0ICogYXMgVCBmcm9tICJ0aHJlZSI7CmltcG9ydCB7IFBJLCBUQVUsIGJsZW5kLCBjbGFtcCwgc21vb3RoIH0gZnJvbSAiLi92aXN1YWwubWpzIjsKCmNvbnN0IHRoaWdoPS4yOTQsc2hpbj0uMjk2LGFua2xlSGVpZ2h0PS4yMzA7CmNvbnN0IGRvd249bmV3IFQuVmVjdG9yMygwLC0xLDApOwpjb25zdCBzdHJhaWdodEFoZWFkPW5ldyBULlZlY3RvcjMoMCwwLC0xKTsKCmV4cG9ydCBmdW5jdGlvbiBncm91bmRlZExlZ3MobGVncykgewogIGNvbnN0IGZvb3R3b3JrPWxlZ3MubWFwKCgpPT4oe3BvaW50Om5ldyBULlZlY3RvcjMoKSxsYXVuY2g6bmV3IFQuVmVjdG9yMygpLGxhbmQ6bmV3IFQuVmVjdG9yMygpLHN3aW5nOmZhbHNlfSkpOwogIGNvbnN0IGhpcD1uZXcgVC5WZWN0b3IzKCksdGFyZ2V0PW5ldyBULlZlY3RvcjMoKSxheGlzPW5ldyBULlZlY3RvcjMoKSxiZW5kPW5ldyBULlZlY3RvcjMoKSxwaXZvdD1uZXcgVC5WZWN0b3IzKCksYWltPW5ldyBULlZlY3RvcjMoKTsKICBsZXQgcHJpb3JYPTAscHJpb3JaPTAsaW5pdGlhbGl6ZWQ9ZmFsc2UsdHJhdmVsUGhhc2U9MDsKCiAgZnVuY3Rpb24gYWltU2VnbWVudChzZWdtZW50LGZyb20sdG8pIHsKICAgIHNlZ21lbnQucG9zaXRpb24uY29weShmcm9tKTsKICAgIHNlZ21lbnQucXVhdGVybmlvbi5zZXRGcm9tVW5pdFZlY3RvcnMoZG93bixhaW0uc3ViVmVjdG9ycyh0byxmcm9tKS5ub3JtYWxpemUoKSk7CiAgfQoKICBmdW5jdGlvbiBkcml2ZSh7eCx5LHosdHVybixydW4sbW90aW9uLHN0aWxsLHJlYWR5LGNvbW1hbmQsYnJhY2UsZHQsYm9keSx0ZXJyYWluLG9uUGxhbnR9KSB7CiAgICBjb25zdCBkeD14LXByaW9yWCxkej16LXByaW9yWixkaXN0YW5jZT1NYXRoLmh5cG90KGR4LGR6KTsKICAgIGNvbnN0IHJlc2V0PSFpbml0aWFsaXplZHx8ZGlzdGFuY2U+MS40MDsKICAgIGNvbnN0IG1vdmluZz0hcmVhZHkmJiFzdGlsbCYmIXJlc2V0JiZkaXN0YW5jZT4uMDAxNSYmbW90aW9uPi4wNTsKICAgIGNvbnN0IHN0cmlkZT1ydW4/MS4zODouODY7CiAgICBjb25zdCBzdGFuY2U9cnVuPy41MjouNjE7CiAgICBjb25zdCBwcmV2aW91cz10cmF2ZWxQaGFzZTsKICAgIGlmKG1vdmluZyl0cmF2ZWxQaGFzZT0odHJhdmVsUGhhc2UrZGlzdGFuY2Uvc3RyaWRlKSUxOwogICAgZWxzZSBpZihyZXNldCl0cmF2ZWxQaGFzZT0wOwogICAgY29uc3QgY3Q9TWF0aC5jb3ModHVybiksc3Q9TWF0aC5zaW4odHVybik7CiAgICBjb25zdCBmb3J3YXJkWD0tc3QsZm9yd2FyZFo9LWN0OwogICAgY29uc3QgaGVhZGluZz1tb3Zpbmc/TWF0aC5hdGFuMigtZHgsLWR6KTp0dXJuOwoKICAgIGZvcihsZXQgaT0wO2k8bGVncy5sZW5ndGg7aSsrKSB7CiAgICAgIGNvbnN0IGxlZz1sZWdzW2ldLHN0YXRlPWZvb3R3b3JrW2ldLHNpZGU9aT09PTA/LTE6MTsKICAgICAgY29uc3QgcGhhc2U9KHRyYXZlbFBoYXNlK2kqLjUwKSUxLG9sZFBoYXNlPShwcmV2aW91cytpKi41MCklMTsKICAgICAgY29uc3Qgd2lkdGg9c2lkZSoocmVhZHk/LjI0NzouMTY4KSxsZW5ndGg9cmVhZHk/KGk9PT0wPy0uMTgxOiAuMTM4KStjb21tYW5kKi4wMzktYnJhY2UqLjA2OjA7CiAgICAgIGNvbnN0IHJlc3RYPXgrY3Qqd2lkdGgrZm9yd2FyZFgqbGVuZ3RoLHJlc3RaPXotc3Qqd2lkdGgrZm9yd2FyZFoqbGVuZ3RoOwogICAgICBjb25zdCBzd2luZz1tb3ZpbmcmJnBoYXNlPj1zdGFuY2U7CiAgICAgIGNvbnN0IHByb2dyZXNzZWQ9c3dpbmc/KHBoYXNlLXN0YW5jZSkvKDEtc3RhbmNlKTowOwogICAgICBsZXQgdG9lPTA7CiAgICAgIGlmKHJlc2V0fHxzdGlsbHx8cmVhZHkpIHsKICAgICAgICBzdGF0ZS5wb2ludC5zZXQocmVzdFgsMCxyZXN0Wik7CiAgICAgICAgc3RhdGUuc3dpbmc9ZmFsc2U7CiAgICAgIH0gZWxzZSBpZihzd2luZykgewogICAgICAgIGlmKCFzdGF0ZS5zd2luZ3x8cGhhc2U8b2xkUGhhc2UpewogICAgICAgICAgc3RhdGUubGF1bmNoLmNvcHkoc3RhdGUucG9pbnQpOwogICAgICAgICAgY29uc3QgbGVhZD1zdHJpZGUqKCgxLXN0YW5jZSkqKDEtcHJvZ3Jlc3NlZCkrc3RhbmNlKi40Nik7CiAgICAgICAgICBzdGF0ZS5sYW5kLnNldChyZXN0WC1NYXRoLnNpbihoZWFkaW5nKSpsZWFkLDAscmVzdFotTWF0aC5jb3MoaGVhZGluZykqbGVhZCk7CiAgICAgICAgfQogICAgICAgIGNvbnN0IGFkdmFuY2U9c21vb3RoKDAsMSxwcm9ncmVzc2VkKTsKICAgICAgICBzdGF0ZS5wb2ludC5sZXJwVmVjdG9ycyhzdGF0ZS5sYXVuY2gsc3RhdGUubGFuZCxhZHZhbmNlKTsKICAgICAgICB0b2U9LjE5Kk1hdGguc2luKHByb2dyZXNzZWQqVEFVKS0uMDkqTWF0aC5zaW4ocHJvZ3Jlc3NlZCpQSSk7CiAgICAgIH0gZWxzZSBpZihtb3ZpbmcpIHsKICAgICAgICBpZihzdGF0ZS5zd2luZykgewogICAgICAgICAgc3RhdGUucG9pbnQuY29weShzdGF0ZS5sYW5kKTsKICAgICAgICAgIG9uUGxhbnQ/LihzdGF0ZS5wb2ludC54LHN0YXRlLnBvaW50LnosdHVybik7CiAgICAgICAgfQogICAgICAgIGlmKE1hdGguaHlwb3Qoc3RhdGUucG9pbnQueC1yZXN0WCxzdGF0ZS5wb2ludC56LXJlc3RaKT5zdHJpZGUqLjU0KXsKICAgICAgICAgIHN0YXRlLnBvaW50Lng9YmxlbmQoc3RhdGUucG9pbnQueCxyZXN0WCwuMzUpOwogICAgICAgICAgc3RhdGUucG9pbnQuej1ibGVuZChzdGF0ZS5wb2ludC56LHJlc3RaLC4zNSk7CiAgICAgICAgfQogICAgICB9IGVsc2UgewogICAgICAgIHN0YXRlLnBvaW50Lng9YmxlbmQoc3RhdGUucG9pbnQueCxyZXN0WCxNYXRoLm1pbigxLGR0KjEyKSk7CiAgICAgICAgc3RhdGUucG9pbnQuej1ibGVuZChzdGF0ZS5wb2ludC56LHJlc3RaLE1hdGgubWluKDEsZHQqMTIpKTsKICAgICAgfQogICAgICBzdGF0ZS5zd2luZz1zd2luZzsKICAgICAgY29uc3QgbGlmdD1zd2luZz9NYXRoLnNpbihwcm9ncmVzc2VkKlBJKSoqMS4xMCoocnVuPy4xODM6LjExOCk6MDsKICAgICAgY29uc3QgZ3JvdW5kPXRlcnJhaW4/dGVycmFpbihzdGF0ZS5wb2ludC54LHN0YXRlLnBvaW50LnopOnk7CiAgICAgIGNvbnN0IHNpZGVYPXN0YXRlLnBvaW50LngteCxzaWRlWj1zdGF0ZS5wb2ludC56LXo7CiAgICAgIHRhcmdldC5zZXQoY3Qqc2lkZVgtc3Qqc2lkZVosZ3JvdW5kLXkrYW5rbGVIZWlnaHQrbGlmdCxzdCpzaWRlWCtjdCpzaWRlWik7CiAgICAgIGhpcC5zZXQoc2lkZSouMTc1LC43NTAsLjAyNCkuYXBwbHlFdWxlcihib2R5LnJvdGF0aW9uKS5hZGQoYm9keS5wb3NpdGlvbik7CiAgICAgIGF4aXMuc3ViVmVjdG9ycyh0YXJnZXQsaGlwKTsKICAgICAgY29uc3Qgc3Bhbj1jbGFtcChheGlzLmxlbmd0aCgpLC4wNzAsdGhpZ2grc2hpbi0uMDAyKTsKICAgICAgaWYoYXhpcy5sZW5ndGhTcSgpPC4wMDAwMSlheGlzLmNvcHkoZG93bik7CiAgICAgIGF4aXMubm9ybWFsaXplKCk7CiAgICAgIGNvbnN0IGFsb25nPSh0aGlnaCp0aGlnaCtzcGFuKnNwYW4tc2hpbipzaGluKS8oMipzcGFuKTsKICAgICAgY29uc3Qga25lZURlcHRoPU1hdGguc3FydChNYXRoLm1heCgwLHRoaWdoKnRoaWdoLWFsb25nKmFsb25nKSk7CiAgICAgIGJlbmQuY29weShzdHJhaWdodEFoZWFkKS5hZGRTY2FsZWRWZWN0b3IoYXhpcywtc3RyYWlnaHRBaGVhZC5kb3QoYXhpcykpLm5vcm1hbGl6ZSgpOwogICAgICBwaXZvdC5jb3B5KGhpcCkuYWRkU2NhbGVkVmVjdG9yKGF4aXMsYWxvbmcpLmFkZFNjYWxlZFZlY3RvcihiZW5kLGtuZWVEZXB0aCk7CiAgICAgIHRhcmdldC5jb3B5KGhpcCkuYWRkU2NhbGVkVmVjdG9yKGF4aXMsc3Bhbik7CiAgICAgIGFpbVNlZ21lbnQobGVnLnVwcGVyLGhpcCxwaXZvdCk7CiAgICAgIGFpbVNlZ21lbnQobGVnLmxvd2VyLHBpdm90LHRhcmdldCk7CiAgICAgIGxlZy5hbmtsZS5wb3NpdGlvbi5jb3B5KHRhcmdldCk7CiAgICAgIGxlZy5hbmtsZS5yb3RhdGlvbi5zZXQodG9lLHNpZGUqKHJlYWR5Py4xNzouMDg1KSwwKTsKICAgIH0KICAgIHByaW9yWD14O3ByaW9yWj16O2luaXRpYWxpemVkPXRydWU7CiAgICByZXR1cm4gdHJhdmVsUGhhc2UqVEFVOwogIH0KCiAgcmV0dXJuIHtkcml2ZX07Cn0K
+import * as T from "three";
+import { PI, TAU, blend, clamp, smooth } from "./visual.mjs";
+
+const thigh=.294,shin=.296,ankleHeight=.230;
+const down=new T.Vector3(0,-1,0);
+const straightAhead=new T.Vector3(0,0,-1);
+
+export function groundedLegs(legs) {
+  const footwork=legs.map(()=>({point:new T.Vector3(),launch:new T.Vector3(),land:new T.Vector3(),swing:false}));
+  const hip=new T.Vector3(),target=new T.Vector3(),axis=new T.Vector3(),bend=new T.Vector3(),pivot=new T.Vector3(),aim=new T.Vector3();
+  let priorX=0,priorZ=0,initialized=false,travelPhase=0;
+
+  function aimSegment(segment,from,to) {
+    segment.position.copy(from);
+    segment.quaternion.setFromUnitVectors(down,aim.subVectors(to,from).normalize());
+  }
+
+  function drive({x,y,z,turn,run,motion,still,ready,command,brace,dt,body,terrain,onPlant}) {
+    const dx=x-priorX,dz=z-priorZ,distance=Math.hypot(dx,dz);
+    const reset=!initialized||distance>1.40;
+    const moving=!ready&&!still&&!reset&&distance>.0015&&motion>.05;
+    const stride=run?1.38:.86;
+    const stance=run?.52:.61;
+    const previous=travelPhase;
+    if(moving)travelPhase=(travelPhase+distance/stride)%1;
+    else if(reset)travelPhase=0;
+    const ct=Math.cos(turn),st=Math.sin(turn);
+    const forwardX=-st,forwardZ=-ct;
+    const heading=moving?Math.atan2(-dx,-dz):turn;
+
+    for(let i=0;i<legs.length;i++) {
+      const leg=legs[i],state=footwork[i],side=i===0?-1:1;
+      const phase=(travelPhase+i*.50)%1,oldPhase=(previous+i*.50)%1;
+      const width=side*(ready?.247:.168),length=ready?(i===0?-.181: .138)+command*.039-brace*.06:0;
+      const restX=x+ct*width+forwardX*length,restZ=z-st*width+forwardZ*length;
+      const swing=moving&&phase>=stance;
+      const progressed=swing?(phase-stance)/(1-stance):0;
+      let toe=0;
+      if(reset||still||ready) {
+        state.point.set(restX,0,restZ);
+        state.swing=false;
+      } else if(swing) {
+        if(!state.swing||phase<oldPhase){
+          state.launch.copy(state.point);
+          const lead=stride*((1-stance)*(1-progressed)+stance*.46);
+          state.land.set(restX-Math.sin(heading)*lead,0,restZ-Math.cos(heading)*lead);
+        }
+        const advance=smooth(0,1,progressed);
+        state.point.lerpVectors(state.launch,state.land,advance);
+        toe=.19*Math.sin(progressed*TAU)-.09*Math.sin(progressed*PI);
+      } else if(moving) {
+        if(state.swing) {
+          state.point.copy(state.land);
+          onPlant?.(state.point.x,state.point.z,turn);
+        }
+        if(Math.hypot(state.point.x-restX,state.point.z-restZ)>stride*.54){
+          state.point.x=blend(state.point.x,restX,.35);
+          state.point.z=blend(state.point.z,restZ,.35);
+        }
+      } else {
+        state.point.x=blend(state.point.x,restX,Math.min(1,dt*12));
+        state.point.z=blend(state.point.z,restZ,Math.min(1,dt*12));
+      }
+      state.swing=swing;
+      const lift=swing?Math.sin(progressed*PI)**1.10*(run?.183:.118):0;
+      const ground=terrain?terrain(state.point.x,state.point.z):y;
+      const sideX=state.point.x-x,sideZ=state.point.z-z;
+      target.set(ct*sideX-st*sideZ,ground-y+ankleHeight+lift,st*sideX+ct*sideZ);
+      hip.set(side*.175,.750,.024).applyEuler(body.rotation).add(body.position);
+      axis.subVectors(target,hip);
+      const span=clamp(axis.length(),.070,thigh+shin-.002);
+      if(axis.lengthSq()<.00001)axis.copy(down);
+      axis.normalize();
+      const along=(thigh*thigh+span*span-shin*shin)/(2*span);
+      const kneeDepth=Math.sqrt(Math.max(0,thigh*thigh-along*along));
+      bend.copy(straightAhead).addScaledVector(axis,-straightAhead.dot(axis)).normalize();
+      pivot.copy(hip).addScaledVector(axis,along).addScaledVector(bend,kneeDepth);
+      target.copy(hip).addScaledVector(axis,span);
+      aimSegment(leg.upper,hip,pivot);
+      aimSegment(leg.lower,pivot,target);
+      leg.ankle.position.copy(target);
+      leg.ankle.rotation.set(toe,side*(ready?.17:.085),0);
+    }
+    priorX=x;priorZ=z;initialized=true;
+    return travelPhase*TAU;
+  }
+
+  return {drive};
+}
