@@ -555,7 +555,11 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 #game[data-field=forge] .battle-dock :is(.answer:not(.static),.move:not(:disabled)):hover{background:#754e40}
 #game[data-field=forge] .battle-dock .answer.correct{background:#385948}
 #game[data-field=forge] .battle-dock .answer.wrong{background:#714641}
-#game[data-field=forge] .battle-dock .forge-windup{color:#703b2a;font-weight:850}
+#game[data-field=forge] .battle-dock .counter-windup{color:#703b2a;font-weight:850}
+#game[data-field=pier] .duel-location,#game[data-field=pier] .duel-tech{background:#164852;border-color:#99b5a5}
+#game[data-field=pier] .battle-dock{background:radial-gradient(ellipse at 50% -10%,#305461,#1a303f 75%);border-top-color:#86a6ab}
+#game[data-field=pier] .battle-deck{outline-color:#90a797}
+#game[data-field=pier] .battle-dock .counter-windup{color:#214f59;font-weight:850}
 @media(min-width:840px) and (min-height:715px){
   #game[data-field=forest] .battle-deck{padding-block:22px}
   #game[data-field=forest] .battle-dock .answer{min-height:64px}

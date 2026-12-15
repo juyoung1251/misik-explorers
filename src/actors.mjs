@@ -421,6 +421,25 @@ export function creature(key,spec) {
         thumb.rotation.z=side*(.40+charge*.52-swing*.79+(still?0:.055*Math.sin(time*4.3+i)));
       }
     }
+    if(groups.tidalFins) {
+      const preparing=element==="tideSweep"?charge:0;
+      const cast=element==="tideSweep"?strike:0;
+      const sway=still?0:Math.sin(time*2.75)*.046;
+      for(const {fin,side,rest} of groups.tidalFins)fin.rotation.z=rest+side*(preparing*.35-cast*.29+hurt*.14+sway);
+      if(element==="tideSweep") {
+        body.position.y-=preparing*.096;
+        body.rotation.x+=preparing*.18-cast*.33;
+        groups.head.rotation.x+=preparing*.17-cast*.17;
+        for(const {arm,palm,thumb,side} of groups.pincers) {
+          arm.rotation.x+=preparing*.78-cast*.34;
+          arm.rotation.y+=side*(preparing*.78-cast*.63);
+          arm.rotation.z+=side*(preparing*.17+cast*.42);
+          palm.rotation.x+=preparing*.48-cast*.29;
+          palm.rotation.z+=side*(preparing*.41-cast*.43);
+          thumb.rotation.z+=side*(preparing*.22-cast*.18);
+        }
+      }
+    }
     if(groups.heat){
       const rush=element==="ember"?strike:0;
       const tuck=element==="ember"?charge:0;
@@ -476,6 +495,7 @@ export function creature(key,spec) {
   }
   function attackAnchors(element,out) {
     if(element==="double"&&groups.pincers)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
+    if(element==="tideSweep"&&groups.tidalFins)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if(element==="ember"&&groups.emberTip)return [groups.emberTip.getWorldPosition(out).toArray()];
     if(element==="forgeSlam"&&groups.forge)return groups.forge.hammers.map(({tip})=>tip.getWorldPosition(out).toArray());
     return null;

@@ -6,6 +6,7 @@ const styles={
   double: { contact:.385, follow:.59, duration:1.18, tint:"#aeeb77", core:"#f0ffd6", rim:"#3b9359", weight:.87 },
   ember: { contact:.53, duration:1.28, tint:"#ff9b4a", core:"#ffedb6", rim:"#bf3c36", weight:1.24 },
   forgeSlam: { contact:.56, duration:1.32, tint:"#f4ad62", core:"#ffe5b9", rim:"#ae5839", weight:1.15 },
+  tideSweep: { contact:.62, duration:1.36, tint:"#8cdeec", core:"#e8fbf7", rim:"#328ea8", weight:1.06 },
   hit: { contact:.33, duration:.94, tint:"#e5c6a0", core:"#fff4d7", rim:"#a66c48", weight:.69 },
   break: { contact:.40, duration:1.10, tint:"#f5d07e", core:"#ffefce", rim:"#b88957", weight:1.0 },
   sealPulse: { contact:.40, duration:1.18, tint:"#e4cea2", core:"#fff4db", rim:"#9778c7", weight:1.08 },
@@ -24,6 +25,7 @@ const movements={
   double:{step:.77,rise:.31,twist:.84,withdraw:.21,orbit:.55},
   ember:{step:1.42,rise:.49,twist:.34,withdraw:.36,orbit:.49},
   forgeSlam:{step:1.84,rise:.04,twist:.11,withdraw:.16,orbit:.32},
+  tideSweep:{step:.78,rise:.05,twist:.53,withdraw:.24,orbit:.40},
   hit:{step:.95,rise:.19,twist:.28,withdraw:.14,orbit:.22},
   break:{step:.86,rise:.28,twist:.38,withdraw:.15,orbit:.33}
 };
@@ -55,8 +57,9 @@ export function combatPose(fx,time,still) {
   const flinch=Math.max(beat(age,style.contact,style.contact+.14),style.follow?beat(age,style.follow,style.follow+.13)*.79:0);
   const back=style.follow??style.contact;
   const counterweight=beat(age,back+.105,back+.415);
-  const forge=element==="forgeSlam";
-  const charge=forge?smooth(.036,.27,age)*(1-smooth(.34,style.contact,age)):beat(age,.001,style.contact*.73);
+  const forge=element==="forgeSlam",tide=element==="tideSweep";
+  const charge=forge?smooth(.036,.27,age)*(1-smooth(.34,style.contact,age)):
+    tide?smooth(.043,.245,age)*(1-smooth(.28,.51,age)):beat(age,.001,style.contact*.73);
   const surge=(smooth(style.contact*.40,style.contact*.92,age)-smooth(style.contact+.06,style.duration-.06,age));
   const aim=smooth(.015,style.contact*.73,age)*(1-smooth(style.contact+.04,style.contact+.49,age));
   const followThrough=smooth(style.contact-.025,style.contact+.09,age)*(1-smooth(style.contact+.15,style.duration-.07,age));
@@ -66,8 +69,10 @@ export function combatPose(fx,time,still) {
   const ember=element==="ember";
   const landing=ember||forge?beat(age,style.contact-.028,style.contact+.22):0;
   const advance=forge?smooth(.32,style.contact,age)*(1-smooth(.68,1.29,age)):
+    tide?smooth(.28,.48,age)*(1-smooth(.57,1.18,age)):
     ember?smooth(.15,style.contact,age)*(1-smooth(style.contact+.11,style.duration-.06,age)):surge;
-  const strike=forge?smooth(.36,style.contact,age)*(1-smooth(.62,1.04,age)):Math.max(surge*.83,secondCut*.91);
+  const strike=forge?smooth(.36,style.contact,age)*(1-smooth(.62,1.04,age)):
+    tide?smooth(.33,.47,age)*(1-smooth(.53,.99,age)):Math.max(surge*.83,secondCut*.91);
   const forward=self?0:(advance*motion.step-charge*motion.withdraw+secondCut*.19)*power;
   return {
     live:true,age,element,charge,forward,
@@ -454,6 +459,60 @@ function wardSplinters(parent) {
   };
 }
 
+function tideCrest(parent) {
+  const width=32,ridge=13;
+  const geometry=new T.BufferGeometry(),uv=[],index=[];
+  const position=new T.BufferAttribute(new Float32Array(width*ridge*3),3).setUsage(T.DynamicDrawUsage);
+  for(let i=0;i<width;i++)for(let j=0;j<ridge;j++) {
+    uv.push(i/(width-1),j/(ridge-1));
+    const k=i*ridge+j;
+    if(i+1<width&&j+1<ridge)index.push(k,k+1,k+ridge,k+1,k+ridge+1,k+ridge);
+  }
+  geometry.setAttribute("position",position);geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geometry.setIndex(index);
+  const material=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,toneMapped:false,
+    uniforms:{clock:{value:0},strength:{value:0}},
+    vertexShader:`varying vec2 uvCrest;varying vec3 viewPoint;
+      void main(){uvCrest=uv;vec4 v=modelViewMatrix*vec4(position,1.);viewPoint=v.xyz;gl_Position=projectionMatrix*v;}`,
+    fragmentShader:`varying vec2 uvCrest;varying vec3 viewPoint;uniform float clock,strength;
+      void main(){
+        float u=uvCrest.x,v=uvCrest.y;
+        vec3 n=normalize(cross(dFdx(viewPoint),dFdy(viewPoint)));
+        float facing=clamp(abs(dot(n,normalize(-viewPoint))),0.,1.);
+        float current=sin(u*39.+v*21.-clock*21.+sin(u*18.-v*16.)*2.1);
+        float glint=pow(max(.0,current),5.)*(.25+.25*cos(v*29.-clock*17.));
+        float ragged=.068*sin(u*71.+clock*9.)+.038*sin(u*115.-clock*8.);
+        float crest=smoothstep(.65,.88,v+ragged);
+        float foam=clamp(crest*(.62+.25*current)+glint,0.,1.);
+        vec3 body=mix(vec3(.018,.15,.28),vec3(.039,.45,.53),.45+current*.19+(1.-facing)*.23);
+        vec3 white=vec3(.70,.91,.93);
+        float edge=smoothstep(0.,.23,u)*(1.-smoothstep(.77,1.,u))*smoothstep(0.,.23,v);
+        gl_FragColor=vec4(mix(body,white,foam),strength*edge*(.75+.23*foam));
+        #include <colorspace_fragment>
+      }`
+  });
+  const mesh=new T.Mesh(geometry,material);mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=6;parent.add(mesh);
+  return {mesh,draw(origin,target,age,contact) {
+    const show=smooth(.315,.405,age)*(1-smooth(contact+.05,contact+.29,age));
+    if(show<.025)return;
+    const progress=smooth(.302,contact+.03,age),spread=.24+1.35*progress;
+    const [sx,sy,sz]=origin,[ex,ey,ez]=target;
+    const length=Math.hypot(ex-sx,ez-sz)||1,dx=(ex-sx)/length,dz=(ez-sz)/length;
+    const x=blend(sx,ex,progress),z=blend(sz,ez,progress),y=blend(sy,ey,progress);
+    for(let i=0;i<width;i++) {
+      const u=i/(width-1),side=(2*u-1)*spread;
+      const crown=Math.sin(u*PI)**.74;
+      for(let j=0;j<ridge;j++) {
+        const v=j/(ridge-1),curl=.49-1.11*Math.sin(v*PI*.96)+v*.19;
+        const wake=(curl-(1-crown)*.27)*(.68+progress*.46);
+        const top=Math.sin(v*PI*.72)*(.58+crown*.94)*(.36+progress*.67)+Math.sin(u*37-age*18)*.12*v*v;
+        position.setXYZ(i*ridge+j,x+dx*wake-dz*side,y+top,z+dz*wake+dx*side);
+      }
+    }
+    position.needsUpdate=true;mesh.visible=true;
+    material.uniforms.clock.value=age;material.uniforms.strength.value=show;
+  }};
+}
+
 function forgeDebris(parent) {
   const cap=46,dustCount=22;
   const sparkMaterial=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
@@ -513,6 +572,7 @@ export function battleSpectacle(parent) {
   const arrows=Array.from({length:4},()=>ribbon(parent));
   const current=currentMesh(parent);
   const splash=waterFan(parent);
+  const breaker=tideCrest(parent);
   const fragments=elementalPieces(parent);
   const brokenWard=wardSplinters(parent);
   const ironDust=forgeDebris(parent);
@@ -529,11 +589,11 @@ export function battleSpectacle(parent) {
   const tower=new T.PointLight("#ffffff",0,7,1.8);
   parent.add(tower);
   const color=new T.Color(),core=new T.Color(),rim=new T.Color(),aim=new T.Vector3();
-  let lastSlam,slamCenter;
+  let lastSlam,slamCenter,lastTide,waveOrigin;
   function clear(){
     for(const arrow of arrows)arrow.mesh.visible=false;
     for(const surface of floor)surface.visible=false;
-    halo.visible=dots.points.visible=current.mesh.visible=splash.mesh.visible=false;
+    halo.visible=dots.points.visible=current.mesh.visible=splash.mesh.visible=breaker.mesh.visible=false;
     fragments.clear();
     brokenWard.clear();
     ironDust.clear();
@@ -545,7 +605,7 @@ export function battleSpectacle(parent) {
     if(!pose.live||!fx)return;
     const {age,element,charge,contact}=pose;
     const style=styles[element]??styles.hit;
-    const liquid=element==="water",leaves=element==="double",fire=element==="ember",slam=element==="forgeSlam";
+    const liquid=element==="water",leaves=element==="double",fire=element==="ember",slam=element==="forgeSlam",tide=element==="tideSweep";
     const flameWake=fire&&sockets?.length;
     const self=["heal","recruit","stanceShift"].includes(element);
     const [sx,sy,sz]=source;
@@ -562,8 +622,32 @@ export function battleSpectacle(parent) {
     if(slam&&lastSlam!==fx){lastSlam=fx;slamCenter=null;}
     if(slam&&after>=0&&!slamCenter)slamCenter=strikeGround??[ex,targetFloor+.040,ez];
     if(slam&&slamCenter&&!still)ironDust.draw(slamCenter,after,-perpendicularZ,perpendicularX,light);
+    if(tide&&lastTide!==fx){lastTide=fx;waveOrigin=null;}
+    if(tide&&!still) {
+      const left=sockets?.[0]??source,right=sockets?.[1]??source;
+      const gathered=[(left[0]+right[0])*.5,(left[1]+right[1])*.5,(left[2]+right[2])*.5];
+      if(age>=.302&&!waveOrigin)waveOrigin=[gathered[0],sourceFloor+.062,gathered[2]];
+      if(waveOrigin)breaker.draw(waveOrigin,[ex,targetFloor+.068,ez],age,first);
+      if(!light)splash.draw(after,ex,Math.min(ey,targetFloor+.96),ez,-perpendicularZ,perpendicularX);
+      if(age<.38)for(let i=0;i<2;i++) {
+        const arrow=arrows[i],from=i?right:left;
+        const strength=smooth(.065,.230,age)*(1-smooth(.31,.38,age));
+        if(strength<.025)continue;
+        for(let j=0;j<waveSteps;j++) {
+          const u=j/(waveSteps-1),arc=Math.sin(u*PI),sway=arc*Math.sin(age*21+u*4+i*PI)*.12;
+          const x=blend(from[0],gathered[0],u)+perpendicularX*sway;
+          const z=blend(from[2],gathered[2],u)+perpendicularZ*sway;
+          const y=blend(from[1],gathered[1],u)+arc*.31,edge=arc*.104;
+          arrow.pos.setXYZ(j*2,x,y-edge,z);
+          arrow.pos.setXYZ(j*2+1,x,y+edge,z);
+        }
+        arrow.pos.needsUpdate=true;arrow.mesh.visible=true;
+        arrow.uniforms.color.value.copy(color);arrow.uniforms.hot.value.copy(core);
+        arrow.uniforms.kind.value=0;arrow.uniforms.drift.value=age;arrow.uniforms.strength.value=strength*.64;
+      }
+    }
     if(!still&&element!=="miss"){
-      fragments.draw(element,age,first,follow,source,[ex,ey,ez],targetFloor,light);
+      fragments.draw(tide?"water":element,age,first,follow,source,[ex,tide?Math.min(ey,targetFloor+.98):ey,ez],targetFloor,light);
       if(element==="break")brokenWard.draw(ex,targetFloor,ez,wardRadius,after,color,light);
       if(liquid&&!light){
         const launch=smooth(.14,first,age),trailing=smooth(.34,first+.285,age);
@@ -588,7 +672,7 @@ export function battleSpectacle(parent) {
           current.mesh.material.uniforms.strength.value=1-smooth(.075,.25,after);
         }
       }
-      const n=slam?0:light?2:liquid?0:flameWake?3:4;
+      const n=slam||tide?0:light?2:liquid?0:flameWake?3:4;
       for(let i=0;i<n;i++) {
         const arrow=arrows[i];
         arrow.uniforms.kind.value=leaves?1:fire?2:0;
@@ -671,7 +755,7 @@ export function battleSpectacle(parent) {
       ring.visible=element!=="miss"&&(after>lag&&progress<1||i===0&&charge>.12&&!still);
       if(!ring.visible)continue;
       const charging=after<0;
-      const width=charging?1.03+charge*.76:.76+progress*(liquid?3.28:slam?4.91:2.95);
+      const width=charging?1.03+charge*.76:.76+progress*(tide?4.16:liquid?3.28:slam?4.91:2.95);
       const floorCenter=slam&&!charging&&slamCenter?slamCenter:charging?[sx,sourceFloor,sz]:[ex,targetFloor,ez];
       ring.position.set(floorCenter[0],floorCenter[1]+.048+i*.012,floorCenter[2]);
       ring.scale.setScalar(width);
@@ -680,7 +764,7 @@ export function battleSpectacle(parent) {
       ring.material.uniforms.offset.value=age*3.2+i*.81;
     }
     const peak=Math.max(contact,style.follow?beat(age,style.follow-.015,style.follow+.18):0);
-    halo.visible=peak>.025&&element!=="miss"&&!still&&!liquid&&!slam;
+    halo.visible=peak>.025&&element!=="miss"&&!still&&!liquid&&!slam&&!tide;
     if(halo.visible) {
       halo.position.set(ex,ey,ez);
       halo.quaternion.copy(camera.quaternion);
@@ -712,7 +796,7 @@ export function battleSpectacle(parent) {
           px=ex+Math.cos(a)*spread;
           py=Math.max(targetFloor+.06,ey+(bounce*t-(bounce+.44)*t*t)*(1.31+w*.69)+(v-.38)*.28);
           pz=ez+Math.sin(a)*spread*.80;
-          alpha=!slam&&local>0&&local<life&&i<(light?25:packetCount)?(1-t)**1.65*(liquid?.22:.88):0;
+          alpha=!slam&&local>0&&local<life&&i<(light?25:packetCount)?(1-t)**1.65*(liquid||tide?.22:.88):0;
           weight=(.48+w*.74)*(1-.56*t);
         }
         dots.position.setXYZ(i,px,py,pz);dots.weight.setX(i,weight);dots.visible.setX(i,alpha);
@@ -724,7 +808,7 @@ export function battleSpectacle(parent) {
       else if(slam&&slamCenter)aim.set(slamCenter[0],slamCenter[1]+.42,slamCenter[2]);
       tower.position.copy(aim);
       tower.color.copy(color);
-      tower.intensity=liquid?peak*(light?5:10)+charge*8:peak*(light?20:leaves?28:flameWake?42:slam?38:74)+charge*(light?9:26);
+      tower.intensity=liquid||tide?peak*(light?5:11)+charge*8:peak*(light?20:leaves?28:flameWake?42:slam?38:74)+charge*(light?9:26);
     }
   }
   return {draw,clear};

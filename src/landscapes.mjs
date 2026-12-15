@@ -4,12 +4,13 @@ import { courtBlend, COURT_FLOOR } from "./observatory.mjs";
 import { forestHeight, forestTextures } from "./dew-forest.mjs";
 import { buildRiverGorge } from "./river-gorge.mjs";
 import { forgeCourt } from "./forge-court.mjs";
+import { dock, dockHeight, pierBed, pierCourt } from "./pier-court.mjs";
 
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
   forest:{sky:"#527789",horizon:"#476d7c",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#b1d8ea",fog:35.0,light:3.36,ambient:1.43},
   forge:{sky:"#855d67",horizon:"#e3ae93",ground:"#986957",stone:"#b59b82",sun:"#ffcf9b",shade:"#beb1ce",fog:56,light:2.85,ambient:1.52},
-  pier:{sky:"#5bafce",horizon:"#ccecf0",ground:"#a2aa69",stone:"#d9bf88",sun:"#fff0d4",shade:"#9bd2ea",fog:77,light:2.75,ambient:1.95},
+  pier:{sky:"#5ba3c9",horizon:"#bddce4",ground:"#8f9b77",stone:"#c2b794",sun:"#ffedcf",shade:"#a6cbe1",fog:73,light:2.87,ambient:1.72},
   market:{sky:"#383760",horizon:"#d78c8c",ground:"#70677b",stone:"#b39b87",sun:"#ffd79d",shade:"#9395da",fog:62,light:1.77,ambient:1.66},
   valley:{sky:"#7193ad",horizon:"#6d8a98",ground:"#728773",stone:"#9faba7",sun:"#ffe7bb",shade:"#a9d0e0",fog:46,light:2.67,ambient:1.71},
   garden:{sky:"#8b83b7",horizon:"#f4c8b4",ground:"#8d9d60",stone:"#d5b18c",sun:"#fce2b7",shade:"#b9b7de",fog:68,light:2.47,ambient:1.94},
@@ -19,7 +20,7 @@ export const ART = {
   observatory:{sky:"#09152e",horizon:"#31516d",ground:"#3a5167",stone:"#718891",sun:"#d6e6ff",shade:"#a2bdff",fog:85,light:1.85,ambient:1.74,grass:["#577b88","#476b78","#55717e","#527a81"],night:true}
 };
 
-export function heightAt(field,x,z) {
+function groundAt(field,x,z) {
   if (field.id==="castle") return 0;
   if (field.id==="forest") return forestHeight(field,x,z);
   const ripple=Math.sin(x*.23)*.20+Math.cos((z+1)*.18+x*.074)*.14;
@@ -27,9 +28,15 @@ export function heightAt(field,x,z) {
   const back=(Math.sin(z*.17+x*.20)*1.12+1.01)*smooth(18,38,-z);
   const rise=field.tier ? smooth(6,27,-z)*(field.id==="ridge"?2.0:field.id==="observatory"?1.15:.48) : 0;
   const elevation=ripple+hill+back+rise;
+  if(field.id==="pier")return pierBed(x,z,elevation);
   if(field.id!=="observatory") return elevation;
   const flat=courtBlend(x,z);
   return elevation*(1-flat)+COURT_FLOOR*flat;
+}
+
+export function heightAt(field,x,z) {
+  const ground=groundAt(field,x,z);
+  return field.id==="pier"?dockHeight(x,z,ground):ground;
 }
 
 function trailDistance(field,x,z) {
@@ -85,7 +92,7 @@ function earth(group, field, art) {
   const shade=new T.Color("#385a52");
   for(let i=0;i<pos.count;i++) {
     const x=pos.getX(i), z=pos.getZ(i);
-    pos.setY(i,heightAt(field,x,z)-.028);
+    pos.setY(i,groundAt(field,x,z)-.028);
     const track=trailDistance(field,x,z);
     const route=1-smooth(1.44,3.13,track);
     const other=field.id==="pier" ? smooth(4,19,x)*.53 : 0;
@@ -245,25 +252,28 @@ export function outdoor(root,field,art) {
   const landmarks=[];
   const gorge=field.id==="valley"?buildRiverGorge(root,(x,z)=>heightAt(field,x,z)):null;
   const kiln=field.id==="forge"?forgeCourt(root,(x,z)=>heightAt(field,x,z),field.boss):null;
+  const harbor=field.id==="pier"?pierCourt(root,(x,z)=>groundAt(field,x,z)):null;
   if(gorge)waterClocks.push(gorge.time);
   if(kiln)waterClocks.push(kiln.time);
+  if(harbor)waterClocks.push(harbor.time);
   earth(root,field,art);
-  for(let i=0;i<32&&!art.night;i++) {
+  for(let i=0;i<32&&!art.night&&!harbor;i++) {
     const x=-72+i*4.8+rand()*3;
     const z=-40-rand()*27,h=6+rand()*16;
-    const tint=field.id==="forge"?"#8a5b5a":field.id==="pier"?"#6f9db3":i%2?"#5d7a77":"#698c85";
+    const tint=field.id==="forge"?"#8a5b5a":i%2?"#5d7a77":"#698c85";
     add("orb",x,h*.09+heightAt(field,x,z)-2.4,z,14+rand()*18,h,13+rand()*9,tint,{turn:rand()*TAU,shadow:false});
   }
   for(let i=0;i<88&&!gorge;i++) {
     const x=(rand()<.5?-1:1)*(16+rand()*31),z=18-rand()*74;
-    if(field.id==="pier"&&x>0 || art.night&&z<-14) continue;
+    if(harbor&&(x>0||z<-18.7) || art.night&&z<-14) continue;
     if(field.id==="market"&&Math.abs(z)<22&&Math.abs(x)<26) continue;
     tree(add,field,art,x,z,1.9+rand()*4.8,field.id==="garden"&&i%5===0?"#d393a8":field.trees,i%3===0?"fir":"oak",rand()*TAU);
   }
   for(let i=0;i<2900;i++) {
     const x=(rand()-.5)*51,z=14-rand()*53;
     if(trailDistance(field,x,z)<2.33 || (kiln&&Math.hypot((x-field.boss.x)*.81,(z-field.boss.z)*.91)<4.87)
-      || (field.id==="pier"&&x>6.9) || (field.id==="observatory"&&Math.abs(x)<9.1&&z<-16)
+      || (harbor&&(x>6.9||z<-17.7||x>dock.left&&x<dock.right&&z>dock.far&&z<dock.near))
+      || (field.id==="observatory"&&Math.abs(x)<9.1&&z<-16)
       || field.props.some(([kind,px,pz,w,d])=>kind==="pond"&&Math.abs(x-px)<w*.53&&Math.abs(z-pz)<d*.53)) continue;
     const y=heightAt(field,x,z);
     const base=(field.id==="forest"?1.30:field.id==="market"?.61:1)*(.10+rand()*.43);
@@ -272,6 +282,7 @@ export function outdoor(root,field,art) {
   for(let i=0;i<129;i++) {
     const z=14-rand()*38,x=(rand()-.5)*5.6;
     if(rand()<.45 || (field.tier && trailDistance(field,x,z)>3.3)) continue;
+    if(harbor&&(z<-17.7||z>dock.far&&z<dock.near))continue;
     const y=heightAt(field,x,z),c=rand();
     add("pebble",x,y-.022,z,.17+c*.35,.075+c*.064,.16+c*.36,art.stone,{turn:rand()*TAU,shadow:false});
   }
@@ -295,6 +306,7 @@ export function outdoor(root,field,art) {
         add("rock",x+.29,base+.13,z+.44,.62,.38,.63,art.ground,{turn:rand()*TAU});
         break;
       case "pond":
+        if(harbor)break;
         add("disk",x,base-.17,z,w+.74,.28,d+.71,"#a7aa7b",{finish:"stone"});
         waterClocks.push(water(root,x,base+.175,z,w,d,["#317584","#82bec2"]));
         break;
@@ -383,24 +395,6 @@ export function outdoor(root,field,art) {
       add("disk",x,.35+h,z,.48,.092,.47,"#66504b",{finish:"stone"});
       add("bowl",x,.415+h,z,.54,.091,.54,"#95694e",{finish:"stone"});
     }
-  } else if(field.id==="pier") {
-    waterClocks.push(water(root,25,-.25,-5,43,57,["#377b9b","#aed8dd"]));
-    add("bowl",21,.33,-9,2.30,.62,5.0,"#8b5d59",{finish:"wood"});
-    add("trunk",21,1.85,-9,.12,2.86,.14,"#775947",{finish:"wood"});
-    add("dart",21,1.0,-9.81,1.0,2.07,2.12,"#ead5a0",{turn:PI/2,finish:"herb",shadow:false});
-    for(const side of [-1,1]) {
-      const x=-2+side*6.1,z=-16.7+side*.85;
-      for(let i=0;i<8;i++){
-        const px=x+(rand()-.5)*3.2,pz=z+(rand()-.5)*3.7,s=.42+rand()*1.54;
-        add("rock",px,heightAt(field,px,pz)+s*.22,pz,s*1.35,s*.85,s*1.10,i%3?"#6c8a8d":"#66827b",{turn:rand()*TAU,finish:"stone"});
-      }
-      for(let i=0;i<5;i++) {
-        const px=x+i*.51*side,h=heightAt(field,px,z);
-        add("trunk",px,h+.97,z,.27,1.96,.27,"#765e52",{finish:"wood"});
-        add("disk",px,h+1.66,z,.31,.11,.31,"#bca68b",{finish:"fabric"});
-      }
-      lamp(add,field,art,x-side*.36,z+.66);
-    }
   } else if(field.id==="market") {
     for(const z of [-2,-6.7,-10.8,-15.8,-19.7]) for(let i=0;i<11;i++) {
       const x=(i-5)*.85,y=3.99-Math.cos((i-5)*.28)*.60;
@@ -452,7 +446,7 @@ export function outdoor(root,field,art) {
     for(const x of [-10.6,10.6]) lamp(add,field,art,x,-.39);
   }
   batch.flush();
-  return { waterClocks, obstacles, landmarks, update:gorge?.update??kiln?.update };
+  return { waterClocks, obstacles, landmarks, update:gorge?.update??kiln?.update??harbor?.update };
 }
 
 export function palace(root,layout,art,arena) {
