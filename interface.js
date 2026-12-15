@@ -16,6 +16,14 @@ const FIELD_TEMPER = {
 
 const FIELD_MARKS = { village:"⌂", forest:"✿", forge:"△", pier:"≈", market:"◇", valley:"✦", garden:"✤", castle:"♜", ridge:"⌁", jangyard:"❃", observatory:"✧" };
 
+function difficultyOptions(state) {
+  const challenge = state.difficulty === "challenge";
+  return `<fieldset class="difficulty-options"><legend>전투 난이도</legend>
+    <button type="button" class="btn" data-act="difficulty" data-value="standard" aria-pressed="${!challenge}">기본</button>
+    <button type="button" class="btn" data-act="difficulty" data-value="challenge" aria-pressed="${challenge}">도전</button>
+    <span>${state.battle ? "다음 전투부터 적용" : challenge ? "심화 문제 · 수호자 방어 강화" : "기본 문제와 반격"}</span></fieldset>`;
+}
+
 function titleScreen(state) {
   const count = state.cleared.length;
   return `<div class="title-screen">
@@ -27,6 +35,7 @@ function titleScreen(state) {
         ${control(state.active ? "탐험 이어서" : "새 탐험 시작", "begin", "", "gold title-start")}
         ${control("조작 방법", "help", "", "title-help")}
       </div>
+      ${difficultyOptions(state)}
       <p class="title-record">${state.active
         ? `${html(SPECIES[state.active].name)} Lv. ${companionLevel(state.crew[state.active].xp)} · 우두머리 ${count}/${REGIONS.length} 완료`
         : "필드를 탐험하고, 연습문제를 맞혀 동료와 싸워요."}</p>
@@ -35,7 +44,7 @@ function titleScreen(state) {
   </div>`;
 }
 
-function helpScreen() {
+function helpScreen(state) {
   return `${sheetHead("탐험 수첩", "조작 방법")}
     <dl class="help-list">
       <div><dt><kbd>WASD</kbd> 또는 방향키</dt><dd>필드에서 이동해요. 화면의 화살표도 사용할 수 있어요.</dd></div>
@@ -43,7 +52,7 @@ function helpScreen() {
       <div><dt><kbd>Q</kbd> <kbd>R</kbd> <kbd>C</kbd></dt><dd>시점을 왼쪽·오른쪽으로 돌려요. C는 기본 시점이에요. 마우스로 필드를 끌어도 돌아가요.</dd></div>
       <div><dt><kbd>E</kbd> <kbd>M</kbd></dt><dd>E는 대화와 조사, M은 지도예요.</dd></div>
       <div><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>전투의 보기 번호를 고를 수 있어요. 정답이어야 내 동료의 기술이 나가요.</dd></div>
-    </dl>`;
+    </dl>${difficultyOptions(state)}`;
 }
 
 function drawFieldMap(canvas, field, player, fauna, flags, wind) {

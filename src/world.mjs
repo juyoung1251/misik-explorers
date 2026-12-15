@@ -128,7 +128,6 @@ export function createScene(canvas, worldData) {
   const arenaGold=new T.MeshStandardMaterial({color:"#c2a478",roughness:.43,metalness:.52});
   const arenaCore=new T.MeshStandardMaterial({color:"#52635f",roughness:.6});
   const floorGlow=new T.MeshBasicMaterial({color:"#edd4a6",transparent:true,opacity:.55,depthWrite:false,toneMapped:false});
-  const groundLamps=new Map();
 
   canvas.addEventListener("webglcontextlost",event=>{
     event.preventDefault();
@@ -287,7 +286,6 @@ export function createScene(canvas, worldData) {
     setFieldLight();
     keeper.root.visible=field.id==="castle";
     gl.shadowMap.needsUpdate=true;
-    groundLamps.clear();
   }
 
   function setFieldLight() {
@@ -344,29 +342,14 @@ export function createScene(canvas, worldData) {
       }
     }
     const activeVent=field.id==="forge"&&frame.steamActive;
-    const waterfall=field.id==="valley";
     for(let i=0;i<18;i++) {
       const puff=dust.children[i+32];
-      puff.visible=Boolean((activeVent||waterfall)&&!inArena);
+      puff.visible=Boolean(activeVent&&!inArena);
       if(!puff.visible)continue;
       const a=(t*.49+i*.118)%1;
-      if(waterfall) {
-        puff.position.set(6.28+(i%6-2.5)*.28,.31+4.9*(1-a),-12.76+(i%4)*.18+a*.34);
-        puff.scale.set(.40+a*.48,.97-a*.35,.39);
-      } else {
-        const vent=field.steam[i%2];
-        puff.position.set(vent.x+(i%9-4)*.46+Math.sin(a*4+i)*.15,.21+a*2.3,vent.z+Math.cos(i+a*3)*.21);
-        puff.scale.set(.25+a*.68,.26+a*.76,.24+a*.62);
-      }
-    }
-    if(environment.landmarks.length) {
-      if(waterfall&&!groundLamps.has("waterfall")) {
-        const glassy=new T.MeshPhysicalMaterial({color:"#8fc7cf",transparent:true,opacity:.58,roughness:.21,metalness:.04,depthWrite:false});
-        const sheet=put(staticRoot,"box",6.36,2.22,-13.18,2.31,5.02,.28,glassy,{cast:false});
-        sheet.userData.material=true;
-        groundLamps.set("waterfall",sheet);
-      }
-      if(waterfall) groundLamps.get("waterfall").material.opacity=.55+Math.sin(t*3.15)*.08;
+      const vent=field.steam[i%2];
+      puff.position.set(vent.x+(i%9-4)*.46+Math.sin(a*4+i)*.15,.21+a*2.3,vent.z+Math.cos(i+a*3)*.21);
+      puff.scale.set(.25+a*.68,.26+a*.76,.24+a*.62);
     }
   }
 
@@ -491,7 +474,7 @@ export function createScene(canvas, worldData) {
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist};
     fightActors[0].update({
       ...animation,x:movedA,y:footA,z:arcA,turn:forest?-1.69:-1.14,scale:friendlyScale,level:frame.friend?.level??1,
-      ...(hostile?{hurt:pose.hurt}:acting),applause:!frame.still&&f.phase==="won"?(.66+.34*Math.sin(frame.time*7.5)):0
+      ...(hostile?{hurt:pose.hurt}:acting),attention:f.phase==="question",applause:!frame.still&&f.phase==="won"?(.66+.34*Math.sin(frame.time*7.5)):0
     });
     fightActors[1].update({
       ...animation,x:movedB,y:footB,z:arcB,turn:observatory?2.02:forest?2.14:1.95,scale:enemyScale,stage:castleStage,

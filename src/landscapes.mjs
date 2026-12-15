@@ -2,6 +2,7 @@ import * as T from "three";
 import { TAU, PI, smooth, mat, put, joint, batches, seeded } from "./visual.mjs";
 import { courtBlend, COURT_FLOOR } from "./observatory.mjs";
 import { forestHeight, forestTextures } from "./dew-forest.mjs";
+import { buildRiverGorge } from "./river-gorge.mjs";
 
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
@@ -9,7 +10,7 @@ export const ART = {
   forge:{sky:"#9c696e",horizon:"#ffcb9b",ground:"#a26c53",stone:"#bc9474",sun:"#ffd7a1",shade:"#b8a9d0",fog:64,light:2.75,ambient:1.63},
   pier:{sky:"#5bafce",horizon:"#ccecf0",ground:"#a2aa69",stone:"#d9bf88",sun:"#fff0d4",shade:"#9bd2ea",fog:77,light:2.75,ambient:1.95},
   market:{sky:"#383760",horizon:"#d78c8c",ground:"#70677b",stone:"#b39b87",sun:"#ffd79d",shade:"#9395da",fog:62,light:1.77,ambient:1.66},
-  valley:{sky:"#6797bb",horizon:"#dfe6d8",ground:"#6e9b83",stone:"#aabad0",sun:"#f2ead2",shade:"#aacde9",fog:69,light:2.35,ambient:1.88},
+  valley:{sky:"#7193ad",horizon:"#6d8a98",ground:"#728773",stone:"#9faba7",sun:"#ffe7bb",shade:"#a9d0e0",fog:46,light:2.67,ambient:1.71},
   garden:{sky:"#8b83b7",horizon:"#f4c8b4",ground:"#8d9d60",stone:"#d5b18c",sun:"#fce2b7",shade:"#b9b7de",fog:68,light:2.47,ambient:1.94},
   castle:{sky:"#243f62",horizon:"#67749e",ground:"#39484e",stone:"#9f8c67",sun:"#e6d9bb",shade:"#97acda",fog:76,light:2.28,ambient:1.44},
   ridge:{sky:"#738caf",horizon:"#edba8e",ground:"#9e8c52",stone:"#d1a886",sun:"#ffe3ad",shade:"#c0bfd6",fog:85,light:2.85,ambient:1.60,grass:["#b29354","#c6ab68","#937b49","#b8a26e"]},
@@ -241,6 +242,8 @@ export function outdoor(root,field,art) {
   const waterClocks=[];
   const obstacles=[];
   const landmarks=[];
+  const gorge=field.id==="valley"?buildRiverGorge(root,(x,z)=>heightAt(field,x,z)):null;
+  if(gorge)waterClocks.push(gorge.time);
   earth(root,field,art);
   for(let i=0;i<32&&!art.night;i++) {
     const x=-72+i*4.8+rand()*3;
@@ -248,7 +251,7 @@ export function outdoor(root,field,art) {
     const tint=field.id==="forge"?"#8a5b5a":field.id==="pier"?"#6f9db3":i%2?"#5d7a77":"#698c85";
     add("orb",x,h*.09+heightAt(field,x,z)-2.4,z,14+rand()*18,h,13+rand()*9,tint,{turn:rand()*TAU,shadow:false});
   }
-  for(let i=0;i<88;i++) {
+  for(let i=0;i<88&&!gorge;i++) {
     const x=(rand()<.5?-1:1)*(16+rand()*31),z=18-rand()*74;
     if(field.id==="pier"&&x>0 || art.night&&z<-14) continue;
     if(field.id==="market"&&Math.abs(z)<22&&Math.abs(x)<26) continue;
@@ -279,6 +282,7 @@ export function outdoor(root,field,art) {
         tree(add,field,art,x,z,3.8+rand()*1.6,kind==="blossom"?"#d98fae":field.trees,"oak",rand()*TAU);
         break;
       case "grove":
+        if(gorge)break;
         for(let i=0;i<6;i++) tree(add,field,art,x+(rand()-.5)*4.4,z+(rand()-.5)*3.6,3.8+rand()*2.8,field.trees,
           field.id==="forest"&&i%2===0?"fir":"oak",rand()*TAU);
         break;
@@ -355,12 +359,6 @@ export function outdoor(root,field,art) {
       case "crate":
         add("box",x,base+.33,z,.89,.66,.72,"#b7875b",{finish:"wood",turn:.14});
         for(const offset of [-.27,.26]) add("box",x+offset,base+.34,z+.37,.08,.61,.051,"#d9ae73",{finish:"wood",turn:.14});
-        break;
-      case "falls":
-        for(let i=0;i<7;i++) {
-          add("rock",x+(i-3)*1.11,base+2.05+(i%3)*.63,z-.76,2.39,6.8+i%2,3.7,"#7c9191",{finish:"stone",turn:i*.26});
-        }
-        landmarks.push({kind,x,z,y:base});
         break;
     }
   }
@@ -442,13 +440,6 @@ export function outdoor(root,field,art) {
       }
       lamp(add,field,art,x-1.62,z+2.21);
     }
-  } else if(field.id==="valley") {
-    for(let i=0;i<11;i++) {
-      const z=-19.3-(i%3)*2.18,x=-11.5+i*1.10;
-      const y=heightAt(field,x,z),height=2.13+rand()*3.07;
-      add("rock",x,y+height*.21,z,1.83+rand()*.76,height,1.58+rand()*1.10,i%3?"#728b83":"#8d9c8b",{finish:"stone",turn:rand()*TAU});
-      if(i%2===0)tree(add,field,art,x-1.0,z-.65,3.56+rand()*1.72,"#678f6c","fir",rand()*TAU);
-    }
   } else if(field.id==="ridge") {
     for(let i=0;i<12;i++) {
       const x=(i-5.5)*1.62,z=-.7+Math.sin(i*.7)*.22;
@@ -457,7 +448,7 @@ export function outdoor(root,field,art) {
     for(const x of [-10.6,10.6]) lamp(add,field,art,x,-.39);
   }
   batch.flush();
-  return { waterClocks, obstacles, landmarks };
+  return { waterClocks, obstacles, landmarks, update:gorge?.update };
 }
 
 export function palace(root,layout,art,arena) {

@@ -350,9 +350,10 @@ export function creature(key,spec) {
   const crest=crystal(groups.head,[0,crestY,-.02],[.174,.245,.144],"#f1cf8e",.14);
   const crestAccent=detail(groups.head,"ring",[0,crestY-.07,-.02],[.31,.31,.28],spec.detail,{pitch:PI/2,finish:"metal"});
   const tailPitch=groups.tail.rotation.x;
+  const faceOffset=key.charCodeAt(key.length-1)*.079;
   let gait=0,guardPose=0;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
-    charge=0,recover=0,twist=0,applause=0,guard=false}) {
+    charge=0,recover=0,twist=0,applause=0,guard=false,attention=false}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -380,6 +381,7 @@ export function creature(key,spec) {
       const flutter=still?0:Math.sin(time*(spec.model==="moth"?12:9))*(.21+gait*.24+theater*strike*.12);
       groups.wings[i].rotation.z=side*(.13+flutter+theater*(guardPose*.69-charge*.27+strike*.32));
       groups.wings[i].rotation.y=side*theater*(.048+guardPose*.25+recover*.32);
+      if(key==="gMarket")groups.wings[i].rotation.x=.29-charge*.32+strike*.38;
     }
     for(let i=0;i<groups.ears.length;i++) {
       groups.ears[i].rotation.x=still?0:Math.sin(time*3.9+i)*.09+gait*.16+recover*.21-hurt*.32;
@@ -396,6 +398,17 @@ export function creature(key,spec) {
     if(groups.heat){
       groups.heat.rotation.z=strike*.24+(still?0:Math.sin(time*7.8)*.13);
       groups.heat.scale.y=1+charge*.28+(still?0:Math.sin(time*12)*.077);
+    }
+    if(groups.expression) {
+      const {eyes,brows,mouth}=groups.expression;
+      const cycle=(time+faceOffset+x*.11)%4.73;
+      const blink=still?0:1-smooth(.021,.108,Math.abs(cycle-2.17));
+      const openness=Math.max(.07,(1-blink*.96)*(1-charge*.38-guardPose*.18-(attention?.085:0)+hurt*.19+applause*.09));
+      for(let i=0;i<eyes.length;i++) {
+        eyes[i].scale.y=openness;
+        brows[i].position.y=hurt*.044+applause*.018-charge*.020-guardPose*.013;
+      }
+      if(mouth) mouth.scale.y=.38+strike*.98+hurt*.45+applause*.37;
     }
     crest.visible=level>=3&&!spec.guardian;
     crestAccent.visible=level>=6&&!spec.guardian;

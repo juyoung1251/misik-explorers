@@ -309,6 +309,7 @@ export function sculptOtter(body,groups) {
     [.496,.319,.331,0,.006],[.673,.256,.281,0,-.045],[.813,.201,.201,0,-.098],[.879,.139,.149,0,-.121],[.898,.029,.044,0,-.128]];
   model(body,"otter-pear-body",shell,[0,0,0],"#ffffff","fur",{tint:bodyTint,around:54});
   const head=groups.head;head.position.set(0,.943,-.153);
+  const expression=groups.expression={eyes:[],brows:[]};
   head.scale.set(1.035,.93,1.013);
   model(head,"otter-cheek-head",[[-.263,.040,.072,0,-.045],[-.224,.199,.200,0,-.056],[-.152,.287,.274,0,-.068],
     [-.020,.314,.289,0,-.026],[.124,.294,.244,0,.027],[.230,.242,.206,0,.036],
@@ -319,8 +320,8 @@ export function sculptOtter(body,groups) {
     swell(ear,[0,0,.023],[.181,.197,.137],blue,"fur");
     swell(ear,[0,.007,-.031],[.113,.128,.042],"#9ab9d1");
     swell(head,[side*.087,-.119,-.304],[.260,.176,.186],warm,"fur");
-    eye(head,side*.207,.011,-.238,.404,"#513329",{white:true,turn:-side*.48});
-    stitch(head,[[side*.153,.080,-.267],[side*.211,.102,-.254],[side*.253,.083,-.224]],.013,deep,"fur");
+    expression.eyes.push(eye(head,side*.207,.011,-.238,.404,"#513329",{white:true,turn:-side*.48}));
+    expression.brows.push(stitch(head,[[side*.153,.080,-.267],[side*.211,.102,-.254],[side*.253,.083,-.224]],.013,deep,"fur"));
     for(let i=0;i<4;i++) {
       const lip=joint(head,side*(.220+i*.018),-.075-i*.039,-.259+i*.029);
       lip.rotation.set(.31+i*.039,side*.14,side*(.97-i*.11));
@@ -356,6 +357,7 @@ export function sculptOtter(body,groups) {
   const mouth=joint(head,.073,-.201,-.346);mouth.rotation.y=-.31;
   swell(mouth,[0,0,.012],[.125,.096,.028],"#663c3a");
   swell(mouth,[0,-.024,-.006],[.072,.045,.012],"#d48f83");
+  expression.mouth=mouth;
   const ripple=joint(head,0,.262,.036);
   groups.crown=ripple;
   for(const [dx,y,z,radius,turn] of [[-.104,.178,.011,.098,.55],[.096,.089,.090,.081,-.61]]) {
@@ -479,14 +481,16 @@ export function sculptElder(body,groups) {
     stitch(lapel,[[0,.130,-.028],[.009,.035,-.049],[.011,-.094,-.053],[-.018,-.240,-.041]],.012,"#d2a1b0");
   }
   const head=groups.head;head.position.set(0,1.135,-.172);
+  const expression=groups.expression={eyes:[],brows:[]};
   model(head,"elder-carved-face",[[-.319,.084,.097,0,.038],[-.272,.213,.173,0,-.016],[-.166,.289,.249,0,-.035],[-.043,.319,.274,0,-.007],
     [.085,.303,.233,0,.023],[.229,.238,.174,0,.045],[.271,.105,.091,0,.037],[.285,.031,.047]],
     [0,0,0],wool,"clay",{around:42,deform:(a,y)=>1+.033*Math.cos(5*a-y*12)});
   swell(head,[0,-.085,-.272],[.186,.177,.161],"#cfaa84");
   for(const side of [-1,1]) {
-    eye(head,side*.146,-.005,-.231,.385,"#80522d",{white:true,turn:-side*.23});
+    expression.eyes.push(eye(head,side*.146,-.005,-.231,.385,"#80522d",{white:true,turn:-side*.23}));
     const brow=stitch(head,[[side*.062,.047,-.250],[side*.112,.092,-.250],[side*.213,.084,-.209]],.033,"#ab8969","clay");
     brow.rotation.z=side*.08;
+    expression.brows.push(brow);
     for(let i=0;i<5;i++) {
       const leaf=joint(head,side*(.056+.054*i),-.151+i*.021,-.274+.020*i);
       leaf.rotation.z=side*(.19+i*.218);leaf.rotation.x=.12+i*.041;

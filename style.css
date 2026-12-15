@@ -100,6 +100,11 @@ kbd,.control-mark{display:inline-grid;place-items:center;min-width:22px;padding:
 .title-start::after{content:"▸";margin-left:10px;color:#534047}
 .title-help{min-height:51px;background:#22283ac9}
 .title-record{color:#d3cad9;margin-top:15px;font-size:.82rem}
+.difficulty-options{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;margin:13px 0 0;padding:0;border:0;min-width:0}
+.difficulty-options legend{font-size:.78rem;font-weight:800;color:var(--gold);margin-bottom:5px}
+.difficulty-options .btn{padding:5px 14px;min-height:32px;font-size:.81rem}
+.difficulty-options .btn[aria-pressed=true]{background:#b69961;color:#18222a;border-color:#e1c88f}
+.difficulty-options span{font-size:.77rem;color:#ddd6c8}
 .title-location{position:absolute;right:40px;bottom:34px;color:#ede2c9;display:flex;gap:9px;align-items:center;font-size:.79rem;font-weight:800;text-shadow:1px 2px 3px #202034}
 .title-location span{font-size:1.24rem;color:var(--gold)}
 .panel-layer.starters{background:linear-gradient(90deg,#1c24398f,#1a203c30 70%);justify-content:start;align-items:end;padding:clamp(14px,4vw,51px);padding-top:84px}

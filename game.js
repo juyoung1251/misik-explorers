@@ -51,7 +51,7 @@ function defaultSave() {
   return {
     version: 1, field: "village", pos: { x: 0, z: 8.4, turn: 0 }, active: null, crew: {},
     history: {}, encounters: 0, seen: [], cleared: [], coins: 7, items: { potion: 1, snack: 1 },
-    flags: {}, battle: null, exam: null, lastExam: null, sound: true, graphics: "auto", studyEdition: STUDY_EDITION
+    flags: {}, battle: null, exam: null, lastExam: null, sound: true, graphics: "auto", difficulty: "standard", studyEdition: STUDY_EDITION
   };
 }
 
@@ -553,7 +553,7 @@ function advanceCastleStory() {
   if (kind === "challenge") encounter(target);
 }
 
-const townViews = { title: () => titleScreen(state), help: helpScreen, seal: sealView, intro: introView, map: mapView, crew: crewView, merchant: merchantView, "castle-story": castleStoryView };
+const townViews = { title: () => titleScreen(state), help: () => helpScreen(state), seal: sealView, intro: introView, map: mapView, crew: crewView, merchant: merchantView, "castle-story": castleStoryView };
 const areaTime = () => time % 13;
 const steamActive = () => time % 5.8 < 2.9;
 const lowTide = () => areaTime() > 6.0;
@@ -948,6 +948,13 @@ document.addEventListener("click", event => {
       if (state.active) { closePanelFromTitle(); } else openPanel("intro");
       break;
     case "help": helpFrom = panelMode; openPanel("help"); break;
+    case "difficulty":
+      if (!["standard", "challenge"].includes(value)) break;
+      state.difficulty = value;
+      save();
+      render();
+      panelRoot.querySelector(`button[data-act="difficulty"][data-value="${value}"]`)?.focus({preventScroll:true});
+      break;
     case "seal-answer": answerSeal(Number(value)); break;
     case "seal-retry": examineSeal(sealPuzzle?.point); break;
     case "story-next": advanceCastleStory(); break;

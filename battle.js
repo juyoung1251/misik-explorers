@@ -17,6 +17,19 @@ function giveExperience(state, amount) {
   return current > previous;
 }
 
+const CHALLENGE_WARDS = [.72, .36];
+
+function challengeWardHealth(b) {
+  if (!b.challenge || !b.guardian || b.garden || b.castle || b.expedition) return 0;
+  const step = CHALLENGE_WARDS[b.wards ?? 0];
+  return step ? Math.ceil(b.max * step) : 0;
+}
+
+function counterDamage(b, base, missed) {
+  if (!b.challenge || base === 0) return base;
+  return base + (b.guardian ? 3 : 2) + (missed ? 3 : 0);
+}
+
 function createBattle(state, io) {
   const fight = () => state.battle;
 
@@ -30,9 +43,14 @@ function createBattle(state, io) {
       ? reviewQueue(state).filter(q => state.history[q.id].due <= state.encounters)
         .sort((a,b) => state.history[a.id].due - state.history[b.id].due)[0]
       : null;
-    const max = SPECIES[enemy.key].hp;
+    const challenge = state.difficulty === "challenge";
+    const baseHealth = SPECIES[enemy.key].hp;
+    const max = challenge && !(garden || castle || expedition)
+      ? Math.ceil(baseHealth * (enemy.guardian ? 1.20 : 1.08))
+      : baseHealth;
     state.battle = {
-      enemy: enemy.key, guardian: Boolean(enemy.guardian), garden, castle, expedition, advanced: Boolean(field.tier), spawn: enemy.id,
+      enemy: enemy.key, guardian: Boolean(enemy.guardian), garden, castle, expedition, challenge,
+      advanced: challenge || Boolean(field.tier), spawn: enemy.id,
       area: field.area, guardArea: enemy.guardian ? field.boss.area : null,
       origin: { x: x * .6 + enemy.x * .4, z: z * .6 + enemy.z * .4 },
       enemyHp: max, max, turns: 0, seal: 0, streak: 0, guard: false, guardUsed: false,
@@ -61,9 +79,13 @@ function createBattle(state, io) {
       question = QUESTION_BY_ID.get(b.reviewId);
       b.reviewId = null;
     } else if (moveId === "shield" && b.garden) {
-      question = nextQuestion(state, "menu", b.used, MENU_SEALS[b.seal][1]);
+      const menu = MENU_SEALS[b.seal][1];
+      const topic = QUESTION_BY_ID.get(menu[0]).topic;
+      const harder = b.challenge ? ADVANCED_BY_AREA.menu.filter(id => QUESTION_BY_ID.get(id).topic === topic) : [];
+      question = nextQuestion(state, "menu", b.used, harder.length ? harder : menu);
     } else if (moveId === "shield" && b.castle) {
-      question = nextQuestion(state, CASTLE_TRIALS[b.seal], b.used);
+      const area = CASTLE_TRIALS[b.seal];
+      question = nextQuestion(state, area, b.used, b.challenge ? ADVANCED_BY_AREA[area] : null);
     } else {
       const trial = b.expedition ? expeditionStance(b.expedition,b.seal) : null;
       const area = trial?.area ?? (moveId === "shield" ? b.guardArea : MOVES[moveId].area ?? b.area);
@@ -118,7 +140,8 @@ function createBattle(state, io) {
         } else if (b.garden) {
           damage = b.enemyHp - Math.ceil(b.max*(MENU_SEALS.length-b.seal-1)/MENU_SEALS.length);
         } else if (b.castle) damage = 20;
-        dealt = Math.min(b.enemyHp, damage);
+        const nextWard = b.guard ? 0 : challengeWardHealth(b);
+        dealt = Math.min(Math.max(0,b.enemyHp - nextWard), damage);
         b.enemyHp -= dealt;
         if (trial) {
           if (expeditionMatch) {
@@ -133,9 +156,9 @@ function createBattle(state, io) {
           b.log = `봉인 ${b.seal} / ${b.castle ? CASTLE_TRIALS.length : MENU_SEALS.length} 해제!`;
         } else if (b.move === "shield") {
           b.guard = false;
-          b.log = `방어가 깨졌어요! ${damage} 피해`;
+          b.log = `방어가 깨졌어요! ${dealt} 피해`;
         } else {
-          b.log = `${move.name}! ${b.move === "leaf" ? "두 번 연속으로 " : ""}${damage} 피해${streakBonus ? " · 연속 정답 보너스" : ""}`;
+          b.log = `${move.name}! ${b.move === "leaf" ? "두 번 연속으로 " : ""}${dealt} 피해${streakBonus ? " · 연속 정답 보너스" : ""}`;
         }
         if (b.enemyHp <= 0) b.outcome = "won";
       }
@@ -159,11 +182,12 @@ function createBattle(state, io) {
   function enemyTurn() {
     const b = fight();
     const player = state.crew[state.active];
+    const missed = b.choice !== QUESTION_BY_ID.get(b.question).answer;
+    const wardHealth = b.challenge ? challengeWardHealth(b) : b.guardUsed ? 0 : b.max * .69;
     b.turns += 1;
     if (b.expedition) {
       const trial = expeditionStance(b.expedition,b.seal);
-      const missed = b.choice !== QUESTION_BY_ID.get(b.question).answer;
-      const damage = b.expeditionGuard ? Math.ceil(trial.power / 2) : trial.power + (missed ? 7 : 3);
+      const damage = b.expeditionGuard ? Math.ceil(trial.power / 2) : counterDamage(b, trial.power + (missed ? 7 : 3), missed);
       player.hp = Math.max(0,player.hp-damage);
       b.phase = player.hp > 0 ? "choose" : "lost";
       b.log = `${trial.name} 반격 · ${damage} 피해${b.expeditionGuard ? " (봉인 돌파로 감소)" : ""}`;
@@ -172,23 +196,28 @@ function createBattle(state, io) {
       io.sound(fx);
     } else if (b.castle) {
       const stance = castleStance(b.seal);
-      const missed = b.choice !== QUESTION_BY_ID.get(b.question).answer;
       const changesStance = (b.seal === 2 || b.seal === 4) && b.move === "shield" && !missed;
-      const damage = changesStance ? 0 : stance.power + (missed ? 4 : 0);
+      const damage = changesStance ? 0 : counterDamage(b, stance.power + (missed ? 4 : 0), missed);
       player.hp = Math.max(0, player.hp - damage);
       b.phase = player.hp > 0 ? "choose" : "lost";
       b.log = changesStance ? `성주가 ${stance.name} 자세를 취해요. 다음 시련에 대비하세요.`
         : `성주의 ${stance.counter}! 동료가 ${damage} 피해를 받았어요.`;
       io.effect("enemy", changesStance ? "stanceShift" : stance.attack, stance.ink, damage);
       io.sound(changesStance ? "stanceShift" : stance.chime);
-    } else if (b.guardian && !b.garden && !b.guardUsed && b.enemyHp <= b.max * .69) {
+    } else if (b.guardian && !b.garden && !b.guard && wardHealth > 0 && b.enemyHp <= wardHealth) {
+      if (b.challenge && b.wards === 1) {
+        const index = CASTLE_TRIALS.indexOf(b.guardArea);
+        b.guardArea = CASTLE_TRIALS[(index + 2) % CASTLE_TRIALS.length];
+      }
       b.guard = true;
       b.guardUsed = true;
+      b.wards = (b.wards ?? 0) + 1;
       b.log = `${SPECIES[b.enemy].name}가 방어 자세를 취했어요. ${AREA_LABELS[b.guardArea]} 문제로 풀 수 있어요.`;
       b.phase = "choose";
       io.sound("shield");
     } else {
-      const damage = b.garden ? 6 + (b.seal % 3) : b.guardian ? (b.turns % 3 ? 12 : 18) : (b.turns % 3 ? 8 : 13);
+      const base = b.garden ? 6 + (b.seal % 3) : b.guardian ? (b.turns % 3 ? 12 : 18) : (b.turns % 3 ? 8 : 13);
+      const damage = counterDamage(b, base, missed);
       player.hp = Math.max(0, player.hp - damage);
       b.log = `${SPECIES[b.enemy].name}의 반격! 내 동료가 ${damage} 피해를 받았어요.`;
       b.phase = player.hp > 0 ? "choose" : "lost";
@@ -284,7 +313,9 @@ function createBattle(state, io) {
     const lights = stance ? `<div class="trials" style="--stance:${stance.ink}">
       <span class="trial-stance">${stance.name}</span><span class="trial-lights" aria-label="시련 ${b.seal}개 완료">${CASTLE_TRIALS.map((area,i) => `<i class="${i < b.seal ? "lit" : i === b.seal ? "current" : ""}" style="--jewel:${CASTLE_LAMPS[i]}" title="${AREA_LABELS[area]}"></i>`).join("")}</span></div>` : "";
     const battleLabel = trial ? "등불 원정 결전" : b.castle ? "월영성 결전" : b.guardian ? "지역 우두머리" : "야생 조우";
+    const difficulty = b.challenge ? '<span class="badge warn">도전 난이도</span>' : "";
     const bar = `<div class="battle-bar"><span class="badge">${battleLabel}</span>
+      ${difficulty}
       ${trial ? `<span class="badge">${Math.min(b.seal+1,trial.total)}/${trial.total} · ${AREA_LABELS[trial.area]}</span>` : ""}
       ${nextSeal ? `<span class="badge">시련 ${b.seal+1}/${b.castle ? CASTLE_TRIALS.length : MENU_SEALS.length} · ${nextSeal}</span>` : b.guard ? `<span class="badge warn">${AREA_LABELS[b.guardArea]} 방어</span>` :
       b.streak >= 2 ? `<span class="badge streak">${b.streak} 연속 정답</span>` : ""}</div>`;
@@ -310,7 +341,7 @@ function createBattle(state, io) {
       const name = stance && b.move === "shield" ? "빛 가르기" : move.name;
       const heading = `<div class="battle-bar"><span class="duel-tech" style="--move:${move.color}">
         <span aria-hidden="true">${move.mark}</span>${name} · ${b.advanced || question.advanced ? "심화 연습문제" : "연습문제"}</span>
-        <span class="badge">${AREA_LABELS[question.stage]}</span>${questionTypeBadge(question)}</div>`;
+        <span class="badge">${AREA_LABELS[question.stage]}</span>${questionTypeBadge(question)}${difficulty}</div>`;
       content = b.phase === "question"
         ? `${heading}<h2 tabindex="-1" data-battle-focus>${html(question.prompt)}</h2>${questionContext(question)}${optionsFor(question,"answer")}`
         : `${heading}<h2 tabindex="-1" data-battle-focus>${question.answer === b.choice ? "정답! 기술이 나갔어요" : "오답 · 해설을 확인해요"}</h2>

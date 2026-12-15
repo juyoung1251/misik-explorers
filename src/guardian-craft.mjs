@@ -149,13 +149,15 @@ export function hornGuardian(body,spec,groups,ridge=false) {
     }
   }
   const head=groups.head;head.position.set(0,1.673,-.750);
+  const expression=groups.expression={eyes:[],brows:[]};
   model(head,"horn-guardian-tapered-face",[[-.271,.100,.198,0,-.09],[-.215,.185,.279,0,-.106],[-.107,.229,.283,0,-.114],
     [.032,.235,.242,0,-.018],[.168,.211,.180,0,.049],[.227,.134,.11,0,.052],[.244,.037,.032,0,.046]],
     [0,0,0],color,"fur",{around:42});
   swell(head,[0,-.167,-.365],[.230,.153,.109],pale,"fur");
   swell(head,[0,-.111,-.408],[.147,.082,.069],rootTone,"eye");
   for(const side of [-1,1]) {
-    eye(head,side*.186,.006,-.153,.341,ridge?"#ac7135":"#588b7c",{turn:-side*.69});
+    expression.eyes.push(eye(head,side*.186,.006,-.153,.341,ridge?"#ac7135":"#588b7c",{turn:-side*.69}));
+    expression.brows.push(stitch(head,[[side*.133,.054,-.193],[side*.186,.069,-.173],[side*.217,.069,-.139]],.012,rootTone,"fur"));
     const ear=joint(head,side*.211,.114,.086);ear.rotation.z=-side*.82;groups.ears.push(ear);
     model(ear,"horn-guardian-ear",[[0,.047,.045],[.082,.107,.068],[.192,.102,.059],[.304,.048,.034],[.346,.007,.009]],
       [0,0,0],crest,"fur",{around:25});
