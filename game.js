@@ -29,7 +29,12 @@ function makeRenderer(modern) {
     try {
       const created = BistroWorld3D.createScene(canvas,{
         species: SPECIES,starterIds: STARTERS,castleLayout: buildCastle,
-        castleHeight: castleElevation,glassData: CASTLE_GLASS_DATA,materialForStance: castleStance,expeditionStance,lamps: CASTLE_LAMPS
+        castleHeight: castleElevation,glassData: CASTLE_GLASS_DATA,materialForStance: castleStance,expeditionStance,lamps: CASTLE_LAMPS,
+        impactAnchor(x,y) {
+          if(impactRoot.hidden) return;
+          impactRoot.style.setProperty("--damage-x", x*100+"%");
+          impactRoot.style.setProperty("--damage-y", y+"px");
+        }
       });
       if (created) return created;
     } catch {
@@ -93,6 +98,7 @@ let currentHud = "";
 let currentIndicator = "";
 let footprints = [];
 let impactAnimation = null;
+let queuedTurn = null;
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 const music = createSoundtrack();
 const battle = createBattle(state, {
@@ -107,7 +113,7 @@ const battle = createBattle(state, {
     }
   },
   effect: cueEffect,
-  impact: () => fx?.amount && time-fx.time < .93 ? fx : null,
+  impact: () => fx?.amount && time-fx.time < 1.08 ? fx : null,
   sound: effect => music.play(effect)
 });
 const learning = createLearning(state, { save, toast, open: openPanel, panel: () => panelMode });
@@ -131,9 +137,14 @@ function toast(message) {
 }
 
 function cueEffect(side, effect, color, amount, element) {
-  fx = { side, effect, color, time, amount, element };
+  const name=element ?? effect;
+  const delay=motionPreference.matches?0:renderer.modern?BistroWorld3D.impactDelay(name):effect === "glassFall"?300:210;
+  fx = { side, effect, color, time, amount, element, delay };
+  music.accent(name,delay,amount);
   impactAnimation?.cancel();
   impactRoot.hidden = true;
+  impactRoot.style.removeProperty("--damage-x");
+  impactRoot.style.removeProperty("--damage-y");
   if (!amount || motionPreference.matches) return;
   impactRoot.dataset.target = side === "enemy" ? "friend" : "enemy";
   impactRoot.style.setProperty("--impact", color);
@@ -144,13 +155,27 @@ function cueEffect(side, effect, color, amount, element) {
     { opacity: 1, transform: "translate(-50%, -5px) scale(1.16)", offset: .12 },
     { opacity: 1, transform: "translate(-50%, -22px)", offset: .60 },
     { opacity: 0, transform: "translate(-50%, -46px)", offset: 1 }
-  ], { duration: 730, delay: effect === "glassFall" ? 300 : 210, fill: "both" });
+  ], { duration: 710, delay, fill: "both" });
   impactAnimation.onfinish = () => { impactRoot.hidden = true; };
+}
+
+function advanceBattle() {
+  const match=state.battle,cast=fx;
+  if(match?.phase!=="feedback")return;
+  const remaining=cast?.side==="friend"&&cast.amount?(cast.time-time)*1000+cast.delay+180:0;
+  if(remaining<=25) {battle.advance();return;}
+  if(queuedTurn===cast)return;
+  queuedTurn=cast;
+  setTimeout(()=>{
+    if(queuedTurn===cast)queuedTurn=null;
+    if(state.battle===match&&fx===cast)battle.advance();
+  },remaining);
 }
 
 function createSoundtrack() {
   let audio;
   let timer;
+  let grains;
   let step = 0;
   let mood = "";
   const motifs = {
@@ -228,7 +253,47 @@ function createSoundtrack() {
     });
   }
 
-  return { start, play };
+  function accent(effect,delay,impact) {
+    if(!audio||!state.sound||audio.state!=="running"||document.hidden||!impact)return;
+    const accents={
+      water:[660,2870,196],double:[910,3210,226],ember:[248,1460,102],
+      break:[690,2670,160],sealPulse:[524,2412,142],glassFall:[1230,3410,130],
+      inkWave:[202,1100,83],ivoryArc:[529,1884,151],hit:[232,1050,118]
+    };
+    const [low,high,bass]=accents[effect]??accents.hit;
+    if(!grains) {
+      grains=audio.createBuffer(1,Math.round(audio.sampleRate*.31),audio.sampleRate);
+      const data=grains.getChannelData(0);
+      let seed=44413;
+      for(let i=0;i<data.length;i++) {
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+        data[i]=seed/2147483648-1;
+      }
+    }
+    function whoosh(when,rise,peak,length) {
+      const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
+      source.buffer=grains;
+      filter.type="bandpass";filter.Q.value=.73;
+      filter.frequency.setValueAtTime(rise?low:high,when);
+      filter.frequency.exponentialRampToValueAtTime(rise?high:low,when+length);
+      gain.gain.setValueAtTime(.0001,when);
+      gain.gain.exponentialRampToValueAtTime(peak,when+(rise?length*.65:.022));
+      gain.gain.exponentialRampToValueAtTime(.0001,when+length);
+      source.connect(filter).connect(gain).connect(audio.destination);
+      source.start(when);source.stop(when+length);
+      source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+    }
+    const when=audio.currentTime+delay/1000+.014;
+    if(delay>100) whoosh(when-.102,true,.063,.122);
+    whoosh(when,false,effect==="ember"?.148:.106,.23);
+    tone(bass,when,.19,.088,"triangle");
+    if(effect==="double"){
+      whoosh(when+.198,false,.090,.16);
+      tone(bass*.87,when+.197,.16,.070,"triangle");
+    }
+  }
+
+  return { start, play, accent };
 }
 
 function makeFauna(region) {
@@ -904,7 +969,7 @@ document.addEventListener("click", event => {
     }
     case "move": battle.choose(value); break;
     case "answer": battle.answer(Number(value)); break;
-    case "advance": battle.advance(); break;
+    case "advance": advanceBattle(); break;
     case "potion": battle.potion(); break;
     case "retreat": battle.end(true); break;
     case "battle-end": battle.end(); break;

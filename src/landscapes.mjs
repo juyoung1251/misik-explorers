@@ -5,7 +5,7 @@ import { forestHeight } from "./dew-forest.mjs";
 
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
-  forest:{sky:"#729eb4",horizon:"#789ca7",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#b1d8ea",fog:33.0,light:2.98,ambient:1.57},
+  forest:{sky:"#527789",horizon:"#476d7c",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#b1d8ea",fog:35.0,light:3.36,ambient:1.43},
   forge:{sky:"#9c696e",horizon:"#ffcb9b",ground:"#a26c53",stone:"#bc9474",sun:"#ffd7a1",shade:"#b8a9d0",fog:64,light:2.75,ambient:1.63},
   pier:{sky:"#5bafce",horizon:"#ccecf0",ground:"#a2aa69",stone:"#d9bf88",sun:"#fff0d4",shade:"#9bd2ea",fog:77,light:2.75,ambient:1.95},
   market:{sky:"#383760",horizon:"#d78c8c",ground:"#70677b",stone:"#b39b87",sun:"#ffd79d",shade:"#9395da",fog:62,light:1.77,ambient:1.66},

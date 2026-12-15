@@ -266,7 +266,7 @@ function createBattle(state, io) {
       <div class="battler-top"><strong>${html(name)}</strong><span class="level">${html(level)}</span></div>
       <div class="meter-line"><span>HP</span><div class="meter${hit ? " meter-hit" : ""}${remaining <= 25 ? " low" : ""}" role="progressbar"
         aria-label="${html(name)} 체력" aria-valuenow="${health}" aria-valuemax="${max}"
-        style="--health:${remaining}%;--before:${before}%"><i></i></div></div>
+        style="--health:${remaining}%;--before:${before}%;--hit-wait:${hit?recent.delay:0}ms"><i></i></div></div>
       <small>${health} / ${max}</small></div></div>`;
   }
 

@@ -1,0 +1,365 @@
+import * as T from "three";
+import { PI, TAU, clamp, blend, seeded, smooth } from "./visual.mjs";
+
+const styles={
+  water: { contact:.46, duration:1.20, tint:"#6ae9ff", core:"#dcfcff", rim:"#278ae7", weight:1.0 },
+  double: { contact:.385, follow:.59, duration:1.18, tint:"#aeeb77", core:"#f0ffd6", rim:"#3b9359", weight:.87 },
+  ember: { contact:.53, duration:1.28, tint:"#ff9b4a", core:"#ffedb6", rim:"#bf3c36", weight:1.24 },
+  hit: { contact:.33, duration:.94, tint:"#e5c6a0", core:"#fff4d7", rim:"#a66c48", weight:.69 },
+  break: { contact:.40, duration:1.10, tint:"#f5d07e", core:"#ffefce", rim:"#b88957", weight:1.0 },
+  sealPulse: { contact:.40, duration:1.18, tint:"#e4cea2", core:"#fff4db", rim:"#9778c7", weight:1.08 },
+  inkWave: { contact:.36, duration:1.20, tint:"#9fc4df", core:"#dbe9f2", rim:"#795eaf", weight:.95 },
+  ivoryArc: { contact:.43, duration:1.19, tint:"#d9e1fa", core:"#fff7df", rim:"#a49fdc", weight:.97 },
+  glassFall: { contact:.51, duration:1.24, tint:"#cfd6ff", core:"#eef2ff", rim:"#a28deb", weight:1.14 },
+  heal: { contact:.42, duration:1.24, tint:"#a9f3ca", core:"#eeffe6", rim:"#509d8a", weight:.82 },
+  recruit: { contact:.48, duration:1.05, tint:"#f1d196", core:"#fff1cf", rim:"#b77a53", weight:.62 },
+  stanceShift: { contact:.31, duration:.93, tint:"#b9b4e4", core:"#eee3fc", rim:"#8176b9", weight:.68 },
+  miss: { contact:0, duration:.60, tint:"#8b9492", core:"#bcc2ba", rim:"#665e61", weight:0 }
+};
+const neutral={live:false,age:0,charge:0,forward:0,lift:0,strike:0,hurt:0,recover:0,twist:0,camera:0,contact:0};
+
+export function impactDelay(effect) {
+  return Math.round((styles[effect]??styles.hit).contact*1000);
+}
+
+function beat(t,start,end) {
+  return Math.sin(clamp((t-start)/(end-start),0,1)*PI);
+}
+
+export function combatPose(fx,time,still) {
+  if(!fx)return neutral;
+  const age=time-fx.time, element=fx.element??fx.effect, style=styles[element]??styles.hit;
+  if(age<0||age>=style.duration)return neutral;
+  if(still)return {...neutral,live:true,age,element,contact:beat(age,style.contact,style.contact+.18)};
+  if(element==="miss") return {...neutral,live:true,age,element,recover:beat(age,.012,.47),twist:-beat(age,.01,.43)*.34};
+  const self=["heal","stanceShift","recruit"].includes(element);
+  const power=style.weight;
+  const first=beat(age,style.contact-.045,style.contact+.34);
+  const second=style.follow?beat(age,style.follow-.024,style.follow+.26):0;
+  const contact=Math.max(beat(age,style.contact-.027,style.contact+.19),second*.68);
+  const charge=beat(age,.001,style.contact*.73);
+  const surge=(smooth(style.contact*.40,style.contact*.92,age)-smooth(style.contact+.06,style.duration-.06,age));
+  const forward=self?0:(surge*(element==="ember"?1.36:element==="hit"?.98:.63)-charge*.105)*power;
+  return {
+    live:true,age,element,charge,forward,
+    lift:(self?.14:element==="ember"?.40:element==="double"?.27:.17)*surge,
+    strike:self?0:Math.max(surge*.83,second*.62),
+    hurt:self?0:Math.max(first,second*.68)*power,
+    recover:beat(age,style.contact+.12,style.duration),twist:element==="double"?first*.68-second*.64:surge*.29,
+    camera:self?0:charge*.30+contact*.70*power,contact
+  };
+}
+
+const packetCount=48;
+const waveSteps=38;
+const waterSides=12;
+
+function ribbon(parent) {
+  const geom=new T.BufferGeometry();
+  const pos=new T.BufferAttribute(new Float32Array(waveSteps*6),3).setUsage(T.DynamicDrawUsage);
+  const uv=[],idx=[];
+  for(let i=0;i<waveSteps;i++) {
+    const t=i/(waveSteps-1),k=i*2;
+    uv.push(t,0,t,1);
+    if(i+1<waveSteps)idx.push(k,k+1,k+2,k+1,k+3,k+2);
+  }
+  geom.setAttribute("position",pos);
+  geom.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geom.setIndex(idx);
+  const mat=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
+    uniforms:{color:{value:new T.Color()},hot:{value:new T.Color()},strength:{value:0},drift:{value:0}},
+    vertexShader:"varying vec2 q; void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:`
+      varying vec2 q;uniform vec3 color, hot;uniform float strength, drift;
+      void main() {
+        float edge=1.-smoothstep(.14,.51,abs(q.y-.50));
+        float stripe=pow(max(0.,1.0-abs(q.y-.50)*2.0),3.);
+        float current=.45+.55*smoothstep(-.52,.68,sin(q.x*36.+sin(q.y*11.)*2.-drift*18.));
+        float fade=smoothstep(0.,.28,q.x)*(1.-smoothstep(.89,1.,q.x));
+        gl_FragColor=vec4(mix(color,hot,stripe*.92),strength*edge*fade*mix(current,1.,stripe));
+        #include <colorspace_fragment>
+      }`
+  });
+  const mesh=new T.Mesh(geom,mat);
+  mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=5;
+  parent.add(mesh);
+  return {mesh,pos,uniforms:mat.uniforms};
+}
+
+function currentMesh(parent) {
+  const geo=new T.BufferGeometry(),uv=[],indices=[];
+  const stride=waterSides+1;
+  const position=new T.BufferAttribute(new Float32Array(waveSteps*stride*3),3).setUsage(T.DynamicDrawUsage);
+  for(let i=0;i<waveSteps;i++)for(let j=0;j<=waterSides;j++) {
+    const k=i*stride+j;uv.push(i/(waveSteps-1),j/waterSides);
+    if(i<waveSteps-1&&j<waterSides)indices.push(k,k+1,k+stride,k+1,k+stride+1,k+stride);
+  }
+  geo.setAttribute("position",position);
+  geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);
+  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.FrontSide,toneMapped:false,
+    uniforms:{flow:{value:0},strength:{value:0}},
+    vertexShader:"varying vec2 wave;void main(){wave=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:`varying vec2 wave;uniform float flow,strength;
+      void main(){
+        float caustic=sin(wave.x*29.+wave.y*18.+sin(wave.y*21.+wave.x*9.)-flow*38.);
+        float ripples=sin(wave.x*46.-wave.y*23.-flow*24.);
+        float crest=pow(max(.0,caustic*.72+ripples*.28),4.);
+        float froth=pow(wave.x,6.)*.63+.16*pow(.5+.5*sin(wave.y*44.+wave.x*47.-flow*22.),7.);
+        vec3 deep=mix(vec3(.018,.17,.34),vec3(.042,.50,.64),.42+.31*caustic);
+        gl_FragColor=vec4(mix(deep,vec3(.75,.97,1.),clamp(crest+froth,0.,1.)),strength*(.46+crest*.39+froth*.21));
+        #include <colorspace_fragment>
+      }`
+  });
+  const mesh=new T.Mesh(geo,material);mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=4;
+  parent.add(mesh);
+  return {mesh,position};
+}
+
+function haloMaterial() {
+  return new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
+    uniforms:{tint:{value:new T.Color()},power:{value:0},time:{value:0}},
+    vertexShader:"varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:`
+      varying vec2 q;uniform vec3 tint;uniform float power,time;
+      void main(){
+        vec2 p=q-.5;float r=length(p),a=atan(p.x,p.y);
+        float halo=pow(max(0.,1.-2.*r),2.65);
+        float rings=(1.-smoothstep(.014,.043,abs(r-.258)))*(.62+.38*sin(a*7.+time*10.));
+        float streak=pow(max(.0,cos(a*6.+time*.5)),14.)*(1.-smoothstep(.11,.49,r));
+        gl_FragColor=vec4(tint,power*(halo*.77+rings*.26+streak*.32));
+        #include <colorspace_fragment>
+      }`
+  });
+}
+
+function circleMaterial() {
+  return new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
+    uniforms:{tint:{value:new T.Color()},intensity:{value:0},offset:{value:0}},
+    vertexShader:"varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:`
+      varying vec2 q;uniform vec3 tint;uniform float intensity,offset;
+      void main(){
+        vec2 p=q-.5;float r=length(p),a=atan(p.y,p.x);
+        float rim=1.-smoothstep(.005,.034,abs(r-.425+.009*sin(a*8.+offset)));
+        float rivulet=(1.-smoothstep(.007,.026,abs(r-.366)))*(.54+.46*sin(a*14.+offset));
+        float ticks=(1.-smoothstep(.025,.059,abs(r-.419)))*pow(max(0.,sin(a*19.+offset*.12)),11.);
+        gl_FragColor=vec4(tint,intensity*(rim*.76+rivulet*.45+ticks*.42));
+        #include <colorspace_fragment>
+      }`
+  });
+}
+
+function motes(parent) {
+  const geom=new T.BufferGeometry();
+  const position=new T.BufferAttribute(new Float32Array(packetCount*3),3).setUsage(T.DynamicDrawUsage);
+  const weight=new T.BufferAttribute(new Float32Array(packetCount),1).setUsage(T.DynamicDrawUsage);
+  const visible=new T.BufferAttribute(new Float32Array(packetCount),1).setUsage(T.DynamicDrawUsage);
+  geom.setAttribute("position",position);
+  geom.setAttribute("weight",weight);
+  geom.setAttribute("visibleWeight",visible);
+  const material=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
+    uniforms:{tint:{value:new T.Color()},core:{value:new T.Color()},kind:{value:0}},
+    vertexShader:`attribute float weight,visibleWeight;varying float glow;
+      void main(){glow=visibleWeight;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=clamp(weight*88./max(1.0,-p.z),1.,37.);gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`varying float glow;uniform vec3 tint,core;uniform float kind;
+      void main(){vec2 q=(gl_PointCoord-.5)*vec2(1.,kind>1.5?.79:1.0);float d=length(q);
+      float triangle=(1.-smoothstep(.31,.5,abs(q.x)+abs(q.y)*.75));
+      float body=(1.-smoothstep(.22,.49,d));float hot=1.-smoothstep(.016,.24,d);
+      gl_FragColor=vec4(mix(tint,core,hot),glow*(kind>.5&&kind<1.5?triangle:body));
+      #include <colorspace_fragment>
+      }`
+  });
+  const points=new T.Points(geom,material);
+  points.frustumCulled=false;points.visible=false;points.renderOrder=6;
+  parent.add(points);
+  const rand=seeded(41962);
+  const seeds=Array.from({length:packetCount},()=>[rand(),rand(),rand()]);
+  return {points,position,weight,visible,seeds,uniforms:material.uniforms};
+}
+
+function atlas(element) {
+  if (element==="double") return 1;
+  if (element==="ember") return 2;
+  return 0;
+}
+
+export function battleSpectacle(parent) {
+  const arrows=Array.from({length:4},()=>ribbon(parent));
+  const current=currentMesh(parent);
+  const floor=Array.from({length:3},()=>{
+    const disk=new T.Mesh(new T.PlaneGeometry(1,1),circleMaterial());
+    disk.rotation.x=-PI/2;disk.visible=false;disk.renderOrder=5;
+    parent.add(disk);
+    return disk;
+  });
+  const halo=new T.Mesh(new T.PlaneGeometry(1,1),haloMaterial());
+  halo.visible=false;halo.renderOrder=7;
+  parent.add(halo);
+  const dots=motes(parent);
+  const tower=new T.PointLight("#ffffff",0,7,1.8);
+  parent.add(tower);
+  const color=new T.Color(),core=new T.Color(),rim=new T.Color(),aim=new T.Vector3();
+  function clear(){
+    for(const arrow of arrows)arrow.mesh.visible=false;
+    for(const surface of floor)surface.visible=false;
+    halo.visible=dots.points.visible=current.mesh.visible=false;
+    tower.intensity=0;
+  }
+
+  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light}) {
+    clear();
+    if(!pose.live||!fx)return;
+    const {age,element,charge,contact}=pose;
+    const style=styles[element]??styles.hit;
+    const self=["heal","recruit","stanceShift"].includes(element);
+    const [sx,sy,sz]=source;
+    let [ex,ey,ez]=target;
+    if(self)[ex,ey,ez]=source;
+    color.set(fx.element||["water","double","ember","heal"].includes(element)?style.tint:fx.color||style.tint);
+    core.set(style.core);rim.set(style.rim);
+    const distance=Math.hypot(ex-sx,ez-sz)||1;
+    const perpendicularX=(ez-sz)/distance,perpendicularZ=-(ex-sx)/distance;
+    if(element==="water") {
+      ex=blend(ex,sx,.095);ey=blend(ey,sy,.17);ez=blend(ez,sz,.095);
+    }
+    const first=style.contact,after=age-first, follow=style.follow??first;
+    if(!still&&element!=="miss"){
+      if(element==="water"&&age>.155&&after<.192&&!light) {
+        const launch=smooth(.155,first,age),trailing=smooth(.307,first+.16,age);
+        if(launch-trailing>.006) {
+          current.mesh.visible=true;
+          for(let i=0;i<waveSteps;i++) {
+            const t=i/(waveSteps-1),p=blend(trailing,launch,t);
+            const arc=Math.sin(p*PI),sway=Math.sin(p*5.9)*arc*.51;
+            const x=blend(sx,ex,p)+perpendicularX*sway, z=blend(sz,ez,p)+perpendicularZ*sway;
+            const y=blend(sy,ey,p)+arc*.62;
+            const width=(.059+.27*Math.sin(t*PI*.92))*(.68+.32*launch);
+            for(let j=0;j<=waterSides;j++) {
+              const a=j/waterSides*TAU;
+              const radius=width*(1.+.19*Math.sin(a*3.+t*17.-age*18.));
+              const side=Math.cos(a)*radius;
+              current.position.setXYZ(i*(waterSides+1)+j,x+perpendicularX*side,y+Math.sin(a)*radius*.80,z+perpendicularZ*side);
+            }
+          }
+          current.position.needsUpdate=true;
+          current.mesh.material.uniforms.flow.value=age;
+          current.mesh.material.uniforms.strength.value=1-smooth(.02,.19,after);
+        }
+      }
+      const n=light?2:4;
+      for(let i=0;i<n;i++) {
+        const second=element==="double"&&i%2===1;
+        const end=second?follow:first;
+        const cast=end*.43+i*.014,travel=end-cast;
+        const head=clamp((age-cast)/travel,0,1.08);
+        const tail=clamp((age-cast-.20)/travel,0,1.08);
+        const fade=1-smooth(end+.036,end+.23,age);
+        const arrow=arrows[i];
+        const projectile=element!=="glassFall"&&element!=="inkWave"&&!self;
+        const splash=element==="water"&&after>=i*.013&&after<.46;
+        arrow.mesh.visible=splash||projectile&&head-tail>.032&&fade>.02;
+        if(!arrow.mesh.visible)continue;
+        if(splash) {
+          const wave=smooth(i*.013,.46,after),flare=1-Math.exp(-5.1*wave);
+          const angle=i*1.41+.24;
+          for(let j=0;j<waveSteps;j++) {
+            const t=j/(waveSteps-1),a=angle+(t-.40)*1.48;
+            const spread=(.34+flare*1.79)*(.64+t*.45);
+            const x=ex+Math.cos(a)*spread,z=ez+Math.sin(a)*spread;
+            const ridge=.18+(.56+flare*.20)*Math.sin(t*PI)-wave*.49;
+            const y=Math.max(targetFloor+.085,ey+ridge-(i%2)*.42),edge=(1.0-wave)*.15*Math.sin(t*PI);
+            arrow.pos.setXYZ(j*2,x,y-edge,z);
+            arrow.pos.setXYZ(j*2+1,x+Math.cos(a)*edge*.85,y+edge,z+Math.sin(a)*edge*.85);
+          }
+          arrow.pos.needsUpdate=true;
+          arrow.uniforms.color.value.copy(i%2?rim:color);
+          arrow.uniforms.hot.value.copy(core);
+          arrow.uniforms.strength.value=(1-wave)**1.42*(light?.42:.88);
+          arrow.uniforms.drift.value=age;
+          continue;
+        }
+        for(let j=0;j<waveSteps;j++) {
+          const t=j/(waveSteps-1),f=blend(tail,head,t),path=clamp(f,0,1);
+          const arc=Math.sin(path*PI);
+          const side=Math.sin(path*(element==="double"?PI:TAU*.85)+i*.92)*arc*
+            (element==="double"?(second?-.89:.88):element==="water"?.52:.35);
+          const width=Math.sin(t*PI)**.70*(i<2?.24:.11)*(element==="water"?1.62:element==="ember"?1.12:.84);
+          const lift=arc*(element==="ember"?.91:element==="water"?.39:second?.52:.75);
+          const x=blend(sx,ex,path)+perpendicularX*side,z=blend(sz,ez,path)+perpendicularZ*side;
+          const y=blend(sy,ey,path)+lift+(i-1.5)*.056;
+          arrow.pos.setXYZ(j*2,x-perpendicularX*width*.43,y-width,z-perpendicularZ*width*.43);
+          arrow.pos.setXYZ(j*2+1,x+perpendicularX*width*.43,y+width,z+perpendicularZ*width*.43);
+        }
+        arrow.pos.needsUpdate=true;
+        arrow.uniforms.color.value.copy(i%3===2?rim:color);
+        arrow.uniforms.hot.value.copy(core);
+        arrow.uniforms.strength.value=fade*(element==="water"&&!light?.52:i<2?.92:.54);
+        arrow.uniforms.drift.value=age;
+      }
+    }
+    for(let i=0;i<floor.length;i++) {
+      const lag=(element==="double"&&i===2?follow-first:0)+i*.065;
+      const progress=clamp((after-lag)/(.54+i*.05),0,1);
+      const ring=floor[i];
+      ring.visible=element!=="miss"&&(after>lag&&progress<1||i===0&&charge>.12&&!still);
+      if(!ring.visible)continue;
+      const charging=after<0;
+      const width=charging?1.03+charge*.76:.76+progress*(element==="water"?3.28:2.95);
+      ring.position.set(charging?sx:ex,(charging?sourceFloor:targetFloor)+.048+i*.012,charging?sz:ez);
+      ring.scale.setScalar(width);
+      ring.material.uniforms.tint.value.copy(i%2?rim:color);
+      ring.material.uniforms.intensity.value=charging?charge*.37:(1-progress)**1.44*(still?.55:.82);
+      ring.material.uniforms.offset.value=age*3.2+i*.81;
+    }
+    const peak=Math.max(contact,style.follow?beat(age,style.follow-.015,style.follow+.18):0);
+    halo.visible=peak>.025&&element!=="miss"&&!still;
+    if(halo.visible) {
+      halo.position.set(ex,ey,ez);
+      halo.quaternion.copy(camera.quaternion);
+      halo.scale.setScalar(1.21+peak*.83);
+      halo.material.uniforms.tint.value.copy(core).lerp(color,.26);
+      halo.material.uniforms.power.value=peak*(light?.39:element==="water"?.47:.67);
+      halo.material.uniforms.time.value=age;
+    }
+    if(!still&&element!=="miss"){
+      dots.points.visible=true;
+      dots.uniforms.tint.value.copy(color);
+      dots.uniforms.core.value.copy(core);
+      dots.uniforms.kind.value=atlas(element);
+      for(let i=0;i<packetCount;i++) {
+        const [u,v,w]=dots.seeds[i],a=i*2.399,uLag=u*.10;
+        let px,py,pz,alpha,weight;
+        if(age<first) {
+          const t=clamp((age-uLag)/(first*.87),0,1),scatter=(1-t)*(.44+v*.53);
+          const found=age>=uLag&&i<(light?15:27);
+          px=sx+Math.cos(a+t*3.5)*scatter;py=sy+Math.sin(a+t*4.2)*scatter*.68;pz=sz+Math.sin(a+t*3.5)*scatter;
+          if(element==="glassFall") {px=ex+Math.cos(a)*scatter*1.25;py=ey+2.9*(1-t)+u*.65;pz=ez+Math.sin(a)*scatter;}
+          alpha=found?Math.sin(t*PI)*.62:0;
+          weight=.30+v*.77;
+        } else {
+          const second=element==="double"&&i%2;
+          const local=age-(second?follow:first)-uLag*.62;
+          const life=.39+v*.27,t=clamp(local/life,0,1);
+          const spread=t*(.57+v*1.63), bounce=element==="water"?1.51:element==="ember"?.91:.98;
+          px=ex+Math.cos(a)*spread;
+          py=Math.max(targetFloor+.06,ey+(bounce*t-(bounce+.44)*t*t)*(1.31+w*.69)+(v-.38)*.28);
+          pz=ez+Math.sin(a)*spread*.80;
+          alpha=local>0&&local<life&&i<(light?25:packetCount)?(1-t)**1.65*.88:0;
+          weight=(.48+w*.74)*(1-.56*t);
+        }
+        dots.position.setXYZ(i,px,py,pz);dots.weight.setX(i,weight);dots.visible.setX(i,alpha);
+      }
+      dots.position.needsUpdate=dots.weight.needsUpdate=dots.visible.needsUpdate=true;
+      aim.set(ex,ey+.21,ez);
+      if(after<0)aim.set(sx,sy,sz);
+      tower.position.copy(aim);
+      tower.color.copy(color);
+      tower.intensity=peak*(light?20:74)+charge*(light?9:26);
+    }
+  }
+  return {draw,clear};
+}

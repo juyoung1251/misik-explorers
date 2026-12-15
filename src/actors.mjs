@@ -1,5 +1,6 @@
 import * as T from "three";
-import { PI, TAU, blend, mat, put, joint, tube, contact, smooth } from "./visual.mjs";
+import { PI, blend, put, joint, tube, contact, smooth } from "./visual.mjs";
+import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn } from "./character-craft.mjs";
 
 function detail(root,shape,p,size,color,options) {
   return put(root,shape,...p,...size,color,options);
@@ -23,21 +24,20 @@ function collar(root,y,z,r,color) {
 }
 
 export function explorer(variant="hero") {
+  if(variant!=="keeper") return tailoredExplorer();
   const root=new T.Group();
   const body=joint(root);
   const legs=[], arms=[];
-  const teal=variant==="keeper"?"#3d6265":"#406e61";
-  const leather=variant==="keeper"?"#713d5b":"#995744";
-  const skin=variant==="keeper"?"#b57857":"#ce966b";
+  const teal="#3d6265",leather="#713d5b",skin="#b57857";
   contact(root,.94,.62);
   oval(body,[0,.89,.02],[.55,.49,.39],"#334450");
   ball(body,[0,1.17,-.025],[.64,.61,.45],teal);
   cube(body,[0,1.017,.033],[.61,.12,.43],"#5f453c","fabric");
   crystal(body,[.20,1.015,-.20],[.14,.13,.07],"#deb087",.2);
-  collar(body,1.41,-.015,.45,variant==="keeper"?"#9d566a":"#f4c37a");
+  collar(body,1.41,-.015,.45,"#9d566a");
   const faceGroup=joint(body,0,1.61,-.025);
   ball(faceGroup,[0,0,0],[.445,.48,.46],skin);
-  ball(faceGroup,[0,.07,.05],[.48,.45,.45],variant==="keeper"?"#4c293c":"#453642");
+  ball(faceGroup,[0,.07,.05],[.48,.45,.45],"#4c293c");
   ball(faceGroup,[0,-.029,-.069],[.396,.366,.362],skin);
   ball(faceGroup,[0,-.036,-.245],[.112,.095,.063],skin);
   face(faceGroup,.103,.015,-.236,.043,"#845235");
@@ -57,24 +57,10 @@ export function explorer(variant="hero") {
     ball(arm,[.07*side,-.369,0],[.17,.171,.165],skin);
     tube(body,[side*.22,1.393,.11],[side*.21,.995,-.192],.035,leather,"fabric");
   }
-  if(variant==="keeper") {
-    crystal(faceGroup,[.199,.112,-.13],[.102,.114,.041],"#f5db9c",-.64);
-    const staff=joint(body,.47,.57,-.12);
-    tube(staff,[0,-.36,0],[0,.65,0],.037,"#8c634e","wood");
-    crystal(staff,[0,.68,0],[.21,.32,.18],"#e7c882",.24);
-  } else {
-    oval(faceGroup,[0,.141,.073],[.498,.258,.434],"#392d3c");
-    oval(faceGroup,[0,.223,.142],[.237,.232,.252],"#48333d");
-    detail(faceGroup,"disk",[0,.088,-.010],[.496,.078,.487],"#e2caa4",{finish:"fabric"});
-    oval(faceGroup,[.111,.080,.217],[.171,.102,.131],"#d8c2a1");
-    cube(faceGroup,[.171,-.068,.235],[.087,.283,.035],"#dec4a2","fabric").rotation.z=.31;
-    cube(faceGroup,[.112,-.111,.231],[.069,.266,.035],"#be9f81","fabric").rotation.z=-.18;
-    ball(body,[0,1.098,.27],[.55,.58,.44],leather);
-    oval(body,[0,1.26,.402],[.545,.23,.205],"#cc9a68");
-    oval(body,[0,.956,.428],[.33,.20,.135],"#b97958");
-    for(const side of [-1,1]) crystal(body,[.18*side,1.18,.432],[.106,.138,.056],"#e8b479",.15*side);
-    detail(body,"bowl",[.33,1.023,.291],[.145,.273,.149],"#cab16b",{finish:"metal",tilt:-.19});
-  }
+  crystal(faceGroup,[.199,.112,-.13],[.102,.114,.041],"#f5db9c",-.64);
+  const staff=joint(body,.47,.57,-.12);
+  tube(staff,[0,-.36,0],[0,.65,0],.037,"#8c634e","wood");
+  crystal(staff,[0,.68,0],[.21,.32,.18],"#e7c882",.24);
   let stride=0;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false}) {
     stride=blend(stride,motion,Math.min(1,dt*13));
@@ -256,134 +242,6 @@ function sprout(body,spec,groups) {
   }
 }
 
-function currentOtter(body,spec,groups) {
-  const wave="#b6eef1",blue="#387bb1",flax="#f3e2c8";
-  oval(body,[0,.48,.09],[.58,.87,.62],blue);
-  oval(body,[0,.48,-.142],[.388,.66,.229],flax);
-  groups.head.position.set(0,.945,-.12);
-  const head=groups.head;
-  ball(head,[0,0,0],[.655,.53,.555],"#458dc1");
-  for(const side of [-1,1]) {
-    ball(head,[side*.219,.215,.055],[.211,.200,.174],"#3a78ad");
-    ball(head,[side*.223,.220,-.020],[.133,.13,.071],wave);
-    ball(head,[side*.106,-.089,-.199],[.273,.235,.244],flax);
-    for(let whisker=0;whisker<3;whisker++) {
-      const end=-.087+whisker*.030;
-      tube(head,[side*.175,-.102,-.294],[side*(.266+whisker*.02),end,-.292],.012,"#28465a");
-    }
-    const arm=joint(body,side*.269,.620,-.04);
-    arm.rotation.z=side*.39;
-    oval(arm,[0,-.10,-.077],[.167,.397,.205],blue);
-    ball(arm,[0,-.247,-.106],[.169,.139,.185],flax);
-    const foot=joint(body,side*.158,.18,-.004);
-    groups.legs.push(foot);
-    oval(foot,[0,-.078,-.056],[.207,.192,.309],blue);
-  }
-  face(head,.157,.005,-.239,.078,"#30526b");
-  ball(head,[0,-.074,-.307],[.113,.074,.082],"#263249");
-  oval(head,[0,.301,.006],[.158,.23,.143],wave).rotation.z=-.24;
-  oval(head,[.113,.246,.028],[.115,.15,.114],"#69bce5").rotation.z=-.57;
-  const tail=groups.tail;
-  tail.position.set(0,.294,.30);
-  oval(tail,[0,-.071,.345],[.411,.161,.86],"#285d95").rotation.x=.26;
-  oval(tail,[0,.008,.475],[.306,.087,.49],wave).rotation.x=.21;
-  for(const side of [-1,1]) {
-    const ring=joint(body,side*.269,.408,.152);
-    for(let i=0;i<10;i++) {
-      const a=i*.47,r=.012+i*.015;
-      const b=a+.47,d=r+.015;
-      tube(ring,[side*(.022-r*.19),Math.cos(a)*r,Math.sin(a)*r],
-        [side*(.022-d*.19),Math.cos(b)*d,Math.sin(b)*d],.021,flax);
-    }
-  }
-}
-
-let elderCrown, elderMantle;
-
-function mushroomCrown() {
-  if(elderCrown) return elderCrown;
-  elderCrown=new T.LatheGeometry([[.04,.02],[.41,.035],[.91,.025],[1.19,.01],[1.25,.10],
-    [1.23,.22],[1.13,.34],[.94,.47],[.69,.56],[.32,.59],[.01,.57]].map(([x,y])=>new T.Vector2(x,y)),48);
-  const pos=elderCrown.attributes.position,colors=[];
-  const c=new T.Color(),gill=new T.Color("#cbb295"),edge=new T.Color("#d3a8bb"),
-    violet=new T.Color("#91638e"),plum=new T.Color("#6f4d7d"),light=new T.Color("#ae7eaa");
-  for(let i=0;i<pos.count;i++) {
-    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),a=Math.atan2(z,x),r=Math.hypot(x,z);
-    const material=1+.033*Math.sin(a*7)+.026*Math.sin(a*4+.33);
-    const undulation=(.049*Math.sin(a*5+.45)+.038*Math.sin(a*9))*smooth(.30,1.1,r);
-    pos.setXYZ(i,x*material,y+undulation+.063*x-.122*z,z*material*.87);
-    const pattern=.5+.22*Math.sin(a*8+r*11)+.20*Math.sin(a*13+r*17);
-    c.copy(gill).lerp(edge,smooth(.04,.13,y)).lerp(violet,smooth(.12,.23,y));
-    if(y>.13)c.lerp(pattern>.53?light:plum,Math.abs(pattern-.53)*1.04);
-    colors.push(c.r,c.g,c.b);
-  }
-  elderCrown.setAttribute("color",new T.Float32BufferAttribute(colors,3));elderCrown.computeVertexNormals();
-  return elderCrown;
-}
-
-function forestElder(body,spec,groups) {
-  const cream=spec.pale, bark="#675547", cloak=spec.color, edge="#b899b9";
-  oval(body,[0,.58,.035],[1.14,1.09,.95],"#9a7963");
-  if(!elderMantle) {
-    elderMantle=new T.LatheGeometry([[.51,0],[.76,.085],[.76,.27],[.65,.63],[.44,.91],[.34,1.04]].map(([x,y])=>new T.Vector2(x,y)),35);
-  }
-  const mantle=new T.Mesh(elderMantle,mat(cloak,"fabric"));
-  mantle.position.set(0,.125,.08);mantle.scale.z=.72;
-  mantle.castShadow=true;mantle.receiveShadow=true;body.add(mantle);
-  for(const side of [-1,1]) {
-    const foot=joint(body,side*.369,.25,.016);
-    groups.legs.push(foot);
-    oval(foot,[0,-.09,-.074],[.33,.30,.49],bark);
-    for(let t=0;t<3;t++) {
-      oval(foot,[(t-1)*.095,-.162,-.27],[.123,.128,.19],t%2?"#948166":"#7f6b57");
-    }
-    const arm=joint(body,side*.54,.642,-.02);
-    arm.rotation.z=side*.25;
-    oval(arm,[0,-.10,-.052],[.253,.440,.31],"#795b83");
-    oval(arm,[side*.066,-.31,-.081],[.199,.224,.203],cream);
-    for(let i=0;i<3;i++) {
-      const z=-.31+i*.14;
-      const fold=oval(body,[side*(.47+i*.07),.27+i*.087,z],[.14,.31,.18],i===1?edge:"#887294");
-      fold.rotation.z=side*.29;
-    }
-  }
-  const head=groups.head;
-  head.position.set(0,1.125,-.155);
-  oval(head,[0,-.058,.017],[.69,.70,.66],cream);
-  oval(head,[0,-.162,-.227],[.429,.244,.279],"#dcc0a2");
-  ball(head,[0,-.1,-.352],[.143,.106,.114],"#b68a63");
-  for(const side of [-1,1]) {
-    const brow=oval(head,[side*.163,.118,-.245],[.212,.073,.164],"#ad926f");
-    brow.rotation.z=side*.36;
-    for(let i=0;i<3;i++){
-      const beard=oval(head,[side*(.075+i*.076),-.222-i*.037,-.294+i*.023],[.175,.34-i*.034,.132],i===0?"#f0dabb":"#e0c5ab");
-      beard.rotation.z=side*(.26+i*.27);
-    }
-  }
-  face(head,.162,.035,-.275,.083,"#775038");
-  const crown=new T.Mesh(mushroomCrown(),new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide}));
-  crown.userData.material=true;
-  crown.castShadow=true;crown.receiveShadow=true;
-  crown.rotation.z=-.035;crown.position.set(0,.263,.08);head.add(crown);
-  for(let i=0;i<24;i++) {
-    const a=i/24*TAU;
-    const s=Math.sin(a),c=Math.cos(a);
-    const rim=.024+(.039*Math.sin(a*5+.45)+.027*Math.sin(a*9));
-    tube(head,[.365*s,.298,.08+.25*c],[1.116*s,.261+rim+.061*s-.112*c,.08+.93*c],.021+(i%3)*.004,i%2?"#e1c6a5":"#d2b28e");
-  }
-  for(const [x,y,z,s] of [[-.43,.79,.24,.24],[-.56,.72,.44,.17],[-.15,.83,.34,.15],[.55,.68,.28,.20],[.73,.60,.13,.14]]) {
-    oval(head,[x,y-.04,z],[s*2.11,s*.70,s*1.67],"#85915a");
-    oval(head,[x,y+s*.16,z],[s*.32,s*.69,s*.32],"#dbc4a9");
-    oval(head,[x,y+s*.41,z],[s*.92,s*.35,s*.85],edge);
-  }
-  tube(head,[.64,.63,.24],[.88,.91,.30],.066,"#695549","wood");
-  tube(head,[.88,.91,.30],[1.07,1.06,.36],.048,"#8a6c4b","wood");
-  tube(head,[1.07,1.06,.36],[1.18,1.25,.30],.034,"#916f4d","wood");
-  for(const [x,y,z,tilt] of [[1.21,1.25,.296,-.47],[1.08,1.088,.322,.62],[.86,.92,.32,.69]]) {
-    detail(head,"dart",[x,y,z],[.23,.25,.30],"#a6ab69",{turn:.87,tilt,finish:"herb",cast:false});
-  }
-}
-
 function starGuardian(body,spec,groups) {
   const violet=spec.color, lilac="#a89bc4", cream="#e9d6cd", bronze="#c89c64", warm="#f5cc91";
   oval(body,[0,.86,.21],[.86,.78,1.48],violet);
@@ -473,24 +331,28 @@ function expeditionDetails(key,spec,body,groups) {
 export function creature(key,spec) {
   const root=new T.Group();
   const body=joint(root);
-  const groups={ head:joint(body),tail:joint(body),legs:[],wings:[],ears:[] };
+  const groups={ head:joint(body),tail:joint(body),legs:[],wings:[],ears:[],arms:[] };
   const air=["moth","bird","fish"].includes(spec.model);
   const long=["otter","rabbit","goat","regent"].includes(spec.model);
   const heavy=["crab","beetle","snail"].includes(spec.model);
   const shadow=contact(root,key==="gForest"?2.05:heavy?1.41:1.12,key==="gForest"?1.4:1.00);
   if(key==="gObservatory") starGuardian(body,spec,groups);
-  else if(key==="gForest") forestElder(body,spec,groups);
-  else if(key==="current") currentOtter(body,spec,groups);
+  else if(key==="gForest") sculptElder(body,groups);
+  else if(key==="current") sculptOtter(body,groups);
+  else if(key==="pebble") sculptPebble(body,groups);
+  else if(key==="acorn") sculptAcorn(body,groups);
   else if(long) pup(body,spec,key,groups);
   else if(heavy) crawler(body,spec,groups);
   else if(air) aerial(body,spec,groups);
   else sprout(body,spec,groups);
   expeditionDetails(key,spec,body,groups);
-  const crestY=key==="current"?.55:spec.model==="mushroom"?.70:.43;
+  const crestY=key==="current"?.55:key==="acorn"?1.53:key==="pebble"?.40:spec.model==="mushroom"?.70:.43;
   const crest=crystal(groups.head,[0,crestY,-.02],[.174,.245,.144],"#f1cf8e",.14);
   const crestAccent=detail(groups.head,"ring",[0,crestY-.07,-.02],[.31,.31,.28],spec.detail,{pitch:PI/2,finish:"metal"});
+  const tailPitch=groups.tail.rotation.x;
   let gait=0;
-  function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0}) {
+  function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
+    charge=0,recover=0,twist=0,applause=0}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     const breathing=still?0:Math.sin(time*2.9+x)*.032;
@@ -499,21 +361,37 @@ export function creature(key,spec) {
     root.rotation.y=turn;
     root.scale.setScalar(scale*grow);
     const hover=air?.18+breathing*1.9:stage*.07;
-    body.position.y=hover+jump+(still?0:Math.abs(Math.sin(phase))*gait*.087)+breathing*.38;
-    body.position.z=-strike*.18;
-    body.rotation.x=strike*.19-hurt*.17;
-    body.rotation.z=hurt*(still?.02:Math.sin(time*75)*.21);
-    body.scale.set(1+breathing*.4,1+breathing-strike*.10,1+strike*.09);
-    groups.head.rotation.x=-strike*.24+hurt*.23;
-    groups.tail.rotation.y=still?0:Math.sin(time*4.2)*(.12+gait*.20);
+    body.position.y=hover+jump+(still?0:Math.abs(Math.sin(phase))*gait*.087)+breathing*.38-charge*.13+applause*.10;
+    body.position.z=-strike*.18+charge*.11;
+    body.rotation.x=strike*.22-hurt*.26-charge*.13+recover*.10;
+    body.rotation.y=twist*.30;
+    body.rotation.z=hurt*(still?.02:Math.sin(time*47)*.14)+twist*.19;
+    body.scale.set(1+breathing*.4+charge*.072,1+breathing-strike*.075-charge*.116,1+strike*.09);
+    groups.head.rotation.x=-strike*.24+hurt*.23-charge*.10+applause*-.15;
+    groups.head.rotation.y=twist*.20;
+    groups.tail.rotation.y=still?0:Math.sin(time*4.2)*(.12+gait*.20)+twist*.37;
+    groups.tail.rotation.x=tailPitch+hurt*.33-strike*.33+charge*.09;
     for(let i=0;i<groups.legs.length;i++) {
-      groups.legs[i].rotation.x=still?0:Math.sin(phase+i*PI)*gait*.51;
+      groups.legs[i].rotation.x=still?0:Math.sin(phase+i*PI)*gait*.51+(i%2?.33:-.26)*strike-hurt*.12;
     }
     for(let i=0;i<groups.wings.length;i++) {
       groups.wings[i].rotation.z=(i?1:-1)*(still?.13: .13+Math.sin(time*(spec.model==="moth"?15:10))*(.21+gait*.24));
     }
     for(let i=0;i<groups.ears.length;i++) {
-      groups.ears[i].rotation.x=still?0:Math.sin(time*3.9+i)*.09+gait*.16;
+      groups.ears[i].rotation.x=still?0:Math.sin(time*3.9+i)*.09+gait*.16+recover*.21-hurt*.32;
+    }
+    for(let i=0;i<groups.arms.length;i++) {
+      const side=i%2?1:-1;
+      groups.arms[i].rotation.set(-strike*(i?.68:1.12)-applause*.52+charge*.32+hurt*.36,
+        twist*side*.31,side*(.33+strike*(i?.63:.39)+applause*.62+hurt*.26-charge*.19));
+    }
+    if(groups.crown)groups.crown.rotation.x=(key==="gForest"?.24:0)+strike*.051-hurt*.107+recover*.042+(still?0:breathing*.72);
+    groups.claws?.forEach((thumb,i)=>{
+      thumb.rotation.z=(i?1:-1)*(.40+charge*.42-strike*.24+(still?0:.08*Math.sin(time*4.3+i)));
+    });
+    if(groups.heat){
+      groups.heat.rotation.z=strike*.24+(still?0:Math.sin(time*7.8)*.13);
+      groups.heat.scale.y=1+charge*.28+(still?0:Math.sin(time*12)*.077);
     }
     crest.visible=level>=3&&!spec.guardian;
     crestAccent.visible=level>=6&&!spec.guardian;
@@ -524,5 +402,8 @@ export function creature(key,spec) {
 
 export function vanish(actor) {
   actor.root.removeFromParent();
-  actor.root.traverse(node => { if(node.userData.material || node.material?.map && node.material.transparent) node.material.dispose(); });
+  actor.root.traverse(node => {
+    if(node.userData.geometry) node.geometry.dispose();
+    if(node.userData.material || node.material?.map && node.material.transparent) node.material.dispose();
+  });
 }

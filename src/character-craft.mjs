@@ -1,0 +1,586 @@
+import * as T from "three";
+import { PI, TAU, blend, contact, joint, put, seeded, smooth } from "./visual.mjs";
+
+const surfaces=new Map();
+const models=new Map();
+
+function grain(kind) {
+  const canvas=document.createElement("canvas");
+  canvas.width=canvas.height=128;
+  const ctx=canvas.getContext("2d"),rand=seeded(kind==="cloth"?91320:kind==="cap"?836492:725162);
+  ctx.fillStyle="#bfbab1";ctx.fillRect(0,0,128,128);
+  for(let i=0;i<2250;i++) {
+    const v=(108+rand()*135)|0;
+    ctx.fillStyle=`rgba(${v},${v},${v},${kind==="clay"?.13:.37})`;
+    const w=kind==="cap"?2+rand()*5:1+rand()*2;
+    ctx.fillRect(rand()*128,rand()*128,w,kind==="cloth"?1:1+rand()*3);
+  }
+  if(kind==="cloth") {
+    for(let i=0;i<128;i+=3) {
+      ctx.fillStyle=i%2?"#faf3e614":"#62554829";
+      ctx.fillRect(i,0,1,128);ctx.fillRect(0,i,128,1);
+    }
+  }
+  if(kind==="cap") {
+    for(let i=0;i<78;i++) {
+      const x=rand()*128,y=rand()*128;
+      ctx.strokeStyle=i%3?"#82707b50":"#fee8df58";
+      ctx.lineWidth=.6+rand()*.75;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+1.9,y+7,x-1.2,y+11+rand()*19);ctx.stroke();
+    }
+  }
+  const texture=new T.CanvasTexture(canvas);
+  texture.wrapS=texture.wrapT=T.RepeatWrapping;
+  texture.anisotropy=4;
+  return texture;
+}
+
+const grains=new Map();
+function paint(kind,color,vertexColors=false) {
+  const key=kind+color+vertexColors;
+  if(surfaces.has(key))return surfaces.get(key);
+  if(!grains.has(kind)&&["cloth","clay","cap","leather","stone"].includes(kind))grains.set(kind,grain(kind==="stone"?"cap":kind));
+  const props={color,vertexColors,roughness:.77};
+  if(grains.has(kind)) {
+    props.bumpMap=grains.get(kind);
+    props.bumpScale=kind==="stone"?.062:kind==="cap"?.035:kind==="cloth"?.018:kind==="leather"?.023:.016;
+  }
+  if(kind==="glaze") Object.assign(props,{roughness:.26,clearcoat:.58,clearcoatRoughness:.32});
+  if(kind==="eye") Object.assign(props,{roughness:.18,clearcoat:.64});
+  if(kind==="brass") Object.assign(props,{roughness:.34,metalness:.64});
+  if(kind==="ember") Object.assign(props,{emissive:"#ff4e16",emissiveIntensity:.62,roughness:.31,clearcoat:.44});
+  const Material=["glaze","eye","ember"].includes(kind)?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
+  const material=new Material(props);
+  surfaces.set(key,material);return material;
+}
+
+function coordinate(a,b,c,d,t) {
+  return .5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t);
+}
+
+function loftShape(rows,around,deform,tint) {
+  const profile=rows.map(([y,x,z,cx=0,cz=0])=>[y,x,z,cx,cz]);
+  const steps=(rows.length-1)*3,stride=around+1;
+  const positions=[],colors=[],uv=[],indices=[];
+  const linear=new T.Color();
+  for(let j=0;j<=steps;j++) {
+    const k=Math.min(rows.length-2,Math.floor(j/3)),t=j/3-k;
+    const a=profile[Math.max(0,k-1)],b=profile[k],c=profile[k+1],d=profile[Math.min(k+2,profile.length-1)];
+    const [h,r,g,cx,cz]=b.map((value,i)=>coordinate(a[i],value,c[i],d[i],t));
+    for(let i=0;i<=around;i++) {
+      const angle=i/around*TAU, s=Math.sin(angle), co=Math.cos(angle);
+      const rad=deform?.(angle,h)??1;
+      const x=cx+Math.max(.001,r)*rad*s,z=cz-Math.max(.001,g)*rad*co;
+      positions.push(x,h,z);
+      uv.push(i/around*1.55,j/steps*1.65);
+      if(tint) {
+        tint(linear,angle,h,x,z);
+        colors.push(linear.r,linear.g,linear.b);
+      }
+      if(i<around&&j<steps) {
+        const n=j*stride+i;indices.push(n,n+stride,n+1,n+1,n+stride,n+stride+1);
+      }
+    }
+  }
+  const geom=new T.BufferGeometry();
+  geom.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  geom.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  if(tint)geom.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  geom.setIndex(indices);geom.computeVertexNormals();
+  const norm=geom.attributes.normal,v=new T.Vector3(),w=new T.Vector3();
+  for(let j=0;j<=steps;j++) {
+    const first=j*stride,last=first+around;
+    v.fromBufferAttribute(norm,first).add(w.fromBufferAttribute(norm,last)).normalize();
+    norm.setXYZ(first,v.x,v.y,v.z);norm.setXYZ(last,v.x,v.y,v.z);
+  }
+  return geom;
+}
+
+function model(root,name,rows,pos,color,kind,{deform,tint,around=36}={}) {
+  if(!models.has(name))models.set(name,loftShape(rows,around,deform,tint));
+  const mesh=new T.Mesh(models.get(name),paint(kind,color,Boolean(tint)));
+  mesh.position.set(...pos);
+  mesh.castShadow=mesh.receiveShadow=true;
+  root.add(mesh);
+  return mesh;
+}
+
+function swell(root,pos,size,color,kind="clay") {
+  return put(root,"sphere",...pos,...size,paint(kind,color));
+}
+
+function stitch(root,points,radius,color,kind="cloth") {
+  const curve=new T.CatmullRomCurve3(points.map(point=>new T.Vector3(...point)));
+  const mesh=new T.Mesh(new T.TubeGeometry(curve,Math.max(7,points.length*3),radius,6,false),paint(kind,color));
+  mesh.userData.geometry=true;
+  root.add(mesh);
+  return mesh;
+}
+
+function ribbon(root,points,width,color,kind="cloth") {
+  const path=new T.CatmullRomCurve3(points.map(point=>new T.Vector3(...point)));
+  const positions=[],uv=[],indices=[];
+  for(let i=0;i<=12;i++) {
+    const t=i/12,p=path.getPoint(t),d=path.getTangent(t);
+    const bend=width*(.71+.29*Math.sin(t*PI*.83));
+    const length=Math.hypot(d.x,d.y)||1;
+    positions.push(p.x-d.y/length*bend,p.y+d.x/length*bend,p.z+.011,p.x+d.y/length*bend,p.y-d.x/length*bend,p.z-.010);
+    uv.push(0,t,1,t);
+    if(i<12) { const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2); }
+  }
+  const geom=new T.BufferGeometry();
+  geom.setAttribute("position",new T.Float32BufferAttribute(positions,3));geom.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geom.setIndex(indices);geom.computeVertexNormals();
+  const material=paint(kind,color).clone();
+  material.side=T.DoubleSide;
+  const mesh=new T.Mesh(geom,material),node=joint(root);
+  mesh.userData={geometry:true,material:true};
+  mesh.castShadow=mesh.receiveShadow=true;
+  node.add(mesh);
+  return node;
+}
+
+function eye(root,x,y,z,scale,tint,{white=false,turn=0}={}) {
+  const socket=joint(root,x,y,z);socket.rotation.y=turn;
+  const layer=(dx,dy,dz,w,h,depth,color,kind)=>swell(socket,[dx*scale,dy*scale,dz*scale],[w*scale,h*scale,depth*scale],color,kind);
+  layer(0,0,0,.318,.412,.109,"#2b2526","clay");
+  if(white)layer(0,-.003,-.041,.263,.337,.087,"#f6e6d7","eye");
+  layer(white?.021:0,-.006,-.066,.212,.287,.111,tint,"eye");
+  layer(.005,-.008,-.111,.126,.216,.056,"#181e2c","eye");
+  layer(-.036,.071,-.137,.092,.091,.025,"#fff3da","eye");
+  layer(.049,-.065,-.137,.035,.043,.019,"#c3d7e6","eye");
+  return socket;
+}
+
+const cloth="#46705a", brightCloth="#688770", linen="#dbbf92", dark="#424440", leather="#87553d", hair="#3e302b", skin="#d5a27a";
+const coatProfile=[[.65,.354,.249,0,.041],[.73,.366,.266,0,.018],[.88,.316,.272],[1,.281,.257],[1.23,.349,.240,0,-.016],[1.40,.318,.191],[1.48,.231,.161],[1.50,.15,.143]];
+const cuffProfile=[[-.31,.115,.112],[-.29,.146,.137],[-.22,.137,.133],[-.14,.154,.141],[-.03,.164,.143],[.027,.111,.11]];
+const bootProfile=[[-.221,.008,.008,0,-.054],[-.209,.135,.215,0,-.075],[-.174,.151,.231,0,-.087],
+  [-.130,.151,.235,0,-.052],[-.054,.129,.207,0,-.030],[.007,.115,.132,0,.017],[.092,.107,.106,0,.02],[.123,.092,.088,0,.02]];
+
+export function tailoredExplorer() {
+  const root=new T.Group(),body=joint(root),legs=[],arms=[];
+  contact(root,1.27,.87,.46);
+  model(body,"tailored-coat",coatProfile,[0,0,0],cloth,"cloth",{
+    deform:(a,y)=>1+(.011+.06*smooth(1.01,.67,y))*Math.sin(a*7+y*3)+.020*Math.cos(a*4-y*13)
+  });
+  model(body,"shirt-collar",[[0,.132,.120],[.012,.181,.157],[.076,.174,.144],[.10,.129,.109]],
+    [0,1.412,-.007],brightCloth,"cloth");
+  model(body,"neck",[[0,.092,.078],[.032,.113,.098],[.17,.095,.092]], [0,1.43,0],skin,"clay");
+  ribbon(body,[[-.233,1.421,-.116],[-.132,1.356,-.206],[.045,1.211,-.272],[.231,1.020,-.192]],.025,linen);
+  ribbon(body,[[.233,1.416,-.118],[.154,1.371,-.185],[.036,1.288,-.240]],.022,linen);
+  const waistband=[[0,.291,.258],[.018,.309,.270],[.083,.306,.269],[.114,.289,.253]];
+  model(body,"woven-sash",waistband,[0,.93,.009],"#cdaf81","cloth",{deform:(a,y)=>1+.026*Math.sin(a*4+y*67)});
+  const bow=joint(body,.044,.978,.288);
+  swell(bow,[0,0,.011],[.126,.082,.080],"#d7b78e","cloth");
+  ribbon(bow,[[.03,-.008,.012],[.106,-.101,.055],[.139,-.298,.046]],.034,"#d8bb95");
+  ribbon(bow,[[-.025,-.002,.021],[-.079,-.103,.062],[-.111,-.27,.073]],.036,"#bf9e74");
+  const belt=stitch(body,[[.222,1.431,.075],[.138,1.326,.227],[-.053,1.17,.295],[-.267,1.0,.219],[-.385,.862,.113]],.032,"#795039","leather");
+  belt.castShadow=true;
+  stitch(body,[[.244,1.417,.079],[.155,1.311,.237],[-.039,1.159,.313],[-.253,.989,.245],[-.379,.852,.135]],.008,"#c19166","leather");
+  const pouch=joint(body,-.370,.838,.121);pouch.rotation.z=-.19;
+  model(pouch,"leather-satchel",[[-.226,.020,.016],[-.205,.163,.104],[-.153,.206,.147],[-.008,.207,.137],[.112,.164,.107],[.133,.129,.091]],
+    [0,0,0],leather,"leather");
+  ribbon(pouch,[[-.170,.096,.115],[-.095,.054,.154],[.031,.026,.159],[.154,.08,.113]],.043,"#ae7652","leather").rotation.z=.03;
+  put(pouch,"ring",0,.028,.167,.088,.079,.30,paint("brass","#d4a45f"));
+  stitch(pouch,[[-.164,-.136,.093],[-.121,-.176,.112],[0,-.193,.128],[.105,-.167,.111],[.166,-.122,.088]],.008,"#c39170");
+
+  const head=joint(body,0,1.669,-.021);
+  model(head,"trainee-face",[[-.214,.052,.063,0,-.041],[-.182,.146,.157,0,-.040],[-.102,.205,.182,0,-.028],[.027,.213,.196],[.119,.186,.180],[.167,.113,.103],[.175,.027,.023]],
+    [0,0,0],skin,"clay");
+  model(head,"swept-hair",[[-.124,.165,.076,0,.115],[-.083,.213,.109,0,.112],[.038,.232,.154,0,.073],[.133,.214,.188,0,.026],[.205,.161,.147,0,.036],[.246,.086,.096,.010,.053],[.255,.008,.010,.012,.064]],
+    [0,0,0],hair,"clay",{deform:(a,y)=>1+.021*Math.sin(a*13+y*21)+.037*Math.cos(a*5-y*13)});
+  const knot=joint(head,.017,.240,.124);
+  model(knot,"trainee-topknot",[[-.061,.021,.023],[-.040,.090,.082],[.032,.119,.103,.018],[.100,.091,.078,.013],[.138,.037,.038,-.007],[.143,.005,.006]],
+    [0,0,0],"#3c2b23","clay",{deform:(a,y)=>1+.041*Math.cos(a*10+y*23)}).rotation.z=.26;
+  for(let i=0;i<6;i++) {
+    const x=(i-2.5)*.046;
+    stitch(head,[[x*.86,.151,.215],[x,.112,.235],[x*1.38,.050,.227],[x*1.52,-.016,.199]],.009,i%2?"#785a43":"#50382d","clay");
+  }
+  model(head,"tied-headcloth",[[0,.217,.216],[.026,.235,.222],[.061,.231,.223],[.072,.213,.211]],
+    [0,.061,.013],linen,"cloth",{deform:(a,y)=>1+.018*Math.sin(a*4+y*109)});
+  const tails=joint(head,.072,.095,.224);
+  swell(tails,[0,0,0],[.118,.090,.101],"#ead7af","cloth");
+  const ties=[
+    ribbon(tails,[[0,-.013,.009],[.093,-.111,.077],[.168,-.237,.023]],.039,"#e3c79b"),
+    ribbon(tails,[[0,-.01,.021],[-.049,-.117,.078],[-.109,-.247,.071]],.033,"#c6a47f")
+  ];
+  for(const s of [-1,1]){
+    swell(head,[s*.204,-.056,.026],[.089,.135,.097],skin);
+    swell(head,[s*.235,-.059,-.006],[.041,.080,.062],"#bd875f");
+    eye(head,s*.097,-.030,-.181,.231,"#64422e",{turn:-s*.19});
+  }
+  swell(head,[0,-.074,-.205],[.107,.092,.087],"#dbac83");
+  stitch(head,[[-.047,-.132,-.193],[0,-.141,-.205],[.046,-.133,-.193]],.007,"#925f46","clay");
+
+  for(const side of [-1,1]) {
+    const leg=joint(body,side*.167,.750,.025);
+    legs.push(leg);
+    model(leg,"pleated-trousers",[[-.440,.09,.082],[-.395,.121,.107],[-.279,.155,.135],[-.157,.175,.153],[-.037,.159,.141],[.057,.137,.138]],
+      [0,0,0],dark,"cloth",{deform:(a,y)=>1+.059*Math.sin(a*5+y*14)+.038*Math.sin(a*9-y*17)});
+    const ankle=joint(leg,0,-.531,.012);
+    model(ankle,"work-boot",bootProfile,[0,0,0],"#684534","leather",{around:32});
+    model(ankle,"boot-sole",bootProfile.slice(0,4).map(([y,x,z,cx,cz])=>[y-.015,x*1.013,z*1.035,cx,cz]),[0,-.006,0],"#392e2a","leather",
+      {around:32});
+    for(const t of [-.015,.044,.095]) {
+      put(ankle,"ring",0,t,.024,.236,.245,.94,paint("cloth",t>.07?"#ba9b75":"#d3b489"),{pitch:PI/2});
+    }
+    const arm=joint(body,side*.295,1.335,-.024);
+    const elbow=joint(arm,side*.026,-.270,-.006);
+    arms.push({arm,elbow});
+    model(arm,"gathered-sleeve",cuffProfile,[side*.013,0,.009],cloth,"cloth",{deform:(a,y)=>1+.029*Math.cos(a*7+y*26),around:28});
+    model(arm,"sleeve-band",[[-.062,.12,.111],[-.049,.142,.131],[.01,.138,.125],[.029,.125,.116]],[side*.018,-.244,.007],linen,"cloth");
+    model(elbow,"forearm",[[-.183,.069,.065],[-.157,.092,.086],[-.077,.104,.095],[.024,.102,.095]],
+      [side*.014,-.012,0],skin,"clay",{around:28});
+    swell(elbow,[side*.017,-.193,-.031],[.206,.195,.209],skin);
+    swell(elbow,[-side*.055,-.183,-.098],[.095,.123,.104],"#d6a279");
+    for(let k=0;k<3;k++) {
+      const x=side*(.030+k*.033);
+      swell(elbow,[x,-.225,-.077],[.062,.104,.119],"#d3a177");
+    }
+  }
+
+  let stride=0;
+  return {root,update({x,y,z,turn,motion=0,run=false,time,dt,still=false,command=0,brace=0,ready=false}) {
+    stride=blend(stride,motion,Math.min(1,dt*13));
+    const wave=still?0:Math.sin(time*(run?13:9.7))*stride;
+    const stay=still?0:Math.sin(time*2.08)*.011;
+    root.position.set(x,y,z);root.rotation.y=turn;
+    body.position.y=Math.abs(wave)*.071+stay-brace*.018-(ready?.026:0);
+    body.rotation.set(stride*(run?.138:.070)+(ready?.11:0)+brace*.13-command*.079,command*-.21,command*.075);
+    head.rotation.set(-command*.08+brace*.12, -.10-command*.16+(still?0:Math.sin(time*1.4)*.038), .021);
+    bow.rotation.x=-wave*.28;
+    pouch.rotation.x=wave*.083;
+    for(let i=0;i<legs.length;i++) {
+      const sign=i?1:-1;
+      legs[i].position.x=sign*(ready?.211:.167);
+      legs[i].rotation.x=wave*sign*.79+brace*sign*.103+(ready?sign*.136:0);
+      legs[i].rotation.y=sign*.135;
+      const {arm,elbow}=arms[i];
+      arm.rotation.x=-wave*sign*.69-(i?command*1.22:command*.28)+brace*.23;
+      arm.rotation.z=sign*(.17+command*(i?.33:.18)+brace*.09);
+      elbow.rotation.x=-.19-(ready?.23:0)-(i?command*.47:brace*.30)-Math.abs(wave)*.29;
+      ties[i].rotation.x=wave*.43+(still?0:Math.sin(time*3.2+i)*.069);
+    }
+  }};
+}
+
+const otterBlue=new T.Color("#477eba"),otterLight=new T.Color("#6fa7cf"),otterCream=new T.Color("#f3ddbb"),otterDark=new T.Color("#2f5d91");
+function bodyTint(out,a,h) {
+  const front=Math.cos(a), soft=.20+.16*Math.cos(a-h*7)+.075*Math.sin(a*6+h*19);
+  const patch=smooth(.54+.22*(h-.47)**2,.68+.25*(h-.47)**2,front);
+  out.copy(otterDark).lerp(otterBlue,.69+soft).lerp(otterCream,patch);
+}
+function cheekTint(out,a,h) {
+  const front=Math.cos(a), soft=.19+.16*Math.cos(a-h*7)+.10*Math.sin(a*6+h*19);
+  const patch=smooth(.49,.69,front+.47*smooth(-.06,-.246,h))*(1-smooth(-.085,-.024,h));
+  out.copy(otterBlue).lerp(otterLight,soft).lerp(otterCream,patch);
+}
+
+export function sculptOtter(body,groups) {
+  const blue="#477fba",warm="#f4dabb",deep="#2f5d90",white="#f6e4bd";
+  const shell=[[.064,.079,.088,0,.039],[.102,.220,.211,0,.046],[.193,.274,.294,0,.039],[.340,.326,.335,0,.030],
+    [.496,.319,.331,0,.006],[.673,.256,.281,0,-.045],[.813,.201,.201,0,-.098],[.879,.139,.149,0,-.121],[.898,.029,.044,0,-.128]];
+  model(body,"otter-pear-body",shell,[0,0,0],"#ffffff","clay",{tint:bodyTint,around:54});
+  const head=groups.head;head.position.set(0,.943,-.153);
+  head.scale.set(1.035,.93,1.013);
+  model(head,"otter-cheek-head",[[-.263,.040,.072,0,-.045],[-.224,.199,.200,0,-.056],[-.152,.287,.274,0,-.068],
+    [-.020,.314,.289,0,-.026],[.124,.294,.244,0,.027],[.230,.242,.206,0,.036],
+    [.299,.151,.138,0,.052],[.317,.034,.048,0,.057]], [0,0,0],"#ffffff","clay",{tint:cheekTint,around:50});
+  for(const side of [-1,1]) {
+    const ear=joint(head,side*.273,.197,.068);
+    groups.ears.push(ear);ear.rotation.z=side*-.30;
+    swell(ear,[0,0,.023],[.181,.197,.137],blue);
+    swell(ear,[0,.007,-.031],[.113,.128,.042],"#9ab9d1");
+    swell(head,[side*.087,-.119,-.304],[.260,.176,.186],warm);
+    eye(head,side*.163,-.008,-.258,.33,"#422c28",{turn:-side*.29});
+    for(let w=0;w<3;w++) {
+      const sy=-.106-w*.026;
+      stitch(head,[[side*.178,sy,-.366],[side*.255,sy+.007,-.373],[side*(.336+w*.0165),sy+.022-w*.017,-.350]],
+        .0068,"#e8ddbd","clay");
+    }
+    const arm=joint(body,side*.253,.63,-.060);arm.rotation.z=side*.38;
+    groups.arms.push(arm);
+    model(arm,"otter-flipper",[[-.359,.022,.028,0,-.051],[-.337,.089,.087,0,-.054],[-.241,.104,.117,0,-.044],
+      [-.114,.109,.123,0,-.007],[.016,.083,.096]],
+      [0,0,0],blue,"clay",{around:30});
+    swell(arm,[0,-.317,-.085],[.161,.105,.161],white);
+    const foot=joint(body,side*.154,.112,-.064);
+    groups.legs.push(foot);
+    model(foot,"otter-web-foot",[[-.117,.019,.029,0,-.04],[-.100,.112,.205,0,-.082],[-.042,.139,.193,0,-.081],
+      [.031,.109,.140,0,-.072],[.077,.049,.052,0,-.035]],
+      [0,0,0],deep,"clay",{around:30});
+    const trail=[];
+    for(let i=0;i<=23;i++) {
+      const t=i/23,a=t*TAU*1.02-.4,r=.024+t*.138;
+      const y=.358+Math.sin(a)*r,z=.057+Math.cos(a)*r*1.02;
+      const depth=Math.sqrt(Math.max(.22,1-((z-.03)/.326)**2));
+      trail.push([side*(.320*depth+.009),y,z]);
+    }
+    stitch(body,trail,.029,"#eed7b3","clay");
+  }
+  swell(head,[0,-.118,-.409],[.121,.080,.083],"#242229","eye");
+  const mouth=joint(head,.073,-.201,-.346);mouth.rotation.y=-.31;
+  swell(mouth,[0,0,.012],[.125,.096,.028],"#663c3a");
+  swell(mouth,[0,-.024,-.006],[.072,.045,.012],"#d48f83");
+  const ripple=joint(head,0,.262,.036);
+  groups.crown=ripple;
+  for(const [dx,y,z,radius,turn] of [[-.104,.178,.011,.098,.55],[.096,.089,.090,.081,-.61]]) {
+    const drop=joint(ripple,dx,y,z);drop.rotation.z=turn;
+    model(drop,`dew-drop-${radius}`,[[-.146,.005,.007],[-.074,radius*.63,radius*.52],[.003,radius*.93,radius*.70],[.062,radius*.74,radius*.62],[.093,.016,.014]],
+      [0,0,0],dx<0?"#60c7e7":"#7eddf3","glaze",{around:26});
+    swell(drop,[-.023,.048,-.053],[.025,.036,.011],"#c8f0f6","glaze");
+  }
+  const tail=groups.tail;tail.position.set(0,.228,.274);
+  const paddle=joint(tail,0,.086,.305);
+  paddle.rotation.x=1.01;paddle.rotation.y=.19;
+  model(paddle,"otter-rounded-paddle",[[-.352,.006,.009],[-.302,.110,.052],[-.176,.200,.073],[.017,.216,.079],
+    [.168,.170,.069],[.273,.083,.041],[.321,.005,.009]],
+    [0,0,0],"#3e6ea6","clay",{around:39,deform:(a,y)=>1+.037*Math.cos(a*6+y*9)});
+  for(let i=-2;i<=2;i++) {
+    const u=i*.070;
+    stitch(paddle,[[u*.47,-.229,-.053],[u*.93,-.111,-.071],[u,.032,-.081],[u*.69,.185,-.057],[u*.39,.255,-.036]],
+      .0072,i%2?"#7795b2":"#688aac","clay");
+  }
+}
+
+const mantlePlum=new T.Color("#7d5e83"),mantleDark=new T.Color("#553e67"),mantleLight=new T.Color("#ae81a3");
+function mantleTint(out,a,y) {
+  const direction=.5+.5*Math.cos(a+.67), fold=.5+.5*Math.sin(a*8+y*1.6);
+  out.copy(mantleDark).lerp(mantlePlum,.55+direction*.37).lerp(mantleLight,fold*.28);
+}
+
+function elderHatGeometry() {
+  if(models.has("elder-hat"))return models.get("elder-hat");
+  const top=new T.BufferGeometry(),segments=144,rings=28;
+  const positions=[],uv=[],colors=[],indices=[];
+  const violet=new T.Color("#866096"),light=new T.Color("#a677ab"),linenColor=new T.Color("#dfbdad"),
+    tan=new T.Color("#b08a6b"),hue=new T.Color();
+  const profile=(r,angle,under)=>{
+    const skew=1+.071*Math.cos(angle*3+.37)+.033*Math.sin(angle*7-1.1);
+    const valance=(.057*Math.sin(angle*5)+.031*Math.cos(angle*12))*smooth(.32,1,r);
+    const x=Math.sin(angle)*r*1.27*skew,z=-Math.cos(angle)*r*1.02*skew;
+    if(under) {
+      const ridges=.074*Math.pow(.5+.5*Math.sin(angle*38+3.8*r),1.52)*smooth(.08,.35,r)*(1-.75*smooth(.87,1,r));
+      return [x,.15+.15*r+.14*Math.sin(r*PI)+valance-z*.101-ridges,z];
+    }
+    return [x,.31+.51*(1-r*r)**.84+.10*Math.sin(r*PI*1.32)+valance-z*.101,z];
+  };
+  for(let layer=0;layer<2;layer++) {
+    const under=layer===1;
+    for(let r=0;r<=rings;r++) {
+      const w=Math.max(.001,r/rings);
+      for(let s=0;s<=segments;s++) {
+        const a=s/segments*TAU;
+        positions.push(...profile(w,a,under));uv.push(s/segments*2,w*2);
+        const strokes=.5+.5*Math.sin(a*27+w*21+Math.cos(a*7-w*8));
+        if(under) {
+          const lig=.5+.5*Math.sin(a*38+3.8*w);
+          hue.copy(tan).lerp(linenColor,.35+lig*.40+w*.07);
+        } else {
+          hue.copy(violet).lerp(light,strokes*.60+.15*Math.cos(a*4+w*13));
+          hue.lerp(linenColor,smooth(.91,1.0,w)*.87);
+        }
+        colors.push(hue.r,hue.g,hue.b);
+        if(r===rings||s===segments)continue;
+        const k=layer*(rings+1)*(segments+1)+r*(segments+1)+s;
+        if(under)indices.push(k,k+segments+1,k+1,k+1,k+segments+1,k+segments+2);
+        else indices.push(k,k+1,k+segments+1,k+1,k+segments+2,k+segments+1);
+      }
+    }
+  }
+  top.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  top.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  top.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  top.setIndex(indices);top.computeVertexNormals();
+  const n=top.attributes.normal;
+  const a=new T.Vector3(),b=new T.Vector3();
+  for(let i=0;i<2*(rings+1);i++){
+    const p=i*(segments+1),q=p+segments;
+    a.fromBufferAttribute(n,p).add(b.fromBufferAttribute(n,q)).normalize();
+    n.setXYZ(p,a.x,a.y,a.z);n.setXYZ(q,a.x,a.y,a.z);
+  }
+  models.set("elder-hat",top);
+  return top;
+}
+
+export function sculptElder(body,groups) {
+  const wool="#ead5b6",warm="#dbbfa0",bark="#6d5b4c",plum="#825f89",lining="#b989aa";
+  const coat=[[.183,.628,.357,0,.094],[.229,.752,.478,0,.073],[.406,.727,.493,0,.059],[.578,.676,.467,0,.018],
+    [.762,.602,.422,0,-.021],[.925,.506,.363,0,-.046],[1.093,.436,.279],[1.196,.322,.247],[1.232,.252,.179]];
+  model(body,"elder-draped-mantle",coat,[0,0,0],"#ffffff","cloth",{
+    tint:mantleTint,around:48,deform:(a,y)=>1+(.032+.056*smooth(.53,.18,y))*Math.sin(a*8+y*2.3)+.018*Math.cos(a*12-y*9)
+  });
+  const seam=[];
+  for(let i=0;i<=30;i++) {
+    const a=i/30*TAU;
+    seam.push([Math.sin(a)*(.734+.020*Math.sin(a*8)),.237+.04*Math.sin(a*6),.074-Math.cos(a)*.469]);
+  }
+  stitch(body,seam,.018,"#bd91aa","cloth");
+  for(const side of [-1,1]) {
+    const foot=joint(body,side*.41,.256,.055);
+    groups.legs.push(foot);
+    model(foot,"Elder knotted foot",[[-.242,.025,.044],[-.224,.149,.23,0,-.114],[-.143,.184,.213,0,-.090],[-.068,.173,.199,0,-.035],[.051,.138,.150],[.09,.112,.102]],
+      [0,0,0],bark,"leather",{deform:(a,y)=>1+.086*Math.sin(a*6+y*11)});
+    for(let i=0;i<3;i++) {
+      swell(foot,[(i-1)*.109,-.163,-.260],[.158,.153,.148],i%2?"#b39173":"#987858","leather");
+    }
+    const arm=joint(body,side*.568,.792,.030);groups.arms.push(arm);
+    arm.rotation.z=side*.268;
+    model(arm,"Elder layered sleeve",[[-.397,.027,.027],[-.358,.095,.098],[-.296,.144,.126],[-.185,.181,.153],[-.031,.146,.145],[.087,.113,.099]],
+      [side*.018,0,-.028],plum,"cloth",{deform:(a,y)=>1+.061*Math.sin(a*6-y*10)});
+    swell(arm,[0,-.366,-.023],[.178,.209,.201],warm,"clay");
+    const embroidery=[];
+    for(let i=0;i<=23;i++) {
+      const t=i/23,a=t*TAU*1.29+.21,r=.009+t*.138;
+      const y=.43+Math.cos(a)*r, z=-.253+Math.sin(a)*r*1.15;
+      const x=side*(.695*Math.sqrt(Math.max(.47,1-((z-.055)/.499)**2))+.029);
+      embroidery.push([x,y,z]);
+    }
+    stitch(body,embroidery,.019,"#b594a0","cloth");
+  }
+  const head=groups.head;head.position.set(0,1.135,-.172);
+  model(head,"elder-carved-face",[[-.319,.084,.097,0,.038],[-.272,.213,.173,0,-.016],[-.166,.289,.249,0,-.035],[-.043,.319,.274,0,-.007],
+    [.085,.303,.233,0,.023],[.229,.238,.174,0,.045],[.271,.105,.091,0,.037],[.285,.031,.047]],
+    [0,0,0],wool,"clay",{around:42,deform:(a,y)=>1+.033*Math.cos(5*a-y*12)});
+  swell(head,[0,-.085,-.272],[.186,.177,.161],"#cfaa84");
+  for(const side of [-1,1]) {
+    eye(head,side*.146,-.005,-.231,.385,"#80522d",{white:true,turn:-side*.23});
+    const brow=stitch(head,[[side*.062,.047,-.250],[side*.112,.092,-.250],[side*.213,.084,-.209]],.033,"#ab8969","clay");
+    brow.rotation.z=side*.08;
+    for(let i=0;i<4;i++) {
+      const leaf=joint(head,side*(.068+.073*i),-.168+i*.025,-.271+.023*i);
+      leaf.rotation.z=side*(.191+i*.224);leaf.rotation.x=.11+i*.041;
+      model(leaf,`beard-plume-${i}`,[[-.343+i*.032,.009,.013],[-.306+i*.021,.065,.064],[ -.220,.111,.102],[ -.114,.124,.099],[ .009,.041,.040]],
+        [0,0,0],i%2?"#e3caab":"#efdab9","clay",{around:22,deform:(a,y)=>1+.062*Math.cos(a*6+y*6)});
+      stitch(leaf,[[0,-.277+i*.017,-.053],[.011,-.20,-.098],[.008,-.089,-.072]],.008,"#c4a586","clay");
+    }
+  }
+  model(head,"elder-crown-stipe",[[.12,.149,.106,0,.077],[.202,.194,.154,0,.076],
+    [.295,.227,.193,0,.083],[.36,.280,.224,0,.102],[.391,.211,.17,0,.113]],
+    [0,0,0],"#ddc4a6","cap",{around:36,deform:(a,y)=>1+.046*Math.sin(a*10+y*9)});
+  const hat=joint(head,0,.096,.101);hat.rotation.z=-.16;hat.scale.set(1.07,1,1.02);
+  const surface=new T.Mesh(elderHatGeometry(),paint("cap","#ffffff",true));
+  surface.castShadow=surface.receiveShadow=true;hat.add(surface);
+  const growth=joint(hat,.392,.67,.073);
+  stitch(growth,[[0,-.022,.03],[.306,.015,.19],[.501,.167,.221],[.692,.196,.141],[.826,.335,.082]],.072,"#785f4c","leather");
+  stitch(growth,[[.399,.082,.218],[.392,.193,.197],[.462,.274,.137]],.046,"#92754e","leather");
+  const moss=[[-.420,.707,-.122,.42],[-.107,.818,-.16,.31],[.102,.814,-.301,.31],[.342,.747,-.104,.27],[.608,.647,.052,.24],[-.610,.581,-.202,.22]];
+  for(const [x,y,z,s] of moss) {
+    for(let j=0;j<7;j++){
+      const a=j*2.399,r=s*(.12+j*.094);
+      put(hat,"pebble",x+Math.sin(a)*r,y-j*.008,z+Math.cos(a)*r,s*.54,s*.17,s*.48,paint("cap",j%3?"#8d985f":"#b0aa69"),{turn:a});
+    }
+    if(s<.23)continue;
+    const stem=joint(hat,x,y,z);
+    stem.rotation.z=x*.28;
+    model(stem,"small plum mushroom stem",[[0,.042,.047],[.065,.042,.037],[.152,.031,.036],[.184,.023,.033]],
+      [0,0,0],"#cdb39b","cap",{around:20});
+    model(stem,"small plum mushroom hood",[[.137,.04,.047],[.161,.150,.118],[.196,.146,.110],[.251,.090,.065],[.266,.006,.008]],
+      [0,0,0],x%2>.3?"#9c71a0":lining,"cap",{around:27});
+  }
+  for(const [x,y,z,roll] of [[.83,.30,.077,-.65],[.44,.266,.134,.55],[.713,.190,.157,.85]]) {
+    const leaf=joint(growth,x,y,z);
+    leaf.rotation.set(0,0,roll);
+    model(leaf,"new elder leaf",[[0,.009,.009],[.065,.051,.020],[.145,.067,.018],[.234,.008,.011]],
+      [0,0,0],"#a6a568","clay",{around:15});
+  }
+  groups.crown=hat;
+}
+
+const shellGround=new T.Color("#544d4f"),shellSlate=new T.Color("#8b9b90"),shellClay=new T.Color("#d0af88");
+function shellTint(out,a,y) {
+  const band=.5+.5*Math.sin(y*48+3.20*Math.cos(a*2)+1.33*Math.sin(a*6));
+  const crest=smooth(.54,.91,y)*(.58+.42*Math.sin(a*3)**2);
+  out.copy(shellGround).lerp(shellSlate,crest).lerp(shellClay,band*.18);
+}
+
+export function sculptPebble(body,groups) {
+  const rust="#a95146",bronze="#c8795b",cream="#f0c497",slate="#686d64";
+  model(body,"pebble-crustacean",[[.07,.03,.06],[.17,.40,.34],[.30,.52,.59],[.44,.58,.64],[.55,.54,.60],
+    [.71,.43,.50],[.77,.25,.38],[.79,.035,.049]],[0,0,.062],rust,"leather",{around:38});
+  model(body,"pebble-weathered-shell",[[.35,.43,.54,0,.11],[.44,.65,.63,0,.12], [.57,.678,.649,0,.13],
+    [.70,.62,.58,0,.15],[.79,.52,.493,-.018,.12],[.90,.369,.411,-.035,.12], [.975,.16,.23,-.06,.116],[1.003,.014,.015,-.11,.108]],
+    [0,0,0],"#fffaf0","stone",{around:51,tint:shellTint,deform:(a,y)=>1+.084*Math.sin(3*a+y*8)+.054*Math.sin(7*a+y*11)});
+  for(let i=0;i<9;i++) {
+    const a=i*2.399, r=.21+(i%4)*.109, x=Math.sin(a)*r,z=.09+Math.cos(a)*r;
+    swell(body,[x,.957-r*.45,z],[.14+i%3*.042,.089,.156],i%3?"#829576":"#a0a77c","stone");
+  }
+  const head=groups.head;head.position.set(0,.425,-.484);
+  model(head,"pebble-undershell-face",[[-.140,.12,.09],[-.104,.274,.168],[-.016,.328,.249], [.09,.277,.211], [.169,.154,.109]],
+    [0,0,.029],bronze,"leather",{around:34});
+  stitch(head,[[-.108,-.043,-.191],[-.02,-.072,-.213],[.054,-.063,-.201],[.095,-.032,-.194]],.010,"#553534","clay");
+  groups.claws=[];
+  for(const side of [-1,1]) {
+    const eyeStalk=joint(head,side*.197,.131,-.051);
+    stitch(eyeStalk,[[0,-.075,.03],[side*.033,.065,-.012],[side*.025,.15,-.025]],.048,bronze,"leather");
+    swell(eyeStalk,[side*.025,.15,-.025],[.172,.177,.175],cream,"glaze");
+    eye(eyeStalk,side*.029,.162,-.093,.28,"#855332",{turn:side*.13});
+    groups.ears.push(eyeStalk);
+    for(let i=0;i<3;i++) {
+      const leg=joint(body,side*.501,.316,.06+i*.21);groups.legs.push(leg);
+      stitch(leg,[[0,.033,0],[side*.158,.043,.056],[side*.29,-.041,.099],[side*.34,-.225,.068]],.060,bronze,"leather");
+      swell(leg,[side*.273,-.044,.094],[.159,.135,.149],rust,"clay");
+      swell(leg,[side*.336,-.220,.073],[.121,.135,.146],cream,"clay");
+    }
+    const arm=joint(body,side*.457,.400,-.333);groups.arms.push(arm);
+    stitch(arm,[[0,0,.03],[side*.207,-.032,-.122],[side*.291,.002,-.255]],.087,bronze,"clay");
+    const palm=joint(arm,side*.341,.016,-.36);palm.rotation.x=-1.22;palm.rotation.z=side*.32;
+    model(palm,"pebble-claw-palm",[[-.164,.039,.038],[-.109,.147,.132],[.015,.212,.158],[.119,.213,.139],[.207,.119,.091]],
+      [0,0,0],bronze,"leather",{around:37,deform:(a,y)=>1+.044*Math.sin(a*5+y*22)});
+    const jab=joint(palm,side*.068,.103,-.023);jab.rotation.z=side*.20;
+    model(jab,`pebble-jaw-${side}`,[[0,.128,.087],[.124,.109,.071],[.213,.080,.060,-side*.037],[.284,.039,.039,-side*.100],[.293,.007,.011,-side*.145]],
+      [0,0,0],cream,"leather",{around:37});
+    const thumb=joint(palm,-side*.126,.065,.011);
+    model(thumb,`pebble-thumb-${side}`,[[0,.082,.074],[.093,.071,.060],[.185,.043,.039,side*.044],[.227,.008,.011,side*.100]],
+      [0,0,0],slate,"stone",{around:33});
+    groups.claws.push(thumb);
+  }
+}
+
+const acornAmber=new T.Color("#e9a958"),acornRed=new T.Color("#9d4835"),acornCream=new T.Color("#f5d495");
+function seedTint(out,angle,y) {
+  const face=smooth(.31,.98,Math.cos(angle));
+  out.copy(acornRed).lerp(acornAmber,smooth(.2,.87,y)+face*.16).lerp(acornCream,face*.29);
+}
+
+export function sculptAcorn(body,groups) {
+  const bark="#623c32",clay="#914b39",toffee="#bd7951",cream="#f6cd92";
+  const head=groups.head;head.position.y=.11;
+  model(head,"glowing-acorn-seed",[[.055,.019,.016],[.091,.181,.18],[.218,.312,.289],[.38,.415,.34],
+    [.605,.440,.375],[.741,.424,.37],[.865,.303,.277],[.925,.016,.018]],
+    [0,0,0],"#ffffff","clay",{around:44,tint:seedTint,deform:(a,y)=>1+.030*Math.cos(a*7+y*3)});
+  model(head,"carved-acorn-cup",[[.706,.374,.332],[.736,.455,.409],[.823,.473,.421],[.944,.385,.348],
+    [1.012,.246,.242],[1.038,.115,.114],[1.050,.024,.031]],
+    [0,0,.028],clay,"stone",{around:42,deform:(a,y)=>1+.052*Math.sin(a*13+y*9)});
+  for(let row=0;row<4;row++) {
+    const count=19-row*3;
+    for(let i=0;i<count;i++) {
+      const a=(i+(row%2)*.5)/count*TAU, r=.418-(row*.059),y=.779+row*.064;
+      const scale=joint(head,Math.sin(a)*r,y,.026-Math.cos(a)*r*.901);
+      scale.rotation.set(.50+row*.13,a,0);
+      swell(scale,[0,.011,-.017],[.124,.103,.062],(i+row)%3?toffee:clay,"stone");
+    }
+  }
+  for(const side of [-1,1]) {
+    eye(head,side*.170,.527,-.325,.466,"#855338",{white:true,turn:side*.24});
+    swell(head,[side*.245,.414,-.288],[.13,.081,.055],"#e49262","clay");
+    const leg=joint(body,side*.213,.186,-.085);groups.legs.push(leg);
+    swell(leg,[side*.013,-.104,-.047],[.271,.162,.249],bark,"leather");
+    const arm=joint(body,side*.338,.532,.014);groups.arms.push(arm);
+    model(arm,"acorn-twig-arm",[[-.246,.020,.016],[-.189,.075,.062],[-.108,.094,.087],[.019,.063,.057]],
+      [0,0,0],toffee,"leather");
+    swell(arm,[0,-.181,-.012],[.117,.123,.13],cream,"clay");
+  }
+  stitch(head,[[-.094,.394,-.315],[0,.363,-.338],[.085,.393,-.315]],.012,bark,"clay");
+  const flame=joint(head,0,1.004,.017);groups.heat=flame;
+  model(flame,"acorn-ember-silhouette",[[.014,.064,.061],[.091,.134,.102],[.178,.115,.106,.021],[.263,.084,.080,.034],
+    [.344,.039,.046,.021,.027],[.427,.006,.011,-.041,.063],[.469,.002,.004,-.069,.078]],
+    [0,0,0],"#ed8532","ember",{around:34,deform:(a,y)=>1+.092*Math.sin(a*5+y*21)});
+  model(flame,"acorn-ember-heart",[[.039,.045,.037],[.104,.071,.052],[.168,.064,.043,.012],[.232,.029,.023,.011],[.30,.004,.006,-.019]],
+    [0,0,-.065],"#ffe28e","ember",{around:29});
+  stitch(head,[[.103,1.01,.012],[.155,1.150,.070],[.252,1.208,.103]],.023,bark,"leather");
+  const leaf=joint(head,.198,1.131,.083);leaf.rotation.z=-.82;
+  model(leaf,"acorn-leaf-tip",[[0,.008,.008],[.060,.067,.019],[.137,.073,.022],[.190,.053,.016],[.251,.003,.005]],
+    [0,0,0],"#869254","clay",{around:20});
+}

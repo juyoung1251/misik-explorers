@@ -407,7 +407,7 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .duel-stage .battler .meter{height:10px;border-color:#6e6853;background:#1c3440}
 .duel-stage .battler .meter i{width:var(--health);background:linear-gradient(#b7ed88,#59ad78)}
 .duel-stage .battler .meter.low i{background:linear-gradient(#f4a96e,#d46661)}
-.duel-stage .meter-hit i{animation:arena-hp .46s .18s cubic-bezier(.17,.75,.22,1) both}
+.duel-stage .meter-hit i{animation:arena-hp .43s var(--hit-wait,.18s) cubic-bezier(.17,.75,.22,1) both}
 @keyframes arena-hp{from{width:var(--before)}to{width:var(--health)}}
 .duel-stage .pixel-badge{background:#38636b;border-color:#916f51}
 .battle-dock,.castle-duel{
@@ -452,8 +452,8 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .battle-dock .review-answers summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .battle-dock .battle-log{font-weight:750}
 .battle-dock .trials{padding:5px 10px;margin-bottom:6px;min-height:26px}
-#game[data-mode=battle] .duel-impact{top:calc(var(--arena-height)*.40);left:60%}
-#game[data-mode=battle] .duel-impact[data-target=friend]{top:calc(var(--arena-height)*.55);left:38%}
+#game[data-mode=battle] .duel-impact{top:var(--damage-y,calc(var(--arena-height)*.40));left:var(--damage-x,60%)}
+#game[data-mode=battle] .duel-impact[data-target=friend]{top:var(--damage-y,calc(var(--arena-height)*.55));left:var(--damage-x,38%)}
 @media(max-width:680px){
   #game[data-mode=battle]{--arena-height:clamp(198px,43dvh,440px)}
   .duel-location{gap:5px;padding:4px 8px}
@@ -487,10 +487,36 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
   border-color:#b7a477;
 }
 #game[data-field=forest] .battle-dock{
+  padding-inline:clamp(10px,1.6vw,25px);
   background:radial-gradient(ellipse at 50% -3%,#3d5949,#233a36 68%,#182c2b);
 }
 #game[data-field=forest] .battle-deck{
-  background:repeating-linear-gradient(47deg,#98723d0a 0 1px,#fff8e105 1px 4px),radial-gradient(ellipse at 43% 12%,#fff3d8,#eddbb3 88%);
+  width:min(1520px,100%);
+  outline:2px double #b28d56;
+  outline-offset:-8px;
+  padding-inline:clamp(13px,3.8vw,52px);
+  background:
+    radial-gradient(ellipse at 0 0,#995d2333,transparent 24%),
+    radial-gradient(ellipse at 100% 100%,#99692b33,transparent 31%),
+    repeating-linear-gradient(47deg,#98723d0b 0 1px,#fff8e105 1px 4px),
+    radial-gradient(ellipse at 43% 12%,#fff4db,#f1dcb2 90%);
+  box-shadow:inset 0 0 18px #a47e3e4d,0 0 0 5px #506451,0 0 0 6px #b49965,0 9px 24px #132621ba;
+}
+#game[data-field=forest] .battle-deck h2{
+  margin-block:9px 16px;
+  text-align:center;
+}
+#game[data-field=forest] .battle-dock .answer{
+  background:linear-gradient(128deg,#2b514a,#183b38);
+  border:2px solid #b69c69;
+  box-shadow:inset 0 0 0 2px #142e29,0 1px 3px #634d3c59;
+}
+#game[data-field=forest] .battle-dock .answer:hover:not(.static){background:#326059}
+#game[data-field=forest] .battle-dock .answer.correct{background:#426846}
+#game[data-field=forest] .battle-dock .answer.wrong{background:#754a45}
+@media(min-width:840px) and (min-height:715px){
+  #game[data-field=forest] .battle-deck{padding-block:22px}
+  #game[data-field=forest] .battle-dock .answer{min-height:64px}
 }
 @media(max-width:680px){
   #game[data-mode=battle][data-field=forest]{--arena-height:clamp(198px,44dvh,440px)}

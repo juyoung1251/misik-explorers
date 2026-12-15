@@ -4,6 +4,9 @@ import { ART, heightAt, dreamSky, outdoor, palace, cloudBank } from "./landscape
 import { explorer, creature, vanish } from "./actors.mjs";
 import { buildObservatory, COURT_FLOOR, COURT_Z } from "./observatory.mjs";
 import { buildDewForest, DEW_ENCOUNTER_Z } from "./dew-forest.mjs";
+import { battleSpectacle, combatPose } from "./battle-visuals.mjs";
+
+export { impactDelay } from "./battle-visuals.mjs";
 
 const STEPS = ["auto","high","light"];
 const vector=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -44,71 +47,6 @@ function newGlass() {
   };
 }
 
-function effects(group) {
-  const pieces=[];
-  for(let i=0;i<55;i++) {
-    const style=new T.MeshBasicMaterial({color:"#eed59d",toneMapped:false,transparent:true,opacity:1,depthWrite:false});
-    const mesh=put(group,i<6?"ring":i<12?"orb":"jewel",0,0,0,1,1,1,style,{cast:false,receive:false});
-    mesh.visible=false;
-    pieces.push(mesh);
-  }
-  return {
-    hide:()=>pieces.forEach(x=>{x.visible=false;}),
-    draw(index,x,y,z,w,h,d,color,opacity,rotation=0) {
-      const mesh=pieces[index];
-      mesh.visible=opacity>0;
-      mesh.position.set(x,y,z);
-      mesh.scale.set(Math.max(.001,w),Math.max(.001,h),Math.max(.001,d));
-      mesh.rotation.set(index<6?-PI/2:rotation*.34,rotation,rotation*.7);
-      mesh.material.color.set(color);
-      mesh.material.opacity=clamp(opacity,0,1);
-    }
-  };
-}
-
-function attackTrails(group) {
-  const strands=[], points=29;
-  for(let index=0;index<2;index++) {
-    const geometry=new T.BufferGeometry();
-    const position=new T.BufferAttribute(new Float32Array(points*6),3).setUsage(T.DynamicDrawUsage);
-    const faces=[];
-    for(let i=0;i<points-1;i++) {
-      const p=i*2;faces.push(p,p+1,p+2,p+1,p+3,p+2);
-    }
-    geometry.setAttribute("position",position);geometry.setIndex(faces);
-    const material=new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,opacity:0,
-      blending:T.AdditiveBlending,toneMapped:false});
-    const mesh=new T.Mesh(geometry,material);
-    mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=3;
-    group.add(mesh);strands.push({mesh,position});
-  }
-  return (effect,age,sx,sz,ex,ez,y,color,still)=>{
-    const active=["water","double","ember"].includes(effect)&&!still;
-    const span=Math.hypot(ex-sx,ez-sz)||1;
-    for(let strand=0;strand<strands.length;strand++) {
-      const {mesh,position}=strands[strand];
-      const t=(age-.065-strand*.076)/.43;
-      mesh.visible=active&&t>0&&t<1.47;
-      if(!mesh.visible)continue;
-      const head=clamp(t,0,1),tail=clamp(t-.49,0,1);
-      const width=effect==="water"?.30:effect==="ember"?.18:.24;
-      for(let i=0;i<points;i++) {
-        const k=i/(points-1),q=blend(tail,head,k);
-        const wave=Math.sin(q*TAU*(effect==="water"?1.4:2.1)+strand*PI);
-        const side=wave*(effect==="water"?.51:effect==="double"?.69:.27)*Math.sin(q*PI);
-        const dx=(ez-sz)/span*side,dz=-(ex-sx)/span*side;
-        const height=y+1.04+Math.sin(q*PI)*(effect==="ember"?.54:strand?.40:.67);
-        const spread=Math.sin(k*PI)**.73*width*(strand?.62:1)*.85;
-        position.setXYZ(i*2,blend(sx,ex,q)+dx,height-spread,blend(sz,ez,q)+dz);
-        position.setXYZ(i*2+1,blend(sx,ex,q)+dx+.14*spread,height+spread,blend(sz,ez,q)+dz);
-      }
-      position.needsUpdate=true;
-      mesh.material.color.set(strand?"#ffe6b1":color);
-      mesh.material.opacity=(strand?.65:.87)*(1-Math.max(0,t-1)/.47);
-    }
-  };
-}
-
 function picture(group, glass,x,y,z,size) {
   const frame=put(group,"window",x,y,z-.067,size*1.024,size*1.024,1,"#d4a771",{finish:"metal",cast:false});
   frame.material.depthWrite=true;
@@ -126,7 +64,7 @@ function matchingMotion(actor, x,z,dt) {
 
 export function createScene(canvas, worldData) {
   const {
-    species,materialForStance,expeditionStance,lamps,castleLayout,castleHeight,glassData,starterIds
+    species,materialForStance,expeditionStance,lamps,castleLayout,castleHeight,glassData,starterIds,impactAnchor
   }=worldData;
   const context=canvas.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"high-performance"});
   if(!context) return null;
@@ -154,8 +92,7 @@ export function createScene(canvas, worldData) {
   sunlight.shadow.normalBias=.035;
   sunlight.shadow.radius=2.2;
   const hue=new T.PointLight("#d3ac75",31,15,1.8);
-  const impactLight=new T.PointLight("#f7dd9e",0,6,1.7);
-  scene.add(amb,sunlight,sunlight.target,bounce,hue,impactLight);
+  scene.add(amb,sunlight,sunlight.target,bounce,hue);
   const glass=newGlass();
   const hero=explorer();
   const keeper=explorer("keeper");
@@ -168,11 +105,10 @@ export function createScene(canvas, worldData) {
   let quality="auto",scaleFactor=1,avgInterval=.0165,overBudget=0,stableTime=0,shadowMode="";
   let lost=false;
   let onContextLost=null;
-  const desired=vector(),focus=vector(),ray=new T.Ray(),collision=vector();
+  const desired=vector(),focus=vector(),projected=vector(),ray=new T.Ray(),collision=vector();
   const ambientParticles=new T.Group();
   const dust=new T.Group();
-  const duelFx=effects(ambientParticles);
-  const drawTrails=attackTrails(ambientParticles);
+  const spectacle=battleSpectacle(ambientParticles);
   scene.add(ambientParticles,dust);
   const dustMat=new T.MeshBasicMaterial({color:"#ffdab0",transparent:true,opacity:.64,depthWrite:false,toneMapped:false});
   const mistMat=new T.MeshBasicMaterial({color:"#dff1e4",transparent:true,opacity:.21,depthWrite:false});
@@ -356,7 +292,7 @@ export function createScene(canvas, worldData) {
   function scenery(frame) {
     const t=frame.still?0:frame.time;
     windClock.value=t;
-    environment.update?.(quality);
+    environment.update?.(quality,scaleFactor);
     clocks.forEach(clock=>{clock.value=t;});
     if(clouds) clouds.position.x=Math.sin(t*.036)*3.4;
     starCourt?.update(t,frame.battle?.expedition===field.id?frame.battle.seal:frame.routeStep,frame.still);
@@ -504,63 +440,7 @@ export function createScene(canvas, worldData) {
     fightActors.forEach(vanish);
     [...duelDecks,...duelTokens].forEach(dropGroup);
     fightActors=[];duelDecks=[];duelTokens=[];
-    duelFx.hide();
-    drawTrails(null,1,0,0,0,0,0,"#ffffff",true);
-    impactLight.intensity=0;
-  }
-
-  function battleFx(frame,y,ax,az,bx,bz,age) {
-    duelFx.hide();
-    impactLight.intensity=0;
-    drawTrails(null,1,0,0,0,0,0,"#ffffff",true);
-    if(!frame.fx||age>=1||frame.fx.effect==="miss") return;
-    const {side,effect,color}=frame.fx;
-    const element=frame.fx.element??effect;
-    const tint=frame.fx.element==="water"?"#8adeff":frame.fx.element==="double"?"#c5f379":frame.fx.element==="ember"?"#ff9860":color;
-    const self=effect==="heal"||effect==="stanceShift";
-    const hostile=side==="enemy";
-    const startX=hostile?bx:ax,startZ=hostile?bz:az;
-    const endX=self?startX:hostile?ax:bx, endZ=self?startZ:hostile?az:bz;
-    const projectile=["water","ivoryArc","double","ember","hit","break","sealPulse","recruit"].includes(element);
-    const active=yieldAt(age,.19,.43);
-    const bloom=frame.still?.85:0;
-    drawTrails(element,age,startX,startZ,endX,endZ,y,tint,frame.still);
-    if(projectile&&!frame.still) {
-      const count=element==="double"?12:element==="water"?10:element==="recruit"?8:13;
-      for(let i=0;i<count;i++) {
-        const delay=(element==="double"&&i>5?.18:0)+(i%6)*.031;
-        const t=clamp((age-delay)/.39,0,1);
-        if(t<=0||t>=1)continue;
-        const x=blend(startX,endX,t), z=blend(startZ,endZ,t),skew=Math.sin(i*1.35+t*5.2);
-        const h=1.07+Math.sin(t*PI)*(.40+(i%4)*.12);
-        const radius=(element==="ember"?.34:.25)*(1-i*.027);
-        duelFx.draw(i+12,x,y+h+skew*.07,z+skew*.13,radius, radius*(element==="ivoryArc"?3.32:1.30),radius,
-          i%3===0?"#fff5da":tint,.93,(t+i)*.44);
-      }
-    }
-    if(effect==="glassFall"&&!frame.still) for(let i=0;i<14;i++) {
-      const a=i*2.399,t=clamp((age-i*.014)*2.24,0,1);
-      if(t>0&&t<1)duelFx.draw(13+i,endX+Math.cos(a)*(1.29-t*.44),y+3.36-t*2.84,endZ+Math.sin(a),
-        .17,.49,.18,i%2?color:"#fff3c8",.92,t*4.2);
-    }
-    const pulse=effect==="inkWave"||effect==="stanceShift"?age:Math.max(0,(age-.24)/.76);
-    if(pulse===0&&!self)return;
-    const power=(1-pulse*.94)*.84;
-    if(!frame.still) {
-      impactLight.color.set(tint);
-      impactLight.intensity=active*54;
-      impactLight.position.set(endX,y+1.03,endZ);
-    }
-    for(let i=0;i<3;i++) {
-      const radius=Math.max(.12,bloom+(pulse-i*.13)*(effect==="inkWave"?4.63:3.4));
-      if(radius>.18) duelFx.draw(i,endX,y+.176+i*.022,endZ,radius,radius*.79,.56,color,power,age*.17);
-    }
-    for(let i=0;i<18;i++) {
-      const a=i*2.399+age*.35;
-      const r=.18+(pulse+bloom*.1)*(i%3*.19+1.72);
-      duelFx.draw(32+i,endX+Math.cos(a)*r,y+.36+active*.48+(i%5)*.17,endZ+Math.sin(a)*r,
-        .13*power,.24*power,.16*power,i%4?"#fff0cb":color,power,a);
-    }
+    spectacle.clear();
   }
 
   function battleActors(frame) {
@@ -573,32 +453,41 @@ export function createScene(canvas, worldData) {
     const observatory=f.expedition==="observatory";
     const forest=field.id==="forest"&&f.guardian;
     const x=observatory||forest?0:f.origin.x,z=observatory?COURT_Z:forest?DEW_ENCOUNTER_Z:f.origin.z;
-    const age=clamp((frame.time-(frame.fx?.time??-3))/.98,0,1);
+    const pose=combatPose(frame.fx,frame.time,frame.still);
     const effect=frame.fx?.effect;
-    const offensive=frame.fx&&!["heal","miss","stanceShift","recruit"].includes(effect);
-    const lunge=offensive&&!frame.still?Math.sin(Math.min(1,age*1.85)*PI):0;
-    const hit=offensive?yieldAt(age,.30,.52):0;
     const hostile=frame.fx?.side==="enemy";
     const castleStage=f.castle?Math.min(2,Math.floor(f.seal/2)):0;
     const ground=arena?0:observatory?COURT_FLOOR:Math.max(.11,fieldHeight(x-2,z+.84),fieldHeight(x+2.66,z-1.27));
-    const ax=x-(observatory?2.43:forest?2.04:2.15),az=z+(observatory?.93:forest?.91:.78);
-    const bx=x+(observatory?2.81:forest?2.30:2.65),bz=z-(observatory?1.06:forest?.94:1.37);
+    const ax=x-(observatory?2.43:forest?1.84:2.15),az=z+(observatory?.93:forest?.90:.78);
+    const bx=x+(observatory?2.81:forest?2.48:2.65),bz=z-(observatory?1.06:forest?1.45:1.37);
     const feet=ground+(observatory?.056:.136);
-    const step=lunge*(hostile?.70:.99);
-    const movedA=ax+(hostile?0:step),movedB=bx-(hostile?step:0);
-    const arcA=az-(hostile?0:step*.44),arcB=bz+(hostile?step*.39:0);
+    const length=Math.hypot(bx-ax,bz-az);
+    const xAxis=(bx-ax)/length,zAxis=(bz-az)/length;
+    const step=pose.forward, recoil=pose.hurt*.35;
+    const deltaA=hostile?-recoil:step,deltaB=hostile?-step:recoil;
+    const movedA=ax+xAxis*deltaA,movedB=bx+xAxis*deltaB;
+    const arcA=az+zAxis*deltaA,arcB=bz+zAxis*deltaB;
     duelDecks[0]?.position.set(ax,ground,az);
     duelDecks[1]?.position.set(bx,ground,bz);
     const natural=field.id==="forest";
     const footA=natural?fieldHeight(movedA,arcA)+.024:feet, footB=natural?fieldHeight(movedB,arcB)+.024:feet;
-    fightActors[0].update({x:movedA,y:footA,z:arcA,turn:forest?-1.68:-1.14,scale:observatory||forest?1.45:1.25,level:frame.friend?.level??1,time:frame.time,dt:frame.dt,still:frame.still,
-      jump:hostile?0:lunge*.28,strike:hostile?0:lunge,hurt:hostile?hit:0});
-    fightActors[1].update({x:movedB,y:footB,z:arcB,turn:observatory?2.02:forest?2.15:1.95,scale:observatory?1.59:forest?1.39:f.castle?1.50:f.guardian?1.40:1.20,time:frame.time,dt:frame.dt,still:frame.still,
-      jump:hostile?lunge*.26:0,strike:hostile?lunge:0,hurt:hostile?0:hit,stage:castleStage});
+    const friendlyScale=forest?1.63:observatory?1.45:1.25;
+    const enemyScale=observatory?1.59:forest?1.66:f.castle?1.50:f.guardian?1.40:1.20;
+    const animation={time:frame.time,dt:frame.dt,still:frame.still};
+    const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist};
+    fightActors[0].update({
+      ...animation,x:movedA,y:footA,z:arcA,turn:forest?-1.69:-1.14,scale:friendlyScale,level:frame.friend?.level??1,
+      ...(hostile?{hurt:pose.hurt}:acting),applause:!frame.still&&f.phase==="won"?(.66+.34*Math.sin(frame.time*7.5)):0
+    });
+    fightActors[1].update({
+      ...animation,x:movedB,y:footB,z:arcB,turn:observatory?2.02:forest?2.14:1.95,scale:enemyScale,stage:castleStage,
+      ...(hostile?acting:{hurt:pose.hurt})
+    });
     hero.root.visible=!arena;
     if(!arena) {
-      const hx=x-(observatory?4.32:forest?3.73:4.05),hz=z+(observatory?2.55:forest?2.17:1.68);
-      hero.update({x:hx,y:observatory?feet:fieldHeight(hx,hz),z:hz,turn:-1.11,motion:0,time:frame.time,dt:frame.dt,still:frame.still});
+      const hx=x-(observatory?4.32:forest?3.22:4.05),hz=z+(observatory?2.55:forest?2.57:1.68);
+      hero.update({x:hx,y:observatory?feet:fieldHeight(hx,hz),z:hz,turn:forest?-.96:-1.11,
+        ...animation,ready:true,command:hostile?0:Math.max(pose.charge*.55,pose.strike),brace:hostile?pose.hurt:0});
     }
     for(let i=0;i<duelTokens.length;i++) {
       const a=i*TAU/6+.50;
@@ -614,16 +503,17 @@ export function createScene(canvas, worldData) {
       const stance=materialForStance(f.seal);
       hue.position.set(x+.7,4.2,z-3.9);
       hue.color.set(stance.ink);
-      hue.intensity=32+f.seal*6+(effect==="sealPulse"?hit*29:0);
+      hue.intensity=32+f.seal*6+(effect==="sealPulse"?pose.contact*29:0);
       glass.material.uniforms.lit.value=f.seal;
     } else if(f.expedition) {
       const stance=expeditionStance(f.expedition,f.seal);
       hue.position.set(bx-.2,feet+2.5,bz+.08);
       hue.color.set(stance.ink);
-      hue.intensity=25+f.seal*3+hit*15;
+      hue.intensity=25+f.seal*3+pose.contact*15;
     }
-    battleFx(frame,ground,movedA,arcA,movedB,arcB,age);
-    return { castleStage,hit,observatory,forest };
+    const A=[movedA,footA+(frame.friend.key==="current"?.92:.76)*friendlyScale+pose.lift*(hostile?0:1),arcA];
+    const B=[movedB,footB+(f.enemy==="gForest"?1.09:f.enemy==="gObservatory"?1.12:.75)*enemyScale+pose.lift*(hostile?1:0),arcB];
+    return {castleStage,pose,hostile,observatory,forest,A,B,footA,footB};
   }
 
   function cameraFrame(frame,isDuel) {
@@ -636,23 +526,23 @@ export function createScene(canvas, worldData) {
     const mode=frame.battle?"battle":frame.story?frame.story:frame.intro?"intro":"field";
     const changed=mode!==currentMode;
     currentMode=mode;
-    const desiredFov=isDuel?.forest?(portrait?53:43):isDuel?.observatory?(portrait?53:40):portrait?58:mode==="battle"?43:mode==="field"?55:49;
+    const desiredFov=isDuel?.forest?(portrait?53:37):isDuel?.observatory?(portrait?53:40):portrait?58:mode==="battle"?43:mode==="field"?55:49;
     if(Math.abs(camera.fov-desiredFov)>.10) {
       camera.fov=blend(camera.fov,desiredFov,Math.min(1,frame.dt*5));
       camera.updateProjectionMatrix();
     }
     if(isDuel?.observatory) {
-      const wobble=frame.still?0:isDuel.hit*.08*Math.sin(frame.time*84);
+      const wobble=frame.still?0:isDuel.pose.contact*.078*Math.sin(frame.time*68);
       const drift=frame.still?0:Math.sin(frame.time*.43)*.14;
       desired.set(-2.55+drift+wobble,COURT_FLOOR+(portrait?5.24:4.18),COURT_Z+(portrait?11.45:9.53));
       focus.set(.02+wobble,COURT_FLOOR+(portrait?1.77:2.15),COURT_Z-1.26);
     } else if(isDuel?.forest) {
-      const wobble=frame.still?0:isDuel.hit*.067*Math.sin(frame.time*84);
-      desired.set(-1.74+wobble,portrait?3.96:3.01,DEW_ENCOUNTER_Z+(portrait?9.60:7.41));
-      focus.set(.13+wobble,portrait?1.26:1.64,DEW_ENCOUNTER_Z-1.28);
+      const wobble=frame.still?0:isDuel.pose.contact*.11*Math.sin(frame.time*63);
+      desired.set((portrait?-1.81:-2.28)+wobble,portrait?4.07:2.75,DEW_ENCOUNTER_Z+(portrait?9.94:6.60));
+      focus.set((portrait?.02:.20)+wobble,portrait?1.42:1.59,DEW_ENCOUNTER_Z-.82);
     } else if(frame.battle) {
       const stage=isDuel?.castleStage??0;
-      const wobble=frame.still?0:(isDuel?.hit??0)*.11*Math.sin(frame.time*97);
+      const wobble=frame.still?0:(isDuel?.pose.contact??0)*.087*Math.sin(frame.time*73);
       const ground=castle?0:fieldHeight(x,z);
       desired.set(x-2.68+stage*.55+wobble,ground+3.68-stage*.22+(portrait?1.04:0),z+9.45+(portrait?2.9:0));
       focus.set(x-.22+wobble,ground+1.22,z-.38);
@@ -675,6 +565,12 @@ export function createScene(canvas, worldData) {
       const lead=castle?2.65:4.1;
       focus.set(x-Math.sin(angle)*lead,y+(castle?.8:1.03),z-Math.cos(angle)*lead);
       if(!castle) clipField(player,y);
+    }
+    if(isDuel?.pose.camera&&!frame.still) {
+      const bias=isDuel.hostile?-1:1;
+      const movement=isDuel.pose.camera*(portrait?.36:isDuel.forest?.47:.68);
+      desired.x+=bias*movement*.45;desired.z-=movement;
+      focus.x+=bias*movement*.36;focus.y+=movement*.12;
     }
     if(!view || (changed&&frame.still)) {view=desired.clone();look=focus.clone();}
     const easing=1-Math.exp(-frame.dt*(mode==="field"?6.45:4.79));
@@ -723,6 +619,16 @@ export function createScene(canvas, worldData) {
       worldActors(frame);
     }
     cameraFrame(frame,duel);
+    if(duel) {
+      const {A,B,footA,footB,hostile}=duel;
+      spectacle.draw(frame.fx,duel.pose,hostile?B:A,hostile?A:B,hostile?footB:footA,hostile?footA:footB,camera,
+        {still:frame.still,light:quality==="light"||scaleFactor<.77});
+      if(frame.fx?.amount&&impactAnchor&&duel.pose.live) {
+        const mark=hostile?A:B;
+        projected.set(mark[0],mark[1]+.91,mark[2]).project(camera);
+        impactAnchor(clamp((projected.x+1)*.50,.13,.87),clamp((1-projected.y)*.50,.22,.76)*size[1]);
+      }
+    }
     const {x,z}=frame.battle?.origin??frame.player;
     if(field.id==="forest") sunlight.position.set(x-8.3,22,z-8.8);
     else sunlight.position.set(x-12,23,z+10);
@@ -736,9 +642,4 @@ export function createScene(canvas, worldData) {
     get hasRoseGlass(){return glass.ready;},
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,calls:gl.info.render.calls,triangles:gl.info.render.triangles,frameTime:avgInterval};}
   };
-}
-
-function yieldAt(age,start,end) {
-  const fraction=clamp((age-start)/(end-start),0,1);
-  return Math.sin(fraction*PI);
 }
