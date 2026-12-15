@@ -395,6 +395,14 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 #game[data-mode=battle] .top{visibility:hidden}
 #game[data-mode=battle] :is(#world,.vignette){height:var(--arena-height);bottom:auto}
 #game[data-mode=battle] .vignette{background:linear-gradient(180deg,#101b3894 0%,transparent 28% 76%,#0d192c65 100%);box-shadow:inset 0 0 62px #0c1b3442}
+#game[data-mode=battle]:has(.battle-dock:is([data-phase=question],[data-phase=feedback]) .question-log){
+  --arena-height:clamp(184px,calc(100dvh - 420px),56dvh);
+}
+@media(max-width:760px){
+  #game[data-mode=battle]:has(.battle-dock:is([data-phase=question],[data-phase=feedback]) .question-log){
+    --arena-height:clamp(172px,calc(100dvh - 500px),41dvh);
+  }
+}
 .duel-stage{position:relative;isolation:isolate}
 .duel-location,.duel-tools{position:absolute;top:clamp(9px,2.2dvh,23px)}
 .duel-location,.duel-tools button{color:#ffe9bd;background:#173942ee;border:1px solid #d3b47f;border-radius:5px;box-shadow:0 5px 13px #0d1e3076}

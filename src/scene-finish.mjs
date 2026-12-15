@@ -1,4 +1,5 @@
 import * as T from "three";
+import { dewAirGLSL } from "./dew-air.mjs";
 
 export function sceneFinish(renderer) {
   const usable=renderer.extensions.has("EXT_color_buffer_float");
@@ -8,6 +9,7 @@ export function sceneFinish(renderer) {
     depthTest:false,depthWrite:false,
     uniforms:{
       sceneColor:{value:null},sceneDepth:{value:null},inverseProjection:{value:new T.Matrix4()},
+      worldFromEye:{value:new T.Matrix4()},airTime:{value:0},
       pixel:{value:new T.Vector2()},projectionScale:{value:new T.Vector2()},mode:{value:0},detail:{value:0},
       farFocus:{value:0},shockCenter:{value:new T.Vector2()},focusStrength:{value:0},shock:{value:0}
     },
@@ -20,6 +22,7 @@ export function sceneFinish(renderer) {
       uniform vec2 shockCenter;
       uniform float mode,detail,farFocus,focusStrength,shock;
       varying vec2 screenUV;
+      ${dewAirGLSL}
 
       vec3 eyePosition(vec2 uv,float depth){
         vec4 eye=inverseProjection*vec4(uv*2.-1.,depth*2.-1.,1.);
@@ -78,6 +81,7 @@ export function sceneFinish(renderer) {
         if(mode>.5){
           vec3 darkCool=vec3(.86,.96,1.12),sunWarm=vec3(1.04,1.00,.92);
           base*=mix(darkCool,sunWarm,smoothstep(.06,.76,luminance));
+          base=forestAir(base,eye);
           vec2 centered=(uv-.5)*vec2(1.02,.75);
           base*=1.-.129*smoothstep(.26,.65,length(centered));
         }
@@ -89,10 +93,11 @@ export function sceneFinish(renderer) {
   const pass=new T.Mesh(new T.PlaneGeometry(2,2),surface);
   pass.frustumCulled=false;stage.add(pass);
   const viewport=new T.Vector2();
-  let target=null,used=false,calls=0,triangles=0;
+  let target=null,used=false,forestVolume=false,calls=0,triangles=0;
 
-  function draw(scene,camera,quality,scale,forest,lens) {
+  function draw(scene,camera,quality,scale,forest,lens,time) {
     used=usable&&quality!=="light"&&scale>.79;
+    forestVolume=used&&forest;
     if(!used) {
       renderer.render(scene,camera);
       ({calls,triangles}=renderer.info.render);
@@ -110,6 +115,8 @@ export function sceneFinish(renderer) {
     ({calls,triangles}=renderer.info.render);
     renderer.setRenderTarget(null);
     surface.uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);
+    surface.uniforms.worldFromEye.value.copy(camera.matrixWorld);
+    surface.uniforms.airTime.value=time;
     const projection=camera.projectionMatrix.elements;
     surface.uniforms.projectionScale.value.set(projection[0],projection[5]);
     surface.uniforms.pixel.value.set(1/viewport.x,1/viewport.y);
@@ -123,5 +130,5 @@ export function sceneFinish(renderer) {
     calls+=renderer.info.render.calls;triangles+=renderer.info.render.triangles;
   }
 
-  return {draw,get report(){return {finish:used,calls,triangles};}};
+  return {draw,get report(){return {finish:used,forestVolume,calls,triangles};}};
 }

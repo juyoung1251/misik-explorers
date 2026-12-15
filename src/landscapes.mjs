@@ -10,7 +10,7 @@ import { blossomTree, gardenCourt } from "./garden-court.mjs";
 
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
-  forest:{sky:"#527789",horizon:"#476d7c",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#b1d8ea",fog:35.0,light:3.36,ambient:1.43},
+  forest:{sky:"#537b91",horizon:"#446d83",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#a7cfe4",fog:38,light:3.48,ambient:1.40},
   forge:{sky:"#855d67",horizon:"#e3ae93",ground:"#986957",stone:"#b59b82",sun:"#ffcf9b",shade:"#beb1ce",fog:56,light:2.85,ambient:1.52},
   pier:{sky:"#5ba3c9",horizon:"#bddce4",ground:"#8f9b77",stone:"#c2b794",sun:"#ffedcf",shade:"#a6cbe1",fog:73,light:2.87,ambient:1.72},
   market:{sky:"#292a53",horizon:"#9e758e",ground:"#665977",stone:"#a38a86",sun:"#d3d2ff",shade:"#909acb",fog:64,light:1.63,ambient:1.58,night:true},

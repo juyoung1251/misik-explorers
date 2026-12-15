@@ -130,6 +130,7 @@ export function createScene(canvas, worldData) {
   let doorMeshes=[],markers=[],clocks=[],wildActors=new Map(),starterActors=[];
   let battleKey="", fightActors=[], duelDecks=[], duelTokens=[], footprints=[],steps=[];
   let closingPhase="",closingAt=0;
+  let pondImpact;
   let view,look,door=0,currentMode="",size=[0,0,0],drawIndex=0,paintedEncounter="";
   let quality="auto",scaleFactor=1,avgInterval=.0165,overBudget=0,stableTime=0,shadowMode="";
   let lost=false;
@@ -262,6 +263,7 @@ export function createScene(canvas, worldData) {
     for(const actor of starterActors) vanish(actor);
     wildActors.clear(); startersClear(); fightActors=[];
     battleKey=""; closingPhase=""; doorMeshes=[]; duelDecks=[]; duelTokens=[]; footprints=[]; steps=[]; view=look=null;
+    pondImpact=null;
     portraitKey.intensity=portraitRim.intensity=0;
     while(dust.children.length) dust.remove(dust.children[0]);
     staticRoot=joint(scene);
@@ -306,6 +308,11 @@ export function createScene(canvas, worldData) {
     horizon.density=1/art.fog;
     amb.color.set(art.shade); amb.groundColor.set(field.id==="castle"?"#847667":field.id==="forest"?"#8c8259":"#6c7c62");amb.intensity=art.ambient;
     sunlight.color.set(art.sun);sunlight.intensity=art.light;
+    const shadowRadius=field.id==="forest"?14.5:18;
+    const shadowLens=sunlight.shadow.camera;
+    shadowLens.left=shadowLens.bottom=-shadowRadius;shadowLens.right=shadowLens.top=shadowRadius;
+    sunlight.shadow.normalBias=field.id==="forest"?.041:.035;
+    shadowLens.updateProjectionMatrix();
     bounce.color.set(art.shade);bounce.intensity=field.id==="castle"?.81:field.id==="forest"?.99:.61;
     setFieldLight();
     keeper.root.visible=field.id==="castle";
@@ -315,7 +322,7 @@ export function createScene(canvas, worldData) {
   function setFieldLight() {
     hue.color.set(field.id==="observatory"?"#a9c4ff":field.id==="forest"?"#ffda98":"#d3ac75");
     hue.intensity=field.id==="castle"?27:field.id==="jangyard"?31:field.id==="observatory"?22:field.id==="market"?16:field.id==="forest"?43:0;
-    if(field.id==="forest") hue.position.set(-.83,3.68,-10.89);
+    if(field.id==="forest") hue.position.set(-1.83,4.03,-11.49);
     else hue.position.set(3.1,4.2,-8.0);
   }
 
@@ -581,6 +588,10 @@ export function createScene(canvas, worldData) {
       hue.position.set(bx-.2,feet+2.5,bz+.08);
       hue.color.set(stance.ink);
       hue.intensity=25+f.seal*3+pose.contact*15;
+    } else if(forest) {
+      hue.position.set(x-1.73,footA+3.68,z+1.11);
+      hue.color.set("#ffdda4");
+      hue.intensity=44;
     } else if(theater) {
       hue.position.set(bx-.58,footB+(forge?2.65:2.1),bz-.49);
       hue.color.set(theater.light);
@@ -763,6 +774,12 @@ export function createScene(canvas, worldData) {
     let lens=null;
     if(duel) {
       const {A,B,footA,footB,hostile,wardRadius,waterStart,waterEnd,sockets,strikeGround}=duel;
+      const hit=frame.fx;
+      if(environment.pond&&!frame.still&&hit!==pondImpact&&duel.pose.element==="water"&&hit?.amount>0
+        &&(frame.time-hit.time)*1000>=hit.delay){
+        pondImpact=hit;
+        environment.pond.contact(waterEnd??(hostile?A:B),hit.time+hit.delay/1000,Math.min(1.2,.56+hit.amount*.017));
+      }
       spectacle.draw(frame.fx,duel.pose,waterStart??(hostile?B:A),waterEnd??(hostile?A:B),hostile?footB:footA,hostile?footA:footB,camera,
         {still:frame.still,light:quality==="light"||scaleFactor<.77,wardRadius,contactAnchored:Boolean(waterEnd),sockets,strikeGround});
       camera.updateMatrixWorld();
@@ -780,19 +797,21 @@ export function createScene(canvas, worldData) {
       }
     }
     const {x,z}=frame.battle?.origin??frame.player;
-    if(field.id==="forest") sunlight.position.set(x-8.3,22,z-8.8);
+    if(field.id==="forest") sunlight.position.set(x-11.84,21.56,z-11.02);
     else if(field.id==="forge") sunlight.position.set(x-12,17,z-9.7);
     else if(field.id==="pier") sunlight.position.set(x+7.8,20,z-12.7);
     else sunlight.position.set(x-12,23,z+10);
     sunlight.target.position.set(x,0,z-3.5);
     if(quality==="auto"&&drawIndex%2===0)gl.shadowMap.needsUpdate=true;
-    finish.draw(scene,camera,quality,scaleFactor,field.id==="forest",lens);
+    finish.draw(scene,camera,quality,scaleFactor,field.id==="forest",lens,frame.still?0:frame.time);
     paintedEncounter=frame.battle?.enemy??"";
   }
 
   return {setField,draw,qualitySet,available:true,modern:true,
     onContextLost(callback){onContextLost=callback;},
     get hasRoseGlass(){return glass.ready;},
-    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,woodlandAtlas:environment?.hasWoodlandAtlas??false,gardenBlooms:environment?.gardenBlooms??0,characterMaterials:characterMaterialsReady(),frameTime:avgInterval};}
+    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
+      woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),
+      gardenBlooms:environment?.gardenBlooms??0,characterMaterials:characterMaterialsReady(),frameTime:avgInterval};}
   };
 }

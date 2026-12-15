@@ -1,6 +1,6 @@
 import * as T from "three";
-import { Reflector } from "three/addons/objects/Reflector.js";
 import { PI, TAU, batches, joint, mat, put, seeded, smooth } from "./visual.mjs";
+import { dewPond } from "./dew-pond.mjs";
 import woodlandAtlas from "../assets/dew-forest-materials.webp";
 
 export const DEW_ENCOUNTER_Z = -13;
@@ -99,6 +99,13 @@ const forestNoise=`
     vec4 h=fract((q*q+q*14.31)*7.357);
     return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
   }
+  float clearingLight(vec2 p) {
+    float gaps=.63*dewNoise(p*1.83+vec2(p.y*.54,-p.x*.19))+.37*dewNoise(p*4.62);
+    vec2 floorDistance=(p-vec2(-.5,-12.9))*vec2(.28,.40);
+    vec2 bankDistance=(p-vec2(4.0,-11.1))*vec2(.31,.46);
+    float pool=max(exp(-dot(floorDistance,floorDistance)),exp(-dot(bankDistance,bankDistance))*.84);
+    return smoothstep(.29,.76,gaps)*(.26+.61*pool);
+  }
 `;
 
 function forestSurface(material,key,fragment,maps={}) {
@@ -142,12 +149,11 @@ function makeGround(root,field,{soil,moss}) {
     float loam=.43*dewNoise(p*1.44)+.28*dewNoise(p*5.7)+.21*dewNoise(p*17.4)+.10*dewNoise(p*48.5);
     float sand=dewNoise(vec2(p.x*47.3+p.y*12.,p.y*39.2));
     float lichen=smoothstep(.54,.69,loam)*smoothstep(.32,.63,dewNoise(p*.94));
-    float canopy=dewNoise(p*2.01+vec2(p.y*.65,0.))*.69+dewNoise(p*4.31)*.31;
-    float dapple=smoothstep(.39,.71,canopy)*smoothstep(-38.,-9.,p.y);
+    float dapple=clearingLight(p);
     vec3 mossColor=texture2D(groundMoss,p*.43).rgb;
     float forestFloor=smoothstep(.51,.79,loam)*.57+lichen*.43;
-    diffuseColor.rgb *= mix(vec3(.95,.99,1.02),vec3(1.82,1.66,1.35),dapple)*mix(.88,1.12,sand);
-    diffuseColor.rgb = mix(diffuseColor.rgb,mossColor*vec3(.92,1.12,.69)*(1.16+dapple*.47),forestFloor);`,{groundMoss:moss});
+    diffuseColor.rgb *= mix(vec3(.78,.91,.98),vec3(1.94,1.68,1.32),dapple)*mix(.88,1.12,sand);
+    diffuseColor.rgb = mix(diffuseColor.rgb,mossColor*vec3(.90,1.09,.73)*(1.02+dapple*.76),forestFloor);`,{groundMoss:moss});
   const mesh=new T.Mesh(ground,paint);
   mesh.receiveShadow=true;mesh.userData={geometry:true,material:true};
   root.add(mesh);
@@ -473,98 +479,6 @@ function thickets(root,field,leaves) {
   instances(root,bunchedLeaves(),foliage,lumps);
 }
 
-function pondWater(root,field,rand) {
-  const {x,z,rx,rz}=field.pond;
-  const points=[0,0,0],uv=[.5,.5],faces=[];
-  for(let i=0;i<=72;i++) {
-    const a=i/72*TAU,s=1+.035*Math.sin(a*5)+.018*Math.cos(a*7);
-    const px=Math.cos(a)*s,pz=Math.sin(a)*s;
-    points.push(px*rx,-pz*rz,0);uv.push(px*.5+.5,pz*.5+.5);
-    if(i<72)faces.push(0,i+2,i+1);
-  }
-  const geom=new T.BufferGeometry();
-  geom.setAttribute("position",new T.Float32BufferAttribute(points,3));geom.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
-  geom.setIndex(faces);
-  const waterShader={
-    uniforms:{color:{value:null},textureMatrix:{value:null},tDiffuse:{value:null},time:{value:0},reflecting:{value:0}},
-    vertexShader:"varying vec3 w; varying vec2 t; varying vec4 reflected; uniform mat4 textureMatrix; void main(){t=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;reflected=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*p;}",
-    fragmentShader:`
-      uniform float time,reflecting;uniform sampler2D tDiffuse;varying vec3 w;varying vec2 t;varying vec4 reflected;
-      void main(){
-        vec2 p=w.xz;vec3 v=normalize(cameraPosition-w);
-        float a=sin(p.x*3.+p.y*4.3-time*1.55), b=sin(p.x*3.44-p.y*6.17+time*.9);
-        vec3 n=normalize(vec3(.075*a+.05*b,1.,.09*b-.05*a));
-        vec3 r=reflect(-v,n);
-        float f=pow(1.-max(.0,dot(n,v)),3.);
-        float sky=smoothstep(.13,.84,r.y)*(.65+.35*sin(r.x*6.8+r.z*4.));
-        float glint=pow(max(0.,dot(r,normalize(vec3(-.51,.59,-.63)))),42.);
-        float spark=smoothstep(.80,.97,a*b)*smoothstep(.20,.95,cos(p.x*5.8-p.y*4.+time*.61));
-        float edge=smoothstep(.389,.5,distance(t,vec2(.5)));
-        float branches=smoothstep(-.1,.19,sin(r.x*20.7+r.z*7.3+sin(r.z*13.)*.93));
-        vec3 c=mix(vec3(.022,.105,.11),vec3(.17,.35,.45),f*.57+sky*.40);
-        c*=.72+branches*.27;
-        if(reflecting>.5){
-          vec2 suv=reflected.xy/reflected.w+n.xz*vec2(.033,.040)+vec2(a,b)*.006;
-          vec3 mirror=texture2D(tDiffuse,clamp(suv,vec2(.002),vec2(.998))).rgb;
-          c=mix(c,mirror*vec3(.62,.88,.96),.36+f*.49);
-        }
-        c+=vec3(.21,.38,.46)*spark*.48+vec3(.85,.70,.48)*glint*.93+vec3(.074,.124,.10)*edge;
-        gl_FragColor=vec4(c,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`
-  };
-  const mesh=new Reflector(geom,{textureWidth:512,textureHeight:336,multisample:0,clipBias:.004,shader:waterShader});
-  mesh.position.set(x,-.115,z);
-  mesh.rotation.x=-PI/2;
-  mesh.material.polygonOffset=true;
-  mesh.material.polygonOffsetFactor=-2;
-  mesh.userData.geometry=true;
-  root.add(mesh);
-  const renderReflection=mesh.onBeforeRender.bind(mesh);
-  let mode="auto", resolution=1,draws=0;
-  mesh.onBeforeRender=(renderer,scene,camera)=>{
-    const enabled=mode!=="light"&&resolution>.78&&renderer.extensions.has("EXT_color_buffer_float");
-    mesh.material.uniforms.reflecting.value=Number(enabled);
-    if(enabled&&(draws++%(mode==="high"?2:4)===0))renderReflection(renderer,scene,camera);
-  };
-  const {add,flush}=batches(root);
-  for(const [dx,dz,s] of [[-.73,1.02,.64],[-1.10,.78,.34],[.73,-.54,.58],[1.17,.04,.38],[1.7,-.31,.48]]) {
-    const a=rand()*TAU;
-    add("disk",x+dx,-.090,z+dz,s,.022,s*.87,"#758f56",{turn:a,finish:"skin",shadow:false});
-    add("box",x+dx,-.075,z+dz,s*.11,.012,s*.83,"#9aa363",{turn:a,shadow:false});
-    for(let i=0;i<2;i++) add("orb",x+dx+(i-.50)*s*.19,-.064,z+dz+.055,s*.12,s*.098,s*.12,"#bde4ec",{finish:"eye",shadow:false});
-  }
-  flush();
-  return {
-    time:mesh.material.uniforms.time,
-    update(quality,scale) { mode=quality;resolution=scale; },
-    dispose() { mesh.dispose(); }
-  };
-}
-
-function sunLanes(parent) {
-  const lanes=joint(parent,0,0,0);
-  for(const [x,y,z,wide,high,tilt,alpha] of [[-1.22,4.39,-16.61,2.24,8.12,-.43,.23],[.92,4.71,-18.35,1.13,8.6,-.44,.14],
-    [5.71,4.32,-18.2,1.98,8.6,-.49,.19],[-7.23,4.72,-18.13,2.15,9.3,-.43,.17]]) {
-    const paint=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
-      uniforms:{strength:{value:alpha}},
-      vertexShader:"varying vec2 t;void main(){t=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:`varying vec2 t;uniform float strength;
-        void main(){float x=abs(t.x-.50+sin(t.y*5.)*.03);float width=mix(.52,.21,t.y);
-        float b=1.-smoothstep(width*.08,width,x);float y=smoothstep(.01,.34,t.y)*(1.-smoothstep(.77,1.,t.y));
-        float splinter=.72+.18*cos(t.x*36.)+.10*sin(t.x*107.+t.y*1.4);
-        gl_FragColor=vec4(.96,.80,.53,b*y*splinter*strength);}`
-    });
-    const mesh=new T.Mesh(new T.PlaneGeometry(wide,high),paint);
-    mesh.position.set(x,y,z);
-    mesh.rotation.set(.19,.12,tilt);
-    mesh.userData={geometry:true,material:true};
-    lanes.add(mesh);
-  }
-  return lanes;
-}
-
 function oldArch(root,field,{stone,moss},obstacles,leaves) {
   const x=7.72,z=-20.98,y=forestHeight(field,x,z)-.08;
   const arch=joint(root,x,y,z);
@@ -629,12 +543,11 @@ export function buildDewForest(root,field) {
       `);
   };
   instances(root,leafGeometry(),foliage,leaves);
-  const ripples=pondWater(root,field,rand);
-  const shafts=sunLanes(root);
+  const pond=dewPond(root,field.pond,(x,z)=>forestHeight(field,x,z),rand);
   return {
-    waterClocks:[ripples.time],obstacles,landmarks:[],
+    waterClocks:[pond.time],obstacles,landmarks:[],pond,
     get hasWoodlandAtlas(){return textures.ready;},
-    update(quality,scale) { shafts.visible=quality!=="light";ripples.update(quality,scale); },
-    dispose() { ripples.dispose(); }
+    update(quality,scale,frame) {pond.update(quality,scale,frame);},
+    dispose() {pond.dispose();}
   };
 }
