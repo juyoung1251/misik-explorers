@@ -128,9 +128,10 @@ function createBattle(state, io) {
     const trial = b.expedition ? expeditionStance(b.expedition,b.seal) : null;
 
     if (!correct) {
-      b.log = b.move === "recruit" ? "영입에 실패했어요. 야생 생물이 버티고 있어요." : "기술이 나가지 않았어요. 해설을 읽고 다시 도전해요.";
-      io.effect("friend", "miss", "#b6a69b");
-      io.sound("miss");
+      const refused = b.move === "recruit";
+      b.log = refused ? "야생 생물이 물러났어요. 해설을 읽고 다시 시도할 수 있어요." : "기술이 나가지 않았어요. 해설을 읽고 다시 도전해요.";
+      io.effect("friend", refused ? "recruitRefused" : "miss", "#b6a69b");
+      io.sound(refused ? "recruitRefused" : "miss");
     } else {
       b.log = `${move.name}!`;
       let dealt = 0;
@@ -264,7 +265,7 @@ function createBattle(state, io) {
       else if (b.expedition && state.cleared.includes("ridge") && state.cleared.includes("jangyard")) b.log += " 별솥 전당으로 가는 길이 열렸어요!";
       else if (b.guardian && state.cleared.length === REGIONS.length) b.log += " 모든 지역의 우두머리를 이겼어요!";
       io.save();
-      io.sound("win");
+      io.sound(b.phase === "joined" ? "welcome" : "win");
       io.refresh();
       return;
     }
@@ -368,14 +369,17 @@ function createBattle(state, io) {
     } else if (b.phase === "question" || b.phase === "feedback") {
       const move = MOVES[b.move];
       const name = stance && b.move === "shield" ? "빛 가르기" : b.garden && b.move === "shield" ? "꽃봉인 풀기" : move.name;
+      const recruit = b.move === "recruit";
+      const result = b.outcome === "joined" ? "정답! 야생 생물이 다가와요" :
+        b.choice === question.answer ? "정답! 기술이 나갔어요" : recruit ? "오답 · 생물이 물러났어요" : "오답 · 해설을 확인해요";
       const heading = `<div class="battle-bar"><span class="duel-tech" style="--move:${move.color}">
         <span aria-hidden="true">${move.mark}</span>${name} · ${b.advanced || question.advanced ? "심화 연습문제" : "연습문제"}</span>
         <span class="badge">${AREA_LABELS[question.stage]}</span>${questionTypeBadge(question)}${difficulty}</div>`;
       content = b.phase === "question"
         ? `${heading}<h2 tabindex="-1" data-battle-focus>${html(question.prompt)}</h2>${questionContext(question)}${optionsFor(question,"answer")}`
-        : `${heading}<h2 tabindex="-1" data-battle-focus>${question.answer === b.choice ? "정답! 기술이 나갔어요" : "오답 · 해설을 확인해요"}</h2>
+        : `${heading}<h2 tabindex="-1" data-battle-focus>${result}</h2>
           ${explainQuestion(question,b.choice)}<p class="battle-log"${opening ? ' data-garden-result aria-live="polite"' : ""}>${opening ? "봉인에 빛이 다가가요." : html(b.log)}</p>
-          <div class="battle-actions">${control(b.outcome ? "결과 확인" : "확인 · 다음 턴", "advance", "", "gold")}</div>
+          <div class="battle-actions">${control(b.outcome === "joined" ? "동료로 맞이하기" : b.outcome ? "결과 확인" : "확인 · 다음 턴", "advance", "", "gold")}</div>
           <details class="review-answers"><summary>문제와 보기 다시 보기</summary><p>${html(question.prompt)}</p>
           ${questionContext(question)}${optionsFor(question,"",b.choice)}</details>`;
     } else {
@@ -387,11 +391,13 @@ function createBattle(state, io) {
     const retreatHome = ["choose", "question"].includes(b.phase)
       ? `<button type="button" class="duel-home" data-act="retreat-home" title="전투에서 물러나 마을에서 모든 동료를 회복해요">마을 회복</button>` : "";
     const binding = state.field === "forest" ? `<div class="fieldbook-binding" aria-hidden="true"><i></i><i></i><i></i></div>` : "";
+    const newCompanion = b.phase === "joined" ? state.crew[b.enemy] : null;
+    const enemyLevel = newCompanion ? "새 동료" : trial?.name ?? stance?.name ?? (b.guardian ? "수호 생물" : "야생 생물");
     return `<div class="duel-stage">
       <div class="duel-location"><span aria-hidden="true">✦</span><strong>${stage}</strong></div>
       <div class="duel-tools">${retreatHome}<button type="button" class="duel-sound" data-act="sound" aria-label="전투 소리" aria-pressed="${state.sound}">${state.sound ? "소리 켜짐" : "소리 꺼짐"}</button></div>
       ${meter(state.active, `Lv. ${companionLevel(unit.xp)}`, unit.hp, companionMax(state.active,unit.xp),"friend")}
-      ${meter(b.enemy,trial?.name ?? stance?.name ?? (b.guardian ? "수호 생물" : "야생 생물"),b.enemyHp,b.max,"enemy")}
+      ${meter(b.enemy,enemyLevel,newCompanion?.hp ?? b.enemyHp,newCompanion ? companionMax(b.enemy,newCompanion.xp) : b.max,"enemy")}
       </div>
       <div class="battle-dock${stance || trial ? " castle-duel" : ""}" data-phase="${b.phase}"${stance || trial ? ` style="--stance:${(trial ?? stance).ink}"` : ""}><div class="battle-deck">${lights}${bloomProgress}${content}</div>${binding}</div>`;
   }

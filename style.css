@@ -467,6 +467,8 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .battle-dock .move strong{font-size:clamp(.80rem,1.58vw,1.02rem)}
 .battle-dock .move small{color:#d8e4db}
 .battle-dock .move.effective{border-color:#6e5534;box-shadow:inset 0 0 0 2px var(--move);background:#315b61}
+.battle-dock .move.recruit:not(:disabled){border-color:#ab854b;background:linear-gradient(115deg,#5a4832,#3f3840)}
+.battle-dock .move.recruit:hover:not(:disabled){background:linear-gradient(115deg,#72593c,#4c4150)}
 .battle-dock .answer-num{background:#193746;color:#ffe0a5;border-color:#759b9e}
 .battle-dock .answer.correct{background:#385948;border-color:#5a834f}
 .battle-dock .answer.wrong{background:#714641;border-color:#b78450}

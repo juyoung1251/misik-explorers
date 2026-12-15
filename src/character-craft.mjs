@@ -400,9 +400,10 @@ export function tailoredExplorer() {
   }
 
   const legsInContact=groundedLegs(legs);
+  const offering=joint(arms[1].hand,0,-.066,-.028);
   let stride=0,phase=0,regard=0,kneel=0,lookYaw=0,lookPitch=0,pouchSway=0,priorTurn;
-  return {root,update({x,y,z,turn,motion=0,run=false,time,dt,still=false,
-    command=0,brace=0,ready=false,terrain,onPlant,attention=0,comfort=0,target}) {
+  return {root,handAnchor(out){return offering.getWorldPosition(out);},update({x,y,z,turn,motion=0,run=false,time,dt,still=false,
+    command=0,brace=0,ready=false,terrain,onPlant,attention=0,comfort=0,offer=0,target}) {
     stride=blend(stride,motion,Math.min(1,dt*13));
     const settle=still?1:1-Math.exp(-dt*9.5);
     regard=blend(regard,attention,settle);
@@ -447,13 +448,13 @@ export function tailoredExplorer() {
       const sign=i?1:-1;
       const {arm,elbow,hand,fingers,thumb}=arms[i];
       arm.rotation.x=-wave*sign*.69+(i?command*1.37:command*.26)+brace*(i?.28:.58)
-        +(i?regard*.60:regard*.15)+kneel*(i?1.02:.52);
+        +(i?regard*.60:regard*.15)+kneel*(i?1.02:.52)+offer*(i?.72:.12);
       arm.rotation.y=sign*(command*(i?.31:.15)-kneel*.21-regard*.17);
       arm.rotation.z=sign*(.15+command*(i?.27:.16)+brace*.12-kneel*.07+regard*.17);
       elbow.rotation.x=.15+(ready?.24:0)-(i?command*.29:0)+brace*(i?.17:.70)+Math.abs(wave)*.29
-        +regard*(i?.51:.19)+kneel*(i?.18:.25);
-      const open=clamp(regard*.63+kneel*.98+(i?command*.33:0),0,1);
-      hand.rotation.set(-.15-open*.18,sign*(open*.64-command*.24),sign*(.16+open*.12));
+        +regard*(i?.51:.19)+kneel*(i?.18:.25)+offer*(i?.17:.08);
+      const open=clamp(regard*.63+kneel*.98+(i?command*.33+offer*.88:offer*.40),0,1);
+      hand.rotation.set(-.15-open*.18,sign*(open*.64-command*.24-offer*.86),sign*(.16+open*.12+offer*.66));
       for(const [k,{hinge,fingertip}] of fingers.entries()) {
         const point=i===1&&k===0?command:0;
         const flex=1-open*.84;

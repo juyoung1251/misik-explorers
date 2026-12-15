@@ -107,6 +107,12 @@ const forestNoise=`
     return smoothstep(.29,.76,gaps)*(.26+.61*pool);
   }
 `;
+const closeFoliage=`
+  float distanceToLens=length(vViewPosition);
+  float leafReveal=smoothstep(.92,1.90,distanceToLens);
+  float pixelThreshold=fract(dot(floor(gl_FragCoord.xy),vec2(.7548777,.5698403)));
+  if(leafReveal<pixelThreshold)discard;
+`;
 
 function forestSurface(material,key,fragment,maps={}) {
   material.customProgramCacheKey=()=>`dew-${key}`;
@@ -287,7 +293,7 @@ function trees(root,field,{bark,moss},rand,obstacles,detail,forest) {
   const stems=new T.Mesh(mesh,barkMaterial);
   stems.castShadow=true;stems.receiveShadow=true;stems.userData={geometry:true,material:true};
   root.add(stems);
-  const canopy=forestSurface(new T.MeshStandardMaterial({roughness:.95}),"crown",`
+  const canopy=forestSurface(new T.MeshStandardMaterial({roughness:.95}),"crown",`${closeFoliage}
     vec3 p=dewPosition; vec2 q=p.xz+p.y*vec2(.70,-.44);
     float canopy=dewNoise(q*5.08)*.58+dewNoise(q*16.11)*.42;
     diffuseColor.rgb*=mix(vec3(.60,.75,.84),vec3(1.42,1.44,1.02),canopy);
@@ -472,7 +478,7 @@ function thickets(root,field,leaves) {
       if(waterDist(px,pz,field.pond)>1.09)fern(leaves,px,forestHeight(field,px,pz),pz,size*(.73+rand()*.67),rand()*TAU,rand);
     }
   }
-  const foliage=forestSurface(new T.MeshStandardMaterial({roughness:.96}),"thickets",`
+  const foliage=forestSurface(new T.MeshStandardMaterial({roughness:.96}),"thickets",`${closeFoliage}
     vec2 q=dewPosition.xz+dewPosition.y*vec2(.67,-.91);
     float leaves=dewNoise(q*9.14)*.61+dewNoise(q*32.32)*.39;
     diffuseColor.rgb*=mix(vec3(.46,.61,.68),vec3(1.43,1.55,1.01),smoothstep(.19,.79,leaves));`);
@@ -536,6 +542,7 @@ export function buildDewForest(root,field) {
   foliage.onBeforeCompile=shader=>{
     shader.vertexShader="varying vec2 leaflet;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nleaflet=uv;");
     shader.fragmentShader="varying vec2 leaflet;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      ${closeFoliage}
       float feather=abs(leaflet.x-.5);
       float line=1.-smoothstep(.018,.067,feather);
       float veins=pow(.5+.5*sin((leaflet.y-feather*.53)*79.),14.)*.25;

@@ -18,7 +18,8 @@ const styles={
   ivoryArc: { contact:.43, duration:1.19, tint:"#d9e1fa", core:"#fff7df", rim:"#a49fdc", weight:.97 },
   glassFall: { contact:.51, duration:1.24, tint:"#cfd6ff", core:"#eef2ff", rim:"#a28deb", weight:1.14 },
   heal: { contact:.42, duration:1.24, tint:"#a9f3ca", core:"#eeffe6", rim:"#509d8a", weight:.82 },
-  recruit: { contact:.48, duration:1.05, tint:"#f1d196", core:"#fff1cf", rim:"#b77a53", weight:.62 },
+  recruit: { contact:.56, duration:1.48, tint:"#f1d196", core:"#fff1cf", rim:"#b77a53", weight:.62 },
+  recruitRefused: { contact:.27, duration:.93, tint:"#c6ad85", core:"#e4d0ad", rim:"#8b7877", weight:.34 },
   stanceShift: { contact:.31, duration:.93, tint:"#b9b4e4", core:"#eee3fc", rim:"#8176b9", weight:.68 },
   miss: { contact:0, duration:.60, tint:"#8b9492", core:"#bcc2ba", rim:"#665e61", weight:0 }
 };
@@ -55,6 +56,7 @@ export function combatPose(fx,time,still) {
   const age=time-fx.time, element=fx.element??fx.effect, style=styles[element]??styles.hit;
   if(age<0||age>=style.duration)return neutral;
   if(still)return {...neutral,live:true,age,element,contact:beat(age,style.contact,style.contact+.18)};
+  if(element==="recruit"||element==="recruitRefused")return {...neutral,live:true,age,element};
   if(element==="miss") return {...neutral,live:true,age,element,recover:beat(age,.012,.47),twist:-beat(age,.01,.43)*.34};
   const self=["heal","stanceShift","recruit"].includes(element);
   const power=style.weight;

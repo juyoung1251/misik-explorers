@@ -364,7 +364,7 @@ export function creature(key,spec) {
   let gait=0,guardPose=0,regard=0;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
-    firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0}) {
+    firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -547,6 +547,18 @@ export function creature(key,spec) {
       groups.head.rotation.x+=collapse*.38+yielding*.29;
       for(const arm of groups.arms)arm.rotation.x+=collapse*.60+yielding*.31;
     }
+    if(alert||curiosity||relief) {
+      body.position.y+=alert*.044-curiosity*.058+relief*.083;
+      body.rotation.x+=alert*.16-curiosity*.14;
+      body.rotation.z+=(curiosity-relief)*.069;
+      groups.head.rotation.x+=alert*.20-curiosity*.28+relief*.16;
+      groups.head.rotation.y+=curiosity*.16;
+      groups.head.rotation.z=curiosity*.14-relief*.09;
+      groups.tail.rotation.x-=alert*.28+relief*.41;
+      groups.tail.rotation.y+=relief*.31*(still?1:Math.sin(time*8.4));
+      for(const [i,ear] of groups.ears.entries())ear.rotation.x+=alert*.31-curiosity*.21+relief*.12*(i?1:-1);
+      for(const wing of groups.wings)wing.rotation.x+=alert*.24-curiosity*.19;
+    } else groups.head.rotation.z=0;
     if(groups.forge) {
       const {plates,hammers,hot}=groups.forge;
       const open=clamp(.10+charge*.99+recover*.21-guardPose*.23-flinch*.07,0,1);
@@ -571,7 +583,7 @@ export function creature(key,spec) {
       const {eyes,brows,mouth}=groups.expression;
       const cycle=(time+faceOffset+x*.11)%4.73;
       const blink=still?0:1-smooth(.021,.108,Math.abs(cycle-2.17));
-      const openness=Math.max(.055,(1-blink*.96)*(1-charge*.38-guardPose*.18-regard*.085+hurt*.12+applause*.09-flinch*.84-collapse*.86-yielding*.26));
+      const openness=Math.max(.055,(1-blink*.96)*(1-charge*.38-guardPose*.18-regard*.085+hurt*.12+applause*.09-flinch*.84-collapse*.86-yielding*.26+alert*.11-curiosity*.16));
       for(const [i,{socket,gaze}] of eyes.entries()) {
         socket.scale.y=openness;
         gaze.position.set(.011*regard-.006*twist,.011*regard-.008*collapse,0);
