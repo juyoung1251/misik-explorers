@@ -355,17 +355,20 @@ export function creature(key,spec) {
   else sprout(body,spec,groups);
   expeditionDetails(key,spec,body,groups);
   const crestY=key==="current"?.55:key==="acorn"?1.53:key==="pebble"?.40:spec.model==="mushroom"?.70:.43;
-  const crest=crystal(groups.head,[0,crestY,-.02],[.174,.245,.144],"#f1cf8e",.14);
-  const crestAccent=detail(groups.head,"ring",[0,crestY-.07,-.02],[.31,.31,.28],spec.detail,{pitch:PI/2,finish:"metal"});
+  const genericGrowth=!groups.partnerGrowth&&!spec.guardian;
+  const crest=genericGrowth?crystal(groups.head,[0,crestY,-.02],[.174,.245,.144],"#f1cf8e",.14):null;
+  const crestAccent=genericGrowth?detail(groups.head,"ring",[0,crestY-.07,-.02],[.31,.31,.28],spec.detail,{pitch:PI/2,finish:"metal"}):null;
+  const [firstGrowth,secondGrowth]=groups.partnerGrowth??[crest,crestAccent];
   const tailPitch=groups.tail.rotation.x;
   const faceOffset=key.charCodeAt(key.length-1)*.079;
-  let gait=0,guardPose=0;
+  let gait=0,guardPose=0,regard=0;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
-    firstCut=0,secondCut=0,landing=0}) {
+    firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
+    regard=blend(regard,Number(attention),still?1:Math.min(1,dt*5.6));
     const breathing=still?0:Math.sin(time*2.9+x)*.032;
     const grow=level>=6?1.17:level>=3?1.08:1;
     root.position.set(x,y,z);
@@ -494,6 +497,55 @@ export function creature(key,spec) {
       for(let i=0;i<groups.legs.length;i++) {
         groups.legs[i].rotation.x+=rush*(i?.37:.72)-tuck*.32-landing*.51;
       }
+      const {acornLeaf}=groups;
+      acornLeaf.rotation.x=tuck*.46-rush*.32+(still?0:Math.sin(time*3.5)*.081);
+      acornLeaf.rotation.z=-.82-rush*.27-flinch*.29+celebrate*.43;
+    }
+    if(groups.otter) {
+      const {dew,paddle}=groups.otter;
+      const press=element==="water"?charge:0;
+      const launch=element==="water"?strike:0;
+      groups.head.rotation.x-=press*.17+regard*.18+celebrate*.21;
+      groups.head.rotation.y+=regard*.22;
+      groups.tail.rotation.x-=press*.53;
+      paddle.rotation.x=1.01+press*.24-launch*.32-celebrate*.49;
+      paddle.rotation.y=.19+celebrate*.36+flinch*.27;
+      for(const [i,{drop,turn}] of dew.entries()) {
+        drop.rotation.z=turn+(still?0:Math.sin(time*4.4+i*1.9)*.072)+((i?1:-1)*launch*.40);
+        drop.rotation.x=launch*.55-press*.34+flinch*.46;
+        drop.scale.set(1-press*.09,1+press*.23-flinch*.24,1-press*.06);
+      }
+      for(const [i,arm] of groups.arms.entries()) {
+        arm.rotation.x+=press*(i?.82:.62)-launch*(i?.39:.74)-celebrate*(i?1.01:.52);
+        arm.rotation.z+=(i?1:-1)*(.15*press+flinch*.30+celebrate*.51);
+      }
+      body.position.y+=celebrate*.23;
+      body.rotation.z+=celebrate*.16;
+    }
+    if(key==="pebble") {
+      groups.head.rotation.x+=regard*.13+collapse*.25;
+      groups.head.rotation.y+=regard*.17;
+      body.position.y+=celebrate*.14;
+      body.rotation.z+=celebrate*.062;
+      for(const {arm,palm,thumb,side} of groups.pincers) {
+        arm.rotation.x-=celebrate*.75;
+        palm.rotation.x-=celebrate*.34;
+        thumb.rotation.z+=side*(celebrate*.59-collapse*.29);
+      }
+    }
+    if(key==="acorn") {
+      groups.head.rotation.x-=regard*.12+celebrate*.20;
+      body.rotation.z-=celebrate*.19;
+      body.position.y+=celebrate*.39;
+      groups.heat.scale.y+=celebrate*.51;
+    }
+    if(collapse>0||yielding>0) {
+      body.rotation.x+=collapse*.40+yielding*.21;
+      body.rotation.z-=collapse*(heavy?.18:.76);
+      body.position.y-=collapse*(heavy?.07:.15)+yielding*.11;
+      body.scale.y-=collapse*.16+yielding*.10;
+      groups.head.rotation.x+=collapse*.38+yielding*.29;
+      for(const arm of groups.arms)arm.rotation.x+=collapse*.60+yielding*.31;
     }
     if(groups.forge) {
       const {plates,hammers,hot}=groups.forge;
@@ -519,15 +571,17 @@ export function creature(key,spec) {
       const {eyes,brows,mouth}=groups.expression;
       const cycle=(time+faceOffset+x*.11)%4.73;
       const blink=still?0:1-smooth(.021,.108,Math.abs(cycle-2.17));
-      const openness=Math.max(.055,(1-blink*.96)*(1-charge*.38-guardPose*.18-(attention?.085:0)+hurt*.12+applause*.09-flinch*.84));
-      for(let i=0;i<eyes.length;i++) {
-        eyes[i].scale.y=openness;
-        brows[i].position.y=hurt*.044+applause*.018-charge*.020-guardPose*.013-flinch*.021;
+      const openness=Math.max(.055,(1-blink*.96)*(1-charge*.38-guardPose*.18-regard*.085+hurt*.12+applause*.09-flinch*.84-collapse*.86-yielding*.26));
+      for(const [i,{socket,gaze}] of eyes.entries()) {
+        socket.scale.y=openness;
+        gaze.position.set(.011*regard-.006*twist,.011*regard-.008*collapse,0);
+        brows[i].position.y=hurt*.044+applause*.018-charge*.020-guardPose*.013-flinch*.021-collapse*.009;
+        brows[i].rotation.z=(i?1:-1)*(charge*.28-collapse*.16+celebrate*.16);
       }
-      if(mouth) mouth.scale.y=.38+strike*.98+hurt*.45+applause*.37;
+      if(mouth) mouth.scale.y=.38+strike*.98+hurt*.45+applause*.37-collapse*.23;
     }
-    crest.visible=level>=3&&!spec.guardian;
-    crestAccent.visible=level>=6&&!spec.guardian;
+    if(firstGrowth)firstGrowth.visible=level>=3;
+    if(secondGrowth)secondGrowth.visible=level>=6;
     shadow.material.opacity=Math.max(.13,.31-(jump+hover)*.25);
   }
   function waterAnchor(launching,out) {

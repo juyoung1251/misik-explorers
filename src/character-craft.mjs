@@ -201,14 +201,15 @@ function ribbon(root,points,width,color,kind="cloth") {
 
 function eye(root,x,y,z,scale,tint,{white=false,turn=0}={}) {
   const socket=joint(root,x,y,z);socket.rotation.y=turn;
-  const layer=(dx,dy,dz,w,h,depth,color,kind)=>swell(socket,[dx*scale,dy*scale,dz*scale],[w*scale,h*scale,depth*scale],color,kind);
+  const gaze=joint(socket);
+  const layer=(dx,dy,dz,w,h,depth,color,kind,on=socket)=>swell(on,[dx*scale,dy*scale,dz*scale],[w*scale,h*scale,depth*scale],color,kind);
   layer(0,0,0,.318,.412,.109,"#2b2526","clay");
   if(white)layer(0,-.003,-.041,.263,.337,.087,"#f6e6d7","eye");
-  layer(white?.021:0,-.006,-.066,.212,.287,.111,tint,"eye");
-  layer(.005,-.008,-.111,.126,.216,.056,"#181e2c","eye");
-  layer(-.036,.071,-.137,.092,.091,.025,"#fff3da","eye");
-  layer(.049,-.065,-.137,.035,.043,.019,"#c3d7e6","eye");
-  return socket;
+  layer(white?.021:0,-.006,-.066,.212,.287,.111,tint,"eye",gaze);
+  layer(.005,-.008,-.111,.126,.216,.056,"#181e2c","eye",gaze);
+  layer(-.036,.071,-.137,.092,.091,.025,"#fff3da","eye",gaze);
+  layer(.049,-.065,-.137,.035,.043,.019,"#c3d7e6","eye",gaze);
+  return {socket,gaze};
 }
 
 const cloth="#46705a", brightCloth="#688770", linen="#dbbf92", dark="#424440", leather="#87553d", hair="#3e302b", skin="#d5a27a";
@@ -414,8 +415,10 @@ export function sculptOtter(body,groups) {
   groups.waterOutlet=joint(mouth,0,.001,-.092);
   const ripple=joint(head,0,.262,.036);
   groups.crown=ripple;
+  const dew=[];
   for(const [dx,y,z,radius,turn] of [[-.104,.178,.011,.098,.55],[.096,.089,.090,.081,-.61]]) {
     const drop=joint(ripple,dx,y,z);drop.rotation.z=turn;
+    dew.push({drop,turn});
     model(drop,`dew-drop-${radius}`,[[-.146,.005,.007],[-.074,radius*.63,radius*.52],[.003,radius*.93,radius*.70],[.062,radius*.74,radius*.62],[.093,.016,.014]],
       [0,0,0],dx<0?"#60c7e7":"#7eddf3","glaze",{around:26});
     swell(drop,[-.023,.048,-.053],[.025,.036,.011],"#c8f0f6","glaze");
@@ -423,6 +426,7 @@ export function sculptOtter(body,groups) {
   const tail=groups.tail;tail.position.set(0,.228,.274);
   const paddle=joint(tail,0,.086,.305);
   paddle.rotation.x=1.01;paddle.rotation.y=.19;
+  groups.otter={dew,paddle};
   model(paddle,"otter-rounded-paddle",[[-.352,.006,.009],[-.302,.110,.052],[-.176,.200,.073],[.017,.216,.079],
     [.168,.170,.069],[.273,.083,.041],[.321,.005,.009]],
     [0,0,0],"#3e6ea6","fur",{around:39,deform:(a,y)=>1+.037*Math.cos(a*6+y*9)});
@@ -431,6 +435,15 @@ export function sculptOtter(body,groups) {
     stitch(paddle,[[u*.47,-.229,-.053],[u*.93,-.111,-.071],[u,.032,-.081],[u*.69,.185,-.057],[u*.39,.255,-.036]],
       .0072,i%2?"#7795b2":"#688aac","clay");
   }
+  const collar=joint(body,0,.714,-.061);
+  model(collar,"otter-growth-neckcloth",[[0,.243,.256],[.048,.247,.259],[.099,.212,.209],[.112,.184,.188]],
+    [0,0,0],"#245b62","cloth",{around:34});
+  ribbon(collar,[[-.112,.051,-.226],[-.051,-.013,-.265],[.027,-.085,-.268],[.124,-.010,-.222]],.131,"#37767a","cloth");
+  const crest=joint(collar,.034,-.016,-.259);
+  swell(crest,[0,0,0],[.173,.194,.055],"#d2aa62","glaze");
+  swell(crest,[0,.001,-.026],[.126,.145,.035],"#6ab2af","glaze");
+  stitch(crest,[[-.043,-.022,-.045],[-.016,.023,-.055],[.019,.032,-.055],[.045,.011,-.045]],.008,"#e5e8b9","clay");
+  groups.partnerGrowth=[collar,crest];
 }
 
 const mantlePlum=new T.Color("#785484"),mantleDark=new T.Color("#4c345d"),mantleLight=new T.Color("#ad7fa8");
@@ -441,7 +454,7 @@ function mantleTint(out,a,y) {
 
 function elderHatGeometry() {
   if(models.has("elder-hat"))return models.get("elder-hat");
-  const top=new T.BufferGeometry(),segments=144,rings=28;
+  const top=new T.BufferGeometry(),segments=180,rings=31;
   const positions=[],uv=[],colors=[],indices=[];
   const violet=new T.Color("#866096"),light=new T.Color("#a677ab"),linenColor=new T.Color("#dfbdad"),
     tan=new T.Color("#b08a6b"),hue=new T.Color();
@@ -449,12 +462,13 @@ function elderHatGeometry() {
     const skew=1+.071*Math.cos(angle*3+.37)+.033*Math.sin(angle*7-1.1);
     const valance=(.073*Math.sin(angle*5)+.033*Math.cos(angle*12)+.052*Math.sin(angle*2-.7))*smooth(.32,1,r);
     const x=Math.sin(angle)*r*1.27*skew,z=-Math.cos(angle)*r*1.02*skew;
+    const shell=.155+.166*r+.103*Math.sin(r*PI)+valance-z*.101;
     if(under) {
-      const fan=38*angle+3.8*r+.42*Math.sin(angle*9+2*r);
-      const ridges=.095*Math.pow(.5+.5*Math.sin(fan),1.52)*smooth(.08,.35,r)*(1-.75*smooth(.87,1,r));
-      return [x,.15+.15*r+.14*Math.sin(r*PI)+valance-z*.101-ridges,z];
+      const fan=32*angle+3.8*r+.42*Math.sin(angle*9+2*r);
+      const ridges=.057*Math.pow(.5+.5*Math.sin(fan),1.44)*smooth(.08,.34,r)*(1-smooth(.91,1,r));
+      return [x,shell-ridges,z];
     }
-    return [x,.31+.57*(1-r*r)**.84+.10*Math.sin(r*PI*1.32)+valance-z*.101,z];
+    return [x,shell+.036+.585*(1-r*r)**.77,z];
   };
   for(let layer=0;layer<2;layer++) {
     const under=layer===1;
@@ -465,9 +479,9 @@ function elderHatGeometry() {
         positions.push(...profile(w,a,under));uv.push(s/segments*2,w*2);
         const strokes=.5+.5*Math.sin(a*27+w*21+Math.cos(a*7-w*8));
         if(under) {
-          const lig=.5+.5*Math.sin(a*38+3.8*w+.42*Math.sin(a*9+2*w));
-          const forks=.5+.5*Math.sin(a*76+5.6*w+2.1*Math.sin(a*6));
-          hue.copy(tan).lerp(linenColor,.29+lig*.40+forks*smooth(.46,.98,w)*.19+w*.06);
+          const lig=.5+.5*Math.sin(a*32+3.8*w+.42*Math.sin(a*9+2*w));
+          const forks=.5+.5*Math.sin(a*64+5.6*w+2.1*Math.sin(a*6));
+          hue.copy(tan).lerp(linenColor,.32+lig*.31+forks*smooth(.46,.98,w)*.14+w*.06);
         } else {
           hue.copy(violet).lerp(light,strokes*.60+.15*Math.cos(a*4+w*13));
           hue.lerp(linenColor,smooth(.87,1.0,w)*(.67+.22*Math.sin(a*7+w*18)**2));
@@ -479,6 +493,10 @@ function elderHatGeometry() {
         else indices.push(k,k+1,k+segments+1,k+1,k+segments+2,k+segments+1);
       }
     }
+  }
+  for(let s=0;s<segments;s++) {
+    const lip=rings*(segments+1)+s,underside=lip+(rings+1)*(segments+1);
+    indices.push(lip,lip+1,underside,lip+1,underside+1,underside);
   }
   top.setAttribute("position",new T.Float32BufferAttribute(positions,3));
   top.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
@@ -673,6 +691,20 @@ export function sculptPebble(body,groups,variant="pebble") {
     [0,0,.029],bronze,"leather",{around:34});
   stitch(head,[[-.108,-.043,-.191],[-.02,-.072,-.213],[.054,-.063,-.201],[.095,-.032,-.194]],.010,"#553534","clay");
   groups.pincers=[];
+  if(!wet&&!pottery) {
+    const knot=joint(body,0,.86,-.232);
+    knot.rotation.x=-.49;
+    swell(knot,[0,0,0],[.338,.101,.283],"#a49169","stone");
+    const buds=joint(knot);
+    for(const side of [-1,1]) {
+      const leaf=joint(buds,side*.059,.028,-.022);
+      leaf.rotation.z=side*1.08;
+      model(leaf,"pebble-grown-leaf",[[0,.013,.009],[.052,.051,.018],[.139,.070,.022],[.227,.041,.017],[.253,.004,.009]],
+        [0,0,0],side<0?"#719457":"#a9ad63","fur",{around:19});
+      stitch(leaf,[[0,.031,-.009],[.011,.108,-.023],[.004,.223,-.017]],.007,"#d5ca88","clay");
+    }
+    groups.partnerGrowth=[knot,buds];
+  }
   for(const side of [-1,1]) {
     const eyeStalk=joint(head,side*.197,.131,-.051);
     stitch(eyeStalk,[[0,-.075,.03],[side*.033,.065,-.012],[side*.025,.15,-.025]],.048,bronze,"leather");
@@ -760,6 +792,17 @@ export function sculptAcorn(body,groups) {
   const leaf=joint(head,.198,1.131,.083);leaf.rotation.z=-.82;
   model(leaf,"acorn-leaf-tip",[[0,.008,.008],[.060,.067,.019],[.137,.073,.022],[.190,.053,.016],[.251,.003,.005]],
     [0,0,0],"#869254","clay",{around:20});
+  const clips=joint(head),flameTips=joint(clips);
+  for(const side of [-1,1]) {
+    const band=joint(clips,side*.262,.769,-.315);band.rotation.set(.31,-side*.62,-side*.25);
+    swell(band,[0,0,0],[.119,.162,.053],"#dca05c","glaze");
+    const lick=joint(flameTips,side*.109,1.025,.035);
+    lick.rotation.set(.20,0,-side*.47);
+    model(lick,"acorn-crown-sparks",[[0,.029,.027],[.056,.062,.046],[.138,.050,.035],[.213,.031,.018],[.260,.003,.008]],
+      [0,0,0],side>0?"#ffd17d":"#ffb157","ember",{around:20});
+  }
+  groups.partnerGrowth=[clips,flameTips];
+  groups.acornLeaf=leaf;
 }
 
 export { eye, model, paint, ribbon, stitch, swell };
