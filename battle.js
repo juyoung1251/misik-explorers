@@ -267,16 +267,17 @@ function createBattle(state, io) {
     io.refresh();
   }
 
-  function end(retreat = false) {
+  function end(mode = "finish") {
     const b = fight();
-    if (!b || (retreat ? b.phase !== "choose" : !["won","joined","lost"].includes(b.phase))) return;
+    if (!b) return;
+    const allowed = mode === "village" ? ["choose","question"] : mode === "retreat" ? ["choose"] : ["won","joined","lost"];
+    if (!allowed.includes(b.phase)) return;
     const lost = b.phase === "lost";
-    if (!lost) io.cooldown(b.spawn, retreat ? 6 : 36);
+    if (!lost) io.cooldown(b.spawn, mode === "finish" ? 36 : 6);
     state.battle = null;
-    if (lost) {
-      io.recover();
+    if (lost || mode === "village") {
       io.travel("village");
-      io.toast("마을에서 회복했어요. 경험치와 학습 기록은 이어집니다.");
+      if (lost) io.toast("마을에서 회복했어요. 경험치와 학습 기록은 이어집니다.");
     } else {
       io.save();
       if (b.castle && b.phase === "won" && !state.flags.castleCurtain) io.finale();
@@ -357,9 +358,11 @@ function createBattle(state, io) {
         <div class="actions">${control(b.phase === "lost" ? "마을에서 회복" : "탐험 계속하기", "battle-end", "", "gold")}</div>`;
     }
     const stage = html(FIELDS[state.field].name);
+    const retreatHome = ["choose", "question"].includes(b.phase)
+      ? `<button type="button" class="duel-home" data-act="retreat-home" title="전투에서 물러나 마을에서 모든 동료를 회복해요">마을 회복</button>` : "";
     return `<div class="duel-stage">
       <div class="duel-location"><span aria-hidden="true">✦</span><strong>${stage}</strong></div>
-      <button type="button" class="duel-sound" data-act="sound" aria-label="전투 소리" aria-pressed="${state.sound}">${state.sound ? "소리 켜짐" : "소리 꺼짐"}</button>
+      <div class="duel-tools">${retreatHome}<button type="button" class="duel-sound" data-act="sound" aria-label="전투 소리" aria-pressed="${state.sound}">${state.sound ? "소리 켜짐" : "소리 꺼짐"}</button></div>
       ${meter(state.active, `Lv. ${companionLevel(unit.xp)}`, unit.hp, companionMax(state.active,unit.xp),"friend")}
       ${meter(b.enemy,trial?.name ?? stance?.name ?? (b.guardian ? "수호 생물" : "야생 생물"),b.enemyHp,b.max,"enemy")}
       </div>

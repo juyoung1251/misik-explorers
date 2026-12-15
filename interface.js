@@ -52,6 +52,7 @@ function helpScreen(state) {
       <div><dt><kbd>Q</kbd> <kbd>R</kbd> <kbd>C</kbd></dt><dd>시점을 왼쪽·오른쪽으로 돌려요. C는 기본 시점이에요. 마우스로 필드를 끌어도 돌아가요.</dd></div>
       <div><dt><kbd>E</kbd> <kbd>M</kbd></dt><dd>E는 대화와 조사, M은 지도예요.</dd></div>
       <div><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>전투의 보기 번호를 고를 수 있어요. 정답이어야 내 동료의 기술이 나가요.</dd></div>
+      <div><dt>마을에서 회복</dt><dd>탐험 중 마을로 돌아가거나 전투에서 물러나면 모든 동료의 체력이 돌아와요.</dd></div>
     </dl>${difficultyOptions(state)}`;
 }
 

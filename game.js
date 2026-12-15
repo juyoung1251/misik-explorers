@@ -102,7 +102,7 @@ let queuedTurn = null;
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 const music = createSoundtrack();
 const battle = createBattle(state, {
-  refresh: () => render(true), save, toast, travel, recover,
+  refresh: () => render(true), save, toast, travel,
   finale: () => openCastleStory("ending"),
   cooldown: (spawn, seconds) => {
     const entry = fauna.find(item => item.id === spawn);
@@ -377,12 +377,16 @@ function travel(id) {
   player.turn = 0;
   player.moving = false;
   companion = { x: -.9, z: player.z + 1.2 };
+  if (id === "village") recover();
   clearInput();
   setField(id);
   panelMode = "";
   save();
   render();
-  toast(id === "village" ? "바람솥 마을에 도착했어요." : `${field.name} · ${AREA_LABELS[field.area]}`);
+  if (id === "village") {
+    music.play("heal");
+    toast("바람솥 마을에 도착했어요. 모든 동료의 체력이 회복됐어요.");
+  } else toast(`${field.name} · ${AREA_LABELS[field.area]}`);
 }
 
 function recover() {
@@ -455,7 +459,7 @@ function mapView() {
       data-act="travel" data-value="${region.id}" style="--region:${region.accent}">
       <span class="route-icon" aria-hidden="true">${FIELD_MARKS[region.id]}</span><small>${AREA_LABELS[region.area]}${state.cleared.includes(region.id) ? " · 완료" : region === suggested ? " · 추천" : ""}</small>
       <strong>${region.name}</strong><p>${region.goal}</p></button>`).join("")}</div>
-    <div class="actions">${control("바람솥 마을로", "travel", "village", "gold")}</div>`;
+    <div class="actions">${control("마을로 돌아가 회복", "travel", "village", "gold")}</div>`;
 }
 
 function crewView() {
@@ -797,6 +801,7 @@ function walk(dt) {
 function renderField() {
   fieldGuide.hidden = Boolean(panelMode || state.battle);
   fieldControls.hidden = Boolean(panelMode || state.battle);
+  fieldControls.querySelector(".field-home").hidden = field.id === "village" || !state.active;
   expeditionRoot.hidden = !state.active || fieldGuide.hidden;
   indicator.hidden = Boolean(panelMode || state.battle || !nearest);
   chapterRibbon.hidden = field.id !== "castle" || fieldGuide.hidden;
@@ -1014,7 +1019,8 @@ document.addEventListener("click", event => {
     case "answer": battle.answer(Number(value)); break;
     case "advance": advanceBattle(); break;
     case "potion": battle.potion(); break;
-    case "retreat": battle.end(true); break;
+    case "retreat": battle.end("retreat"); break;
+    case "retreat-home": battle.end("village"); break;
     case "battle-end": battle.end(); break;
     default: learning.action(act, value);
   }
