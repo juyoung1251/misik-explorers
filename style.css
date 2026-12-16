@@ -665,19 +665,11 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
   .fieldbook-corners i:nth-child(4){bottom:0;right:3px;transform:scaleX(-1)}
 }
 @media(max-width:760px){
-  #game[data-mode=battle]{--arena-height:clamp(176px,43dvh,442px)}
-  #game[data-mode=battle]:has(.battle-dock[data-material]){--arena-height:clamp(153px,calc(100dvh - 575px),40dvh)}
+  #game[data-mode=battle]{--arena-height:clamp(188px,min(45dvh,calc(100dvh - 425px)),392px)}
+  #game[data-mode=battle]:has(.battle-dock[data-material]){--arena-height:clamp(181px,min(42dvh,calc(100dvh - 483px)),355px)}
   .duel-location{gap:5px;padding:7px 10px}
   .duel-tools{gap:4px;top:7px}
-  .duel-tools button{padding-inline:6px;min-height:40px}
-  .duel-stage .battler{width:min(177px,45vw);padding:5px 7px;gap:5px}
-  .duel-stage .battler.enemy{top:51px}
-  .duel-stage .creature-portrait{width:33px}
-  .duel-stage .battler .level{font-size:.55rem;max-width:42%}
-  .duel-stage .battler strong{font-size:.81rem;line-height:1.13}
-  .duel-stage .battler .meter{height:8px}
-  .duel-stage .meter-line span{padding:1px 3px;font-size:.58rem}
-  .duel-stage .battler small{font-size:.59rem}
+  .duel-tools button{padding-inline:7px;min-height:44px}
   .fieldbook{border-radius:13px}
   .fieldbook .battle-deck{border-radius:8px;outline-offset:-4px;padding:8px 13px}
   .fieldbook .battle-deck h2{font-size:clamp(1.12rem,4.48vw,1.48rem);margin:6px auto 8px}
@@ -689,7 +681,25 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
   .battle-dock[data-material] .battle-deck h2{font-size:clamp(1.06rem,4.25vw,1.38rem)}
   .garden-buds i{width:8px;height:8px}
 }
-@media(max-width:415px){.duel-stage .battler.enemy .level{display:none}}
+@media(max-width:760px), (max-height:540px) and (orientation:landscape){
+  .duel-stage .battler{
+    bottom:7px;top:auto;width:min(209px,calc(50% - 10px));padding:4px 6px;gap:6px;
+    --plate:linear-gradient(165deg,var(--book-wash),var(--book-paper));
+    box-shadow:0 2px 5px var(--book-shadow);
+  }
+  .duel-stage .battler.friend{left:8px;bottom:7px}
+  .duel-stage .battler.enemy{right:8px;top:auto}
+  .duel-stage .creature-portrait{width:32px}
+  .duel-stage .battler small{font-size:.60rem;padding-top:1px}
+  .duel-stage .battler strong{font-size:.84rem;line-height:1.12}
+  .duel-stage .battler .level{font-size:.54rem;max-width:40%}
+  .duel-stage .battler .meter{height:8px}
+  .duel-stage .meter-line{margin-top:2px;gap:4px}
+  .duel-stage .meter-line span{padding:1px 3px;font-size:.54rem}
+}
+@media(max-width:415px), (max-width:850px) and (max-height:540px) and (orientation:landscape){
+  .duel-stage .battler.enemy .level{display:none}
+}
 @media(max-height:540px) and (orientation:landscape){
   #game[data-mode=battle]{--theater-width:49vw;--arena-height:100dvh}
   #game[data-mode=battle]:has(.battle-dock[data-material]){--arena-height:100dvh}
@@ -705,10 +715,7 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
   .duel-location{left:5px;font-size:clamp(.74rem,1.6vw,.98rem);padding:6px 8px}
   .duel-tools{right:5px}
   .duel-tools button{min-height:35px;padding-inline:5px;font-size:.67rem}
-  .duel-stage .battler{width:min(173px,46%);padding:5px 6px}
-  .duel-stage .battler.enemy{top:45px;right:6px}
-  .duel-stage .battler.friend{left:6px;bottom:8px}
-  .duel-stage .creature-portrait{width:30px}
+  .duel-stage .creature-portrait{width:29px}
 }
 @media(min-width:760px) and (max-height:540px) and (orientation:landscape){
   .fieldbook .answers{grid-template-columns:repeat(2,minmax(0,1fr))}

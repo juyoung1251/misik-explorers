@@ -16,6 +16,7 @@ import { woodlandRunoff } from "./dew-impact.mjs";
 import { dewImpactLitter } from "./dew-impact-litter.mjs";
 import { entranceStyle, wildEntrance } from "./wild-entrance.mjs";
 import { wildCamera } from "./wild-camera.mjs";
+import { compactDuelCamera } from "./duel-camera.mjs";
 import { groundContactMap } from "./ground-contact.mjs";
 import { forgeScuff } from "./forge-scuff.mjs";
 import { forgeMistTexture } from "./forge-court.mjs";
@@ -190,6 +191,8 @@ export function createScene(canvas, worldData) {
   const forgeTrail=forgeScuff(ambientParticles);
   const contacts=groundContactMap();
   const framingGuard=wildCamera(accessibleView);
+  const compactFraming=compactDuelCamera();
+  const compactLayout=matchMedia("(max-width: 760px), (max-height: 540px) and (orientation: landscape)");
   const moments=encounterVisuals(ambientParticles);
   const moonCourt=moonArena(scene,glass.material.uniforms.map);
   const ward=guardWard(ambientParticles);
@@ -219,8 +222,9 @@ export function createScene(canvas, worldData) {
   function configureQuality() {
     const width=Math.max(1,canvas.clientWidth);
     const height=Math.max(1,canvas.clientHeight);
+    const lowScale=compactLayout.matches ? .72+.22*(1-smooth(170000,305000,width*height)) : .72;
     const scaling=quality==="high"? Math.min(window.devicePixelRatio||1,1.20,2250/width) :
-      quality==="light"?.72:Math.min(window.devicePixelRatio||1,1.07,1920/width)*scaleFactor;
+      quality==="light"?lowScale:Math.min(window.devicePixelRatio||1,1.07,1920/width)*scaleFactor;
     if(width!==size[0]||height!==size[1]||Math.abs(scaling-size[2])>.005) {
       size=[width,height,scaling];
       gl.setPixelRatio(scaling);
@@ -889,7 +893,9 @@ export function createScene(canvas, worldData) {
   function cameraFrame(frame,isDuel) {
     const player=frame.player;
     const {x,z}=isDuel?.origin??player;
+    const compact=Boolean(isDuel&&compactLayout.matches);
     const portrait=camera.aspect<(frame.battle?1.28:.84)||(frame.battle&&canvas.clientWidth<520);
+    const wideShot=portrait&&!compact;
     const y=fieldHeight(player.x,player.z);
     const angle=frame.cameraYaw;
     const castle=field.id==="castle";
@@ -900,15 +906,18 @@ export function createScene(canvas, worldData) {
     currentMode=mode;
     const desiredFov=isDuel?.forest?(portrait?54:36.2):isDuel?.observatory?(portrait?53:40):
       isDuel?.theater?(portrait?53:isDuel.theater.lens):roaming?(portrait?56:forestWild?36:37.8):portrait?58:mode==="battle"?43:mode==="field"?55:49;
-    if(Math.abs(camera.fov-desiredFov)>.10) {
-      camera.fov=blend(camera.fov,desiredFov,Math.min(1,frame.dt*5));
-      camera.updateProjectionMatrix();
+    if(!compact){
+      compactFraming.clear(camera);
+      if(Math.abs(camera.fov-desiredFov)>.10) {
+        camera.fov=blend(camera.fov,desiredFov,Math.min(1,frame.dt*5));
+        camera.updateProjectionMatrix();
+      }
     }
     if(isDuel?.observatory) {
       const wobble=frame.still?0:isDuel.pose.contact*.078*Math.sin(frame.time*68);
       const drift=frame.still?0:Math.sin(frame.time*.43)*.14;
-      desired.set(-2.55+drift+wobble,COURT_FLOOR+(portrait?5.24:4.18),COURT_Z+(portrait?11.45:9.53));
-      focus.set(.02+wobble,COURT_FLOOR+(portrait?1.77:2.15),COURT_Z-1.26);
+      desired.set(-2.55+drift+wobble,COURT_FLOOR+(wideShot?5.24:4.18),COURT_Z+(wideShot?11.45:9.53));
+      focus.set(.02+wobble,COURT_FLOOR+(wideShot?1.77:2.15),COURT_Z-1.26);
     } else if(isDuel?.forest) {
       const wobble=frame.still?0:isDuel.pose.contact*.087*Math.sin(frame.time*61);
       const [preparation,impact]=frame.still?[0,0]:dewCameraBeat(isDuel.pose,isDuel.hostile);
@@ -916,18 +925,18 @@ export function createScene(canvas, worldData) {
       const low=Math.abs(preparation)*.23+Math.abs(impact)*.16;
       const wide=isDuel.opening?.camera??0;
       const groundView=isDuel.pebble?(portrait?.14:.26):isDuel.acorn?(portrait?.07:.13):0;
-      desired.set((portrait?-1.81:-2.76)+wobble+(preparation*.48+impact*.57-wide*.98)*lens,
-        (portrait?4.07:2.48)+(wide*.55-low)*lens-groundView,
-        DEW_ENCOUNTER_Z+(portrait?9.94:7.67)-Math.abs(preparation)*.56*lens+(impact*.16+wide*.91)*lens);
-      focus.set((portrait?.02:.115)+wobble+(-preparation*.63+impact*.86+wide*.43)*lens,
-        (portrait?1.55:1.44)+(-preparation*.24+impact*.145+wide*.28)*lens-groundView*.79,DEW_ENCOUNTER_Z-.79);
+      desired.set((wideShot?-1.81:-2.76)+wobble+(preparation*.48+impact*.57-wide*.98)*lens,
+        (wideShot?4.07:2.48)+(wide*.55-low)*lens-groundView,
+        DEW_ENCOUNTER_Z+(wideShot?9.94:7.67)-Math.abs(preparation)*.56*lens+(impact*.16+wide*.91)*lens);
+      focus.set((wideShot?.02:.115)+wobble+(-preparation*.63+impact*.86+wide*.43)*lens,
+        (wideShot?1.55:1.44)+(-preparation*.24+impact*.145+wide*.28)*lens-groundView*.79,DEW_ENCOUNTER_Z-.79);
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;
       const {forge,pier,market,valley}=isDuel;
       const wobble=frame.still?0:pose.contact*(forge?.14:.08)*Math.sin(frame.time*59);
       const groundView=isDuel.acorn?(portrait?.11:.18):0;
-      desired.set(x-(forge?2.44:pier?2.69:market?2.33:valley?1.61:2.06)+wobble,ground+theater.rise+(portrait?.86:0)-groundView,z+theater.distance+(portrait?2.13:0));
+      desired.set(x-(forge?2.44:pier?2.69:market?2.33:valley?1.61:2.06)+wobble,ground+theater.rise+(wideShot?.86:0)-groundView,z+theater.distance+(wideShot?2.13:0));
       focus.set(x+(forge?.10:valley?.16:.22)+wobble,ground+theater.aim-groundView*.80,z-(valley?1.08:pier?1.07:.65));
     } else if(frame.battle) {
       const stage=isDuel?.castleStage??0,royal=isDuel?.stance;
@@ -936,9 +945,9 @@ export function createScene(canvas, worldData) {
       const swing=isDuel?.arrival?.sway??0;
       const framing=wildView(forestWild);
       const [ox,oz]=rotateView(-(roaming?2.08:2.68)+stage*.41,
-        (roaming?framing.distance:royal?8.82:9.45)+(portrait?2.9:0),(isDuel?.wildYaw??0)+swing*(portrait?.40:1));
+        (roaming?framing.distance:royal?8.82:9.45)+(wideShot?2.9:0),(isDuel?.wildYaw??0)+swing*(portrait?.40:1));
       const ritual=royal&&!frame.still?isDuel.pose.charge:0;
-      desired.set(x+ox+wobble-ritual*.15,ground+(roaming?framing.height:royal?3.55:3.68)-stage*.12+(portrait?1.04:0)+ritual*.22,z+oz);
+      desired.set(x+ox+wobble-ritual*.15,ground+(roaming?framing.height:royal?3.55:3.68)-stage*.12+(wideShot?1.04:0)+ritual*.22,z+oz);
       focus.set(x+(royal?.08:roaming?-.40:-.22)+wobble+ritual*.17,ground+(forestWild?1.14:royal?1.77:1.22)+ritual*.17,z-.51);
     } else if(frame.story&&castle) {
       if(frame.story==="welcome") {
@@ -1044,7 +1053,7 @@ export function createScene(canvas, worldData) {
       framingGuard.clear();
       for(const prop of environment.cameraProps??[])prop.setCovered(false,frame.dt);
     }
-    if(!view || (changed&&(frame.still||wildDuel))) {view=desired.clone();look=focus.clone();}
+    if(!view || (changed&&(frame.still||wildDuel||compact))) {view=desired.clone();look=focus.clone();}
     const easing=1-Math.exp(-frame.dt*(mode==="field"?6.45:4.79));
     view.lerp(desired,easing);
     look.lerp(focus,easing);
@@ -1054,8 +1063,13 @@ export function createScene(canvas, worldData) {
     }
     camera.position.copy(view);
     camera.lookAt(look);
-    if(isDuel?.pose.bank&&!portrait&&!frame.still)camera.rotateZ(isDuel.pose.bank*(isDuel.hostile?1:-1)*.047);
-    if(isDuel?.arrival&&!portrait)camera.rotateZ(isDuel.arrival.bank*.029);
+    if(compact){
+      const close=isDuel.reveal>.61;
+      compactFraming.compose(camera,look,close?[hero,fightActors[0]]:[hero,...fightActors],size[0],size[1],frame.dt,frame.still);
+    }else{
+      if(isDuel?.pose.bank&&!portrait&&!frame.still)camera.rotateZ(isDuel.pose.bank*(isDuel.hostile?1:-1)*.047);
+      if(isDuel?.arrival&&!portrait)camera.rotateZ(isDuel.arrival.bank*.029);
+    }
     sky.position.copy(view);
   }
 
@@ -1207,7 +1221,7 @@ export function createScene(canvas, worldData) {
     get hasRoseGlass(){return glass.ready;},
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,mossBlades:environment?.mossBlades??0,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
-      wildFraming:framingGuard.report,forgeScuff:forgeTrail.report,forgeDistrict:environment?.forgeDistrict?.report,forgeCourtFlare:environment?.forgeCourt?.flare,
+      wildFraming:framingGuard.report,compactFraming:compactFraming.report,forgeScuff:forgeTrail.report,forgeDistrict:environment?.forgeDistrict?.report,forgeCourtFlare:environment?.forgeCourt?.flare,
       forgeCourt:environment?.forgeCourt?.report,groundContact:contacts.report,forgeStance:fightActors[1]?.forgeStance,
       village:field.id==="village"?environment?.report:null,villageCare:villageRest?.report,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
