@@ -18,6 +18,7 @@ export function dewChallenge(age){
 // Wide expressions stay readable when the actors are seen in profile.
 export function dewPerformance(pose,hostile,ageOfQuestion){
   const read=cue(ageOfQuestion,.04,.34,.85,1.27);
+  const exchange=cue(ageOfQuestion,.105,.285,.49,.825);
   const {age}=pose;
   const water=pose.element==="water"&&!hostile;
   const spores=pose.element==="sporeGust"&&hostile;
@@ -30,7 +31,7 @@ export function dewPerformance(pose,hostile,ageOfQuestion){
   const elderSurprise=water?cue(age,.291,.405,.458,.590):0;
   const elderSettle=water?cue(age,.508,.739,.878,1.19):0;
   return {
-    otter:{read,focus:waterFocus,call:waterCall,shield:otterShield,settle:otterReplant},
+    otter:{read,exchange,focus:waterFocus,call:waterCall,shield:otterShield,settle:otterReplant},
     elder:{read,inhale,exhale,surprise:elderSurprise,settle:elderSettle}
   };
 }
@@ -87,7 +88,7 @@ export function forestOtterStance(body,groups,duel) {
   const plant=opening?.touch??0,step=opening?.step??0;
   body.position.y+=step*.065-plant*.043;
   body.rotation.x+=step*.18-plant*.08;
-  groups.head.rotation.y+=eyeTurn*(.59+quiet*.32)*(1-push*.26)-read*.38-shield*.23;
+  groups.head.rotation.y+=eyeTurn*(.49+quiet*.28)*(1-push*.26)-read*.14-shield*.23;
   groups.head.rotation.x-=quiet*.16+cup*.10-push*.10-hurt*.22+shield*.27-settle*.26;
   groups.head.rotation.x-=(opening?.eyes??0)*.13;
   for(const [i,arm] of groups.arms.entries()){

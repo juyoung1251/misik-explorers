@@ -182,7 +182,7 @@ export function createScene(canvas, worldData) {
   const cameraProbe=vector(),safeView=vector(),cameraBox=new T.Box3();
   const portraitFriend=vector(),portraitHero=vector();
   const waterOrigin=vector(),waterContact=vector();
-  const offerPoint=vector();
+  const offerPoint=vector(),otterOpponent=vector(),otterExplorer=vector();
   const ambientParticles=new T.Group();
   const dust=new T.Group();
   const spectacle=battleSpectacle(ambientParticles);
@@ -761,6 +761,14 @@ export function createScene(canvas, worldData) {
     const groundedGust=forest&&pose.element==="sporeGust"?.21:1;
     const riseA=(hostile?0:pose.lift*groundedCast)+arrivalHop*.09;
     const riseB=(hostile?pose.lift*groundedGust:0)+(arrival?.height??0);
+    const homeX=x-(arena?3.86:observatory?4.32:forest?3.31:theater?3.42:4.05);
+    const homeZ=z+(arena?1.73:observatory?2.55:forest?1.79:theater?2.16:1.68);
+    const exchange=otter&&!ending?(actingInDew?.otter.exchange??0):0;
+    const attentionTarget=otter&&!ending?{
+      opponent:otterOpponent.set(movedB,footB+enemyScale*(forest?.99:.78)+riseB,arcB),
+      explorer:otterExplorer.set(homeX,footA+1.45,homeZ),
+      exchange:exchange*.88,release:pose.otterWater?.push??0
+    }:null;
     fightActors[0].update({
       ...animation,x:movedA,y:footA,z:arcA,
       turn:blendTurn(blendTurn(arrivalRoots?.friend.turn??focusTurn,focusTurn,settle),-3.05,frame.still?0:closeTurn),
@@ -771,7 +779,7 @@ export function createScene(canvas, worldData) {
       applause:victory?(.30+.61*celebrate):0,celebrate,collapse,jump:riseA,
       terrain:arena?null:actorSurface,
       pebbleDuel:pebble?{direction:fightDirection}:null,
-      acornDuel:acorn?{direction:fightDirection}:null,
+      acornDuel:acorn?{direction:fightDirection}:null,otterFocus:attentionTarget,
       forestStance:braceAt(movedA-ax,arcA-az,fightDirection,actingInDew?.otter)
     });
     fightActors[1].update({
@@ -787,8 +795,6 @@ export function createScene(canvas, worldData) {
     });
     hero.root.visible=true;
     {
-      const homeX=x-(arena?3.86:observatory?4.32:forest?3.31:theater?3.42:4.05);
-      const homeZ=z+(arena?1.73:observatory?2.55:forest?1.79:theater?2.16:1.68);
       const approach=(frame.still?0:reveal)*(defeat?.94:.76);
       const meet=Math.max(approach,trust*.91);
       const greetX=accepted?blend(movedA-.85,movedA-.79,trust):movedA-.85;
@@ -803,7 +809,7 @@ export function createScene(canvas, worldData) {
         openingInDew?{cue:openingInDew.eyes*.51,send:openingInDew.touch*.53}:explorerGesture(pose,hostile,frame.fx?.amount);
       const commandTarget=Math.max(gesture?.send??0,gesture?.point??0);
       const lookingAtWild=(hostile&&pose.flinch<.31&&!defeat)||commandTarget>.26||recruitPose>.1||accepted||
-        (forest&&f.phase==="question"&&!pose.live)||Boolean(arrival||openingInDew);
+        (forest&&f.phase==="question"&&!pose.live&&exchange<.27)||(Boolean(arrival||openingInDew)&&exchange<.27);
       const glanceX=lookingAtWild?movedB:blend(movedA,hx+.55,curtain);
       const glanceZ=lookingAtWild?arcB:blend(arcA,hz+4.30,curtain);
       const watchHeight=arrival?arrival.height+.99:1.31+(openingInDew?.lift??0)*.89;
@@ -816,7 +822,7 @@ export function createScene(canvas, worldData) {
         motion:frame.still?0:Math.max(arrivalHop*.68,meet*(1-meet)*2.86,(openingInDew?.step??0)*.84),
         command:victory?celebrate*.71:0,
         brace:hostile?pose.hurt*.54:0,attention:Number(f.phase==="question"),comfort:Math.max(tending,trust*.43,meetSnack*.44),offer:Math.max(recruitPose,meetSnack*.92),
-        gesture,
+        gesture,exchange,
         target:[glanceX,lookUp,glanceZ],
         terrain:observatory||arena?null:actorSurface});
     }
