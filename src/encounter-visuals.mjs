@@ -21,6 +21,23 @@ function ribbon(parent){
   return mesh;
 }
 
+function leafBlade(){
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.Float32BufferAttribute([
+    0,-.50,0, -.22,-.17,0, 0,-.17,.048, .22,-.17,0,
+    -.205,.19,.06, 0,.19,.127, .205,.19,.06, 0,.52,.18
+  ],3));
+  g.setIndex([0,1,2,0,2,3,1,4,5,1,5,2,2,5,6,2,6,3,4,7,5,5,7,6]);
+  g.computeVertexNormals();
+  return g;
+}
+
+const entranceColors={
+  leaf:["#416745","#d6de91"],spore:["#df926f","#fff0bf"],rush:["#8e5240","#e8ba85"],
+  swoop:["#c09662","#ffe3ab"],ripple:["#5fa9ab","#d8f6e9"],snack:["#c48349","#f9d89d"],
+  shell:["#948399","#e3c1bb"],step:["#786452","#bfa77f"]
+};
+
 export function encounterVisuals(scene){
   const stage=joint(scene,0,0,0),threads=[ribbon(stage),ribbon(stage)];
   const mint=new T.Color("#9fe3bf"),cream=new T.Color("#fff7d4"),gold=new T.Color("#ffd283"),dust=new T.Color("#cbb18d");
@@ -44,20 +61,35 @@ export function encounterVisuals(scene){
   const rad=new T.InstancedMesh(new T.IcosahedronGeometry(.51,0),
     new T.MeshStandardMaterial({color:"#ffffff",roughness:.97}),count);
   rad.frustumCulled=false;rad.instanceMatrix.setUsage(T.DynamicDrawUsage);stage.add(rad);
-  const blades=new T.InstancedMesh(new T.OctahedronGeometry(.5,0),new T.MeshStandardMaterial({
-    color:"#ffffff",roughness:.67
+  const blades=new T.InstancedMesh(leafBlade(),new T.MeshStandardMaterial({
+    color:"#ffffff",roughness:.75,side:T.DoubleSide
   }),count);
   blades.frustumCulled=false;blades.instanceMatrix.setUsage(T.DynamicDrawUsage);stage.add(blades);
-  const leafGreen=new T.Color("#537e49"),leafGold=new T.Color("#c9d68f"),pollen=new T.Color("#df9b8d");
+  const drops=new T.InstancedMesh(new T.SphereGeometry(.49,9,7),new T.MeshPhysicalMaterial({
+    color:"#ffffff",roughness:.19,clearcoat:.86,emissive:"#3e7887",emissiveIntensity:.13
+  }),count);
+  drops.frustumCulled=false;drops.instanceMatrix.setUsage(T.DynamicDrawUsage);stage.add(drops);
+  const snack=new T.Mesh(new T.SphereGeometry(.104,14,9),new T.MeshStandardMaterial({color:"#d69556",roughness:.73}));
+  stage.add(snack);
+  const crust=new T.MeshStandardMaterial({color:"#8e5537",roughness:.86});
+  const sesame=new T.SphereGeometry(.013,7,5);
+  for(let i=0;i<13;i++){
+    const bit=new T.Mesh(sesame,crust), a=i*2.39996, y=.91-i*.143,r=Math.sqrt(1-y*y);
+    bit.position.set(Math.cos(a)*r*.103,y*.103,Math.sin(a)*r*.103);
+    bit.scale.set(.92,1,.51);bit.rotation.y=a;snack.add(bit);
+  }
   const lantern=new T.PointLight("#ffd090",0,4.8,2);
   stage.add(lantern);
   const pose=new T.Object3D(),tint=new T.Color(),begin=new T.Vector3(),to=new T.Vector3(),cross=new T.Vector3(),center=new T.Vector3();
   const random=seeded(152994);
   const pattern=Array.from({length:count},()=>[random(),random(),random()]);
-  let kind="",species=null,particles=0;
+  const base=new T.Color(),tip=new T.Color();
+  let kind="",species=null,entryStyle=null,particles=0,tracked=false;
 
   function clear(){
-    kind="";species=null;particles=0;seed.visible=grains.visible=rad.visible=blades.visible=false;lantern.intensity=0;
+    kind="";species=null;entryStyle=null;particles=0;tracked=false;
+    seed.visible=grains.visible=rad.visible=blades.visible=drops.visible=snack.visible=false;
+    lantern.intensity=0;
     for(const thread of threads)thread.visible=false;
   }
 
@@ -67,50 +99,42 @@ export function encounterVisuals(scene){
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
   }
 
-  function arrival(age,A,B,footA,footB,light){
-    const clock=age-.14;
-    if(clock<0||clock>.59)return;
-    let shown=0;
-    for(const [i,[u,v,w]] of pattern.entries()){
-      if(light&&i>=14)break;
-      const elapsed=clock-u*.11;
-      if(elapsed<0)continue;
-      const point=i%2?A:B,ground=i%2?footA:footB;
-      const angle=i*2.399,speed=1.07+v*1.64;
-      const size=(.042+w*.077)*(1-smooth(.16,.55,elapsed));
-      pose.position.set(point[0]+Math.cos(angle)*elapsed*speed,ground+Math.max(.028,(.34+w*.51)*elapsed-1.24*elapsed*elapsed),
-        point[2]+Math.sin(angle)*elapsed*speed);
-      pose.rotation.set(w*TAU+elapsed*8.1,u*TAU,v*TAU);
-      pose.scale.set(size,size*.68,size);
-      pose.updateMatrix();rad.setMatrixAt(shown,pose.matrix);
-      rad.setColorAt(shown,tint.copy(dust).lerp(cream,v*.41));shown++;
+  function showArrival(arrival,A,B,foot,light,enemy,offer){
+    const {style,age,amber}=arrival;
+    const flutter=style==="leaf"||style==="swoop";
+    const spore=style==="spore",rush=style==="rush",ripple=style==="ripple",sniff=style==="snack";
+    const mesh=flutter?blades:ripple?drops:spore?grains:rad;
+    const clock=age-(rush?.34:sniff?.45:spore?.23:.19);
+    const [x,y,z]=B;
+    const length=Math.hypot(A[0]-x,A[2]-z)||1;
+    const dx=(A[0]-x)/length,dz=(A[2]-z)/length;
+    base.set(entranceColors[style][0]);tip.set(entranceColors[style][1]);
+    if(sniff&&offer&&amber>.05){
+      snack.position.set(...offer);
+      snack.position.y+=.027;snack.rotation.set(.52,age*1.6,.35);
+      snack.scale.set(amber,amber*.61,amber*.97);snack.visible=true;
+      tracked=true;
     }
-    publish(rad,shown);
-    kind="arrival";particles=shown;
-  }
-
-  function forestArrival(age,B,foot,light,entrance){
-    const leaf=entrance==="sprig";
-    const mesh=leaf?blades:grains;
-    const clock=age-(leaf?.26:.19);
-    if(clock<0||clock>.61)return;
     let shown=0;
     for(const [i,[u,v,w]] of pattern.entries()){
-      if(light&&i>=13)break;
-      const elapsed=clock-u*(leaf?.24:.14);
-      if(elapsed<0)continue;
-      const angle=i*2.399+elapsed*(leaf?v*2.7:1.7);
-      const spread=leaf?.12+elapsed*(1.12+v*2.6):.28+v*.29+elapsed*(.67+v);
-      const rise=leaf?Math.max(.04,.14+(1.14+w*2)*elapsed-3.2*elapsed*elapsed):.76+elapsed*(.44+w*1.42)+.16*w;
-      const size=(leaf?.061+w*.11:.023+w*.065)*(1-smooth(.25,.59,elapsed));
-      pose.position.set(B[0]+Math.cos(angle)*spread,foot+rise,B[2]+Math.sin(angle)*spread);
-      pose.rotation.set(w*TAU+elapsed*7,angle+elapsed*3.2,v*TAU);
-      pose.scale.set(size,leaf?size*2.05:size,leaf?size*.23:size);
+      if(light&&i>=14||sniff&&i>=11)break;
+      const t=clock-u*(flutter?.19:.115);
+      if(t<0||t>.57)continue;
+      const a=i*2.399+t*(flutter?v*2.8:1.7);
+      const spread=.13+v*.14+t*(ripple?2.44+v*.92:flutter?1.35+v*2.24:.83+v*1.04);
+      const scatter=rush?t*(1.0+v*3.2):style==="swoop"?t*1.55:0;
+      const origin=sniff&&offer?offer:B;
+      const rise=sniff?origin[1]-foot+(.56+w*.42)*t-3.2*t*t:
+        spore?.62+t*(.44+w*1.55):Math.max(.05,(style==="swoop"?y-foot+.10:.12)+(w*1.73+.49)*t-3.43*t*t);
+      pose.position.set(origin[0]+Math.cos(a)*spread-dx*scatter,foot+rise,origin[2]+Math.sin(a)*spread-dz*scatter);
+      pose.rotation.set(w*TAU+t*8.5,a+t*3.6,flutter?v*TAU+t*7:v*TAU);
+      const size=(flutter?.104+w*.168:sniff?.025+w*.055:ripple?.051+w*.092:.041+w*.098)*(1-smooth(.16,.55,t));
+      pose.scale.set(size,flutter?size*1.85:ripple?size*(1.75+t):size*.70,size);
       pose.updateMatrix();mesh.setMatrixAt(shown,pose.matrix);
-      mesh.setColorAt(shown,tint.copy(leaf?leafGreen:pollen).lerp(leaf?leafGold:cream,.21+v*.67));shown++;
+      mesh.setColorAt(shown,tint.copy(base).lerp(tip,.14+v*.71));shown++;
     }
     publish(mesh,shown);
-    kind="arrival";species=entrance;particles=shown;
+    kind="arrival";species=enemy;entryStyle=style;particles=shown;
   }
 
   function curl(age,start,end,fade,refused,light,settled){
@@ -173,13 +197,10 @@ export function encounterVisuals(scene){
     particles=drawn;
   }
 
-  function draw({intro,entrance,attempt,refused,joined,elapsed,A,B,footA,footB,offer,still,light}){
+  function draw({arrival,enemy,attempt,refused,joined,elapsed,A,B,footB,offer,still,light}){
     clear();
     if(still)return;
-    if(intro!==null&&!attempt&&!joined){
-      if(entrance)forestArrival(intro,B,footB,light,entrance);
-      else arrival(intro,A,B,footA,footB,light);
-    }
+    if(arrival&&!attempt&&!joined)showArrival(arrival,A,B,footB,light,enemy,offer);
     if(!attempt&&!joined)return;
     const age=joined?Math.max(0,elapsed):attempt.age;
     const fade=joined?1-smooth(.45,1.63,age):1-smooth(refused?.53:.93,refused?.93:1.48,age);
@@ -190,5 +211,5 @@ export function encounterVisuals(scene){
     else curl(age,offer??A,end,fade,refused,light,false);
   }
 
-  return {draw,clear,get report(){return {kind,species,particles};}};
+  return {draw,clear,get report(){return {kind,species,entryStyle,particles,snack:tracked};}};
 }

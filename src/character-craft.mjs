@@ -1660,6 +1660,98 @@ export function sculptSpore(body,groups) {
   swell(mouth,[0,-.008,-.002],[.134,.099,.033],velvet,"clay");
   expression.mouth=mouth;
 }
+
+const pouchUmber=new T.Color("#745043"),pouchTan=new T.Color("#c08759"),pouchCream=new T.Color("#f0cd96");
+
+function pouchFur(color,a,y) {
+  const front=Math.cos(a),grain=Math.sin(y*31-a*9)*.063;
+  const bib=smooth(.49,.79,front+grain)*(1-smooth(.48,.82,y))*.88;
+  color.copy(pouchUmber).lerp(pouchTan,.34+smooth(.16,.73,y)*.40+grain).lerp(pouchCream,bib);
+}
+
+function pouchFace(color,a,y) {
+  const front=Math.cos(a),side=Math.abs(Math.sin(a)),fuzz=.014*Math.sin(a*37+y*33);
+  const lower=(1-smooth(-.13,-.026,y))*smooth(.16,.56,front);
+  const ridge=(y-.085-side*.09)/.111;
+  const brow=Math.exp(-ridge*ridge)*smooth(.21,.79,front)*smooth(.079,.41,side);
+  const mask=smooth(.13,.68,brow+fuzz)*.95;
+  color.copy(pouchUmber).lerp(pouchTan,.33+smooth(-.29,.26,y)*.42).lerp(pouchCream,Math.max(lower,front*.30));
+  color.lerp(pouchUmber,mask).multiplyScalar(1-mask*.46);
+}
+
+export function sculptPouch(body,groups) {
+  const bark="#54362f",tan="#a47151",sand="#daa678",linen="#e8c58c",teal="#326c66",sage="#69a38d";
+  const shell=[[.10,.083,.078],[.137,.300,.242,0,.039],[.22,.396,.316,0,.061],
+    [.42,.390,.337,0,.064],[.60,.314,.284,0,.001],[.77,.243,.224,0,-.054],[.90,.087,.106,0,-.101]];
+  const chest=model(body,"pouch tanuki body",shell,[0,0,0],"#fff","fur",{around:50,tint:pouchFur});
+  groomedCoat(chest,50,30619,[[-.37,-.14,.36,.72,32,.036,-.45],[.14,.37,.36,.72,32,.036,.45]]);
+  const head=groups.head;
+  head.position.set(0,.940,-.144);
+  model(head,"pouch cheek ruff",[[-.232,.054,.040,0,-.03],[-.187,.250,.195,0,-.022],[-.096,.357,.277,0,-.024],
+    [.026,.353,.293,0,-.004],[.15,.302,.264,0,.019],[.25,.236,.201,0,.043],[.33,.114,.111,0,.063],[.35,.024,.028,0,.062]],
+    [0,0,0],"#fff","fur",{around:60,tint:pouchFace,deform:(a,y)=>1+.053*Math.sin(a*8+y*14)*(1-smooth(-.16,.15,y))});
+  const expression=groups.expression={eyes:[],brows:[]};
+  for(const side of [-1,1]) {
+    const ear=joint(head,side*.229,.212,.086);groups.ears.push(ear);
+    ear.rotation.z=-side*.22;
+    model(ear,"pouch rounded ear shell",[[-.060,.047,.039],[.012,.134,.085],[.104,.157,.089],[.181,.119,.071],[.230,.026,.021]],
+      [0,0,0],tan,"fur",{around:32});
+    swell(ear,[0,.101,-.070],[.172,.163,.035],bark,"fur");
+    swell(ear,[0,.076,-.084],[.122,.128,.037],"#b98575","fur");
+    expression.eyes.push(eye(head,side*.155,.103,-.263,.32,"#a36a31",{turn:-side*.23,round:true}));
+    const base=side*.166;
+    expression.brows.push(stitch(head,[[base-side*.052,.206,-.251],[base,.216,-.238],[base+side*.056,.199,-.212]],.010,linen,"fur"));
+    const arm=joint(body,side*.286,.636,-.135);groups.arms.push(arm);
+    model(arm,"pouch forager arm",[[-.346,.026,.022,0,-.072],[-.307,.091,.076,0,-.057],[-.215,.106,.092,0,-.035],
+      [-.098,.129,.117,0,-.014],[.029,.091,.093]], [0,0,0],tan,"fur",{around:33});
+    swell(arm,[0,-.31,-.050],[.166,.104,.155],bark,"fur");
+    const leg=joint(body,side*.209,.170,.01);groups.legs.push(leg);
+    model(leg,"pouch rooted paw",[[-.160,.030,.035,0,-.068],[-.143,.111,.167,0,-.114],
+      [-.062,.123,.163,0,-.107],[.044,.110,.134,0,-.071],[.098,.047,.063,0,-.06]],
+      [0,0,0],bark,"fur",{around:38});
+    stitch(body,[[side*.15,.88,-.181],[side*.229,.76,-.270],[side*.248,.63,-.285],[side*.247,.53,-.247]],.031,teal,"cloth");
+    stitch(body,[[side*.166,.87,-.199],[side*.246,.757,-.279],[side*.265,.634,-.293],[side*.263,.531,-.25]],.007,sage,"cloth");
+  }
+  const snout=[[-.169,.053,.048,0,-.256],[-.144,.132,.098,0,-.296],[-.077,.157,.103,0,-.300],[.002,.102,.086,0,-.290],[.035,.037,.031,0,-.272]];
+  model(head,"pouch buff muzzle",snout,[0,0,0],linen,"fur",{around:48,deform:(a,y)=>1+.07*Math.cos(a*4+y*9)});
+  swell(head,[0,-.043,-.395],[.108,.062,.054],"#29232a","glaze");
+  const mouth=joint(head,0,-.138,-.370);
+  stitch(mouth,[[-.078,.010,.012],[-.031,-.013,.001],[.038,-.012,0],[.078,.012,.014]],.009,bark,"fur");
+  expression.mouth=mouth;
+
+  const basket=joint(body,.023,.620,.281);
+  basket.rotation.set(.19,.14,.13);
+  model(basket,"pouch tied canvas",[[-.40,.029,.036,0,.030],[-.36,.198,.174,0,.092],[-.24,.316,.250,0,.131],[-.058,.330,.247,0,.160],
+    [.114,.270,.208,0,.136],[.240,.158,.154,-.013,.104],[.309,.073,.055,-.042,.107]],
+    [0,0,0],teal,"canvas",{around:49,deform:(a,y)=>1+(.039+.037*smooth(.06,.28,y))*Math.sin(a*9+y*12)});
+  const band=joint(basket,-.027,.211,.105);
+  stitch(band,[[-.222,-.018,.007],[-.139,-.043,.148],[.054,-.052,.162],[.155,-.008,.106],[.179,.016,-.009]],.029,linen,"cloth");
+  stitch(basket,[[-.231,-.258,.248],[-.14,-.322,.263],[.077,-.325,.293],[.239,-.243,.282]],.009,sage,"cloth");
+  const flap=joint(basket,.037,.262,.251);
+  for(const side of [-1,1]) {
+    const tie=joint(flap,side*.033,0,0);
+    tie.rotation.z=-side*.78;
+    model(tie,"pouch knotted cloth end",[[-.181,.012,.011],[-.141,.052,.027],[-.082,.065,.026],[.008,.035,.024]],
+      [0,0,0],side<0?"#d0ad75":linen,"cloth",{around:25});
+  }
+  swell(flap,[0,.013,.008],[.091,.071,.064],linen,"cloth");
+  const satchelTag=joint(basket,-.16,-.115,.358);
+  satchelTag.rotation.z=-.30;
+  const patch=model(satchelTag,"pouch wood tag",[[-.091,.020,.025],[-.069,.063,.024],[.057,.058,.024],[.084,.020,.023]],
+    [0,0,0],sand,"wood",{around:21});
+  patch.rotation.y=.19;
+  stitch(satchelTag,[[-.028,-.04,.025],[-.022,-.014,.027],[.037,.037,.025]],.006,bark,"clay");
+  const tail=groups.tail;
+  tail.position.set(0,.254,.353);tail.rotation.x=-.62;tail.rotation.z=-.34;
+  model(tail,"pouch tapered ringtail",[[0,.083,.078],[.091,.147,.154,.014,.017],[.223,.181,.188,.03,.055],
+    [.38,.163,.161,.075,.052],[.514,.107,.119,.10,.037],[.625,.029,.035,.096,.017]],
+    [0,0,0],"#fff","fur",{around:52,tint:(out,a,y)=>{
+      const stripe=smooth(-.31,.44,Math.sin(y*35+a*.17+.31*Math.sin(a*2+y*8)));
+      out.copy(pouchTan).lerp(pouchUmber,stripe*.88).multiplyScalar(1-.26*stripe);
+    }});
+  groups.pouch={basket,flap,tag:satchelTag};
+}
+
 function seedTint(out,angle,y) {
   const face=smooth(.31,.98,Math.cos(angle));
   const stripe=Math.cos(angle*9.+Math.sin(y*8.2)*.60)*.082;
