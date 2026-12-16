@@ -379,13 +379,15 @@ function createBattle(state, io) {
       const heading = `<div class="battle-bar"><span class="duel-tech" style="--move:${move.color}">
         <span aria-hidden="true">${move.mark}</span>${name} · ${b.advanced || question.advanced ? "심화 연습문제" : "연습문제"}</span>
         <span class="badge">${AREA_LABELS[question.stage]}</span>${questionTypeBadge(question)}${difficulty}</div>`;
+      const context = questionContext(question);
       content = b.phase === "question"
-        ? `${heading}<h2 tabindex="-1" data-battle-focus>${html(question.prompt)}</h2>${questionContext(question)}${optionsFor(question,"answer")}`
+        ? `${heading}<h2 tabindex="-1" data-battle-focus>${html(question.prompt)}</h2>
+          <div class="duel-question">${context}${optionsFor(question,"answer")}</div>`
         : `${heading}<h2 tabindex="-1" data-battle-focus>${result}</h2>
           ${explainQuestion(question,b.choice)}<p class="battle-log"${opening ? ' data-garden-result aria-live="polite"' : ""}>${opening ? "봉인에 빛이 다가가요." : html(b.log)}</p>
           <div class="battle-actions">${control(b.outcome === "joined" ? "동료로 맞이하기" : b.outcome ? "결과 확인" : "확인 · 다음 턴", "advance", "", "gold")}</div>
           <details class="review-answers"><summary>문제와 보기 다시 보기</summary><p>${html(question.prompt)}</p>
-          ${questionContext(question)}${optionsFor(question,"",b.choice)}</details>`;
+          ${context}${optionsFor(question,"",b.choice)}</details>`;
     } else {
       const title = b.phase === "won" ? "전투에서 이겼어요!" : b.phase === "joined" ? `${enemy.name}가 동료가 됐어요` : "동료가 지쳤어요";
       content = `${bar}<h2 tabindex="-1" data-battle-focus>${title}</h2><p>${html(b.log)}</p>
@@ -394,10 +396,11 @@ function createBattle(state, io) {
     const stage = html(FIELDS[state.field].name);
     const retreatHome = ["choose", "question"].includes(b.phase)
       ? `<button type="button" class="duel-home" data-act="retreat-home" title="전투에서 물러나 마을에서 모든 동료를 회복해요">마을 회복</button>` : "";
-    const page = `<div class="battle-deck">${lights}${bloomProgress}${content}</div>`;
-    const surface = state.field === "forest" ? `<section class="fieldbook" aria-label="전투 수첩">
-      ${page}<div class="fieldbook-binding" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="fieldbook-vines" aria-hidden="true"><i></i><i></i><i></i><i></i></div></section>` : page;
+    const material = b.phase === "question" && question.context;
+    const surface = `<section class="fieldbook" aria-label="전투 수첩">
+      <div class="battle-deck">${lights}${bloomProgress}${content}</div>
+      <div class="fieldbook-binding" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="fieldbook-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div></section>`;
     const newCompanion = b.phase === "joined" ? state.crew[b.enemy] : null;
     const enemyLevel = newCompanion ? "새 동료" : trial?.name ?? stance?.name ?? (b.guardian ? "수호 생물" : "야생 생물");
     return `<div class="duel-stage">
@@ -406,7 +409,8 @@ function createBattle(state, io) {
       ${meter(state.active, `Lv. ${companionLevel(unit.xp)}`, unit.hp, companionMax(state.active,unit.xp),"friend")}
       ${meter(b.enemy,enemyLevel,newCompanion?.hp ?? b.enemyHp,newCompanion ? companionMax(b.enemy,newCompanion.xp) : b.max,"enemy")}
       </div>
-      <div class="battle-dock${stance || trial ? " castle-duel" : ""}" data-phase="${b.phase}"${stance || trial ? ` style="--stance:${(trial ?? stance).ink}"` : ""}>${surface}</div>`;
+      <div class="battle-dock${stance || trial ? " castle-duel" : ""}" data-phase="${b.phase}"
+        ${material ? "data-material" : ""}${stance || trial ? ` style="--stance:${(trial ?? stance).ink}"` : ""}>${surface}</div>`;
   }
 
   return { start, choose, answer, advance, potion, end, deck };

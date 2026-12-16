@@ -909,9 +909,9 @@ function render(focusBattle = false) {
   }
   paintSprites(panelRoot);
   paintSprites(battleRoot);
-  if (previousMode !== "battle" && gameRoot.dataset.mode === "battle") {
+  if (previousMode !== "battle" && gameRoot.dataset.mode === "battle" && !motionPreference.matches) {
     battleRoot.animate([{opacity:.23},{opacity:1}],{duration:370,easing:"ease-out"});
-    if (state.battle.castle && !motionPreference.matches) {
+    if (state.battle.castle) {
       gameRoot.animate([{filter:"brightness(.42) saturate(.72)"},{filter:"brightness(1.25) saturate(1.08)",offset:.39},{filter:"none"}],{duration:640,easing:"ease-out"});
     }
   }
@@ -1049,7 +1049,18 @@ document.addEventListener("click", event => {
       break;
     case "buy": buy(value); break;
     case "deliver": deliver(); break;
-    case "sound": state.sound = !state.sound; music.start(); save(); render(); break;
+    case "sound": {
+      const scroll = battleRoot.querySelector(".battle-deck")?.scrollTop;
+      state.sound = !state.sound;
+      music.start();
+      save();
+      render();
+      if (scroll !== undefined) {
+        battleRoot.querySelector(".battle-deck").scrollTop = scroll;
+        battleRoot.querySelector(".duel-sound").focus({preventScroll:true});
+      }
+      break;
+    }
     case "graphics": {
       const levels=Object.keys(GRAPHICS);
       state.graphics=levels[(levels.indexOf(state.graphics)+1)%levels.length];

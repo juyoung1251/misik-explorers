@@ -746,7 +746,7 @@ export function createScene(canvas, worldData) {
   function cameraFrame(frame,isDuel) {
     const player=frame.player;
     const {x,z}=isDuel?.origin??player;
-    const portrait=camera.aspect<(frame.battle?1.28:.84);
+    const portrait=camera.aspect<(frame.battle?1.28:.84)||(frame.battle&&canvas.clientWidth<520);
     const y=fieldHeight(player.x,player.z);
     const angle=frame.cameraYaw;
     const castle=field.id==="castle";
