@@ -53,9 +53,11 @@ for (const kind of ["offline","web"]) {
   for (const source of [...runtime,...projectAssets]) {
     const content=await readFile(inRoot(source));
     if(content.byteLength>25*1024*1024)throw Error("배포 파일 크기 초과 "+source);
-    const reference=kind==="web" ? source+"?v="+shortHash(content) : source;
-    if (source.endsWith(".js")||source.endsWith(".css")) html=html.replaceAll('"'+source+'"','"'+reference+'"');
-    await copyFile(inRoot(source),join(dir,source));
+    const ext=/\.(js|css)$/.exec(source);
+    // Change the URL when the content changes, even for caches that ignore query parameters.
+    const reference=kind==="web"&&ext?source.slice(0,-ext[0].length)+"."+shortHash(content)+ext[0]:source;
+    if (ext) html=html.replaceAll('"'+source+'"','"'+reference+'"');
+    await copyFile(inRoot(source),join(dir,reference));
   }
   await writeFile(join(dir,kind==="web"?"index.html":"시작하기.html"),html);
   for(const file of ["LICENSE","ASSETS-LICENSE.md"]) await copyFile(inRoot(file),join(dir,file));

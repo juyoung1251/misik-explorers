@@ -20,6 +20,7 @@ import { compactDuelCamera } from "./duel-camera.mjs";
 import { groundContactMap } from "./ground-contact.mjs";
 import { forgeScuff } from "./forge-scuff.mjs";
 import { forgeVapor } from "./forge-vapor.mjs";
+import { explorerCall } from "./explorer-face.mjs";
 import { forgeMistTexture } from "./forge-court.mjs";
 import { villageHub } from "./village-hub.mjs";
 import { villageCare, villageCarePose } from "./village-care.mjs";
@@ -46,11 +47,12 @@ function explorerGesture(pose,hostile,amount) {
     const {cup,push,brace}=pose.otterWater;
     const release=smooth(.184,.273,age)*(1-smooth(.395,.603,age));
     return {cue:cup*.94,send:Math.max(push,release*.89),point:release,commit:push*.84,element,
-      returning:Math.max(recover*.81,brace*.64)};
+      returning:Math.max(recover*.81,brace*.64),call:explorerCall(age,element)};
   }
   const prepare=charge*(element==="double"?.51:1);
   const send=element==="heal"?smooth(.19,.42,age)*(1-smooth(.54,.94,age)):Math.min(1,strike*1.23);
-  return {cue:prepare,send,commit:element==="heal"?0:send*.42,element,first:firstCut,second:secondCut,returning:recover};
+  return {cue:prepare,send,commit:element==="heal"?0:send*.42,element,first:firstCut,second:secondCut,
+    returning:recover,call:explorerCall(age,element)};
 }
 const guardianScenes={
   forge:{distance:7.68,rise:2.53,aim:1.48,lens:36.5,size:1.75,center:.76,ward:1.97,light:"#ffae68"},
@@ -173,7 +175,7 @@ export function createScene(canvas, worldData) {
   let battleKey="", fightActors=[], duelDecks=[], duelTokens=[], footprints=[],steps=[];
   let arrivalAt=0,arrivalRoots=null,duelOrigin=null;
   let closingPhase="",closingAt=0;
-  let dewQuestion=null,dewQuestionAt=0,actingInDew=null;
+  let duelQuestion=null,duelQuestionAt=0,actingInDew=null;
   let dewChallengeAt=null,openingInDew=null;
   let pondImpact;
   let view,look,door=0,currentMode="",size=[0,0,0],drawIndex=0,paintedEncounter="";
@@ -185,6 +187,7 @@ export function createScene(canvas, worldData) {
   const portraitFriend=vector(),portraitHero=vector();
   const waterOrigin=vector(),waterContact=vector();
   const offerPoint=vector(),otterOpponent=vector(),otterExplorer=vector(),elderTarget=vector(),forgeTarget=vector();
+  const companionSight=vector(),rivalSight=vector();
   const ambientParticles=new T.Group();
   const dust=new T.Group();
   const spectacle=battleSpectacle(ambientParticles);
@@ -625,7 +628,7 @@ export function createScene(canvas, worldData) {
     spectacle.clear();
     runoff.clear();
     dewLitter.clear();
-    dewQuestion=null;
+    duelQuestion=null;
     actingInDew=null;
     dewChallengeAt=null;
     openingInDew=null;
@@ -678,11 +681,13 @@ export function createScene(canvas, worldData) {
     if(frame.still||pose.live||f.turns)dewChallengeAt=null;
     openingInDew=dewChallengeAt===null?null:dewChallenge(frame.time-dewChallengeAt);
     if(!openingInDew)dewChallengeAt=null;
-    if((forest&&f.phase==="question" ? f.question : null)!==dewQuestion){
-      dewQuestion=forest&&f.phase==="question"?f.question:null;
-      dewQuestionAt=frame.time;
+    const question=f.phase==="question"?f.question:null;
+    if(question!==duelQuestion){
+      duelQuestion=question;
+      duelQuestionAt=frame.time;
     }
-    actingInDew=forest&&!frame.still?dewPerformance(pose,hostile,dewQuestion?frame.time-dewQuestionAt:Infinity,frame.fx?.amount):null;
+    const questionAge=duelQuestion?frame.time-duelQuestionAt:Infinity;
+    actingInDew=forest&&!frame.still?dewPerformance(pose,hostile,questionAge,frame.fx?.amount):null;
     const ending=["won","lost","joined"].includes(f.phase)?f.phase:"";
     if(ending!==closingPhase){closingPhase=ending;closingAt=frame.time;}
     const elapsed=frame.time-closingAt;
@@ -816,13 +821,21 @@ export function createScene(canvas, worldData) {
         startled?{cover:startled*.64,impact:startled*.22}:
         openingInDew?{cue:openingInDew.eyes*.51,send:openingInDew.touch*.53}:explorerGesture(pose,hostile,frame.fx?.amount);
       const commandTarget=Math.max(gesture?.send??0,gesture?.point??0);
-      const lookingAtWild=(hostile&&pose.flinch<.31&&!defeat)||commandTarget>.26||recruitPose>.1||accepted||
-        (forest&&f.phase==="question"&&!pose.live&&exchange<.27)||(Boolean(arrival||openingInDew)&&exchange<.27);
-      const glanceX=lookingAtWild?movedB:blend(movedA,hx+.55,curtain);
-      const glanceZ=lookingAtWild?arcB:blend(arcA,hz+4.30,curtain);
+      const checkIn=frame.still||pose.live||ending?0:smooth(.021,.231,questionAge)*(1-smooth(.365,.835,questionAge));
+      const sharedLook=Math.max(checkIn*.92,exchange*.86);
+      const windupLook=(gesture?.cue??0)*(1-commandTarget)*.58;
+      const handover=(gesture?.point??0)*.42;
+      const profile=sharedLook*.69+windupLook*.46+handover;
       const watchHeight=arrival?arrival.height+.99:1.31+(openingInDew?.lift??0)*.89;
-      const lookUp=lookingAtWild?footB+(accepted?.87:watchHeight):footA+blend(.97,.50,tending)+curtain*.65;
-      const sceneTurn=blend((forest||theater?-.96:-1.11)-commandTarget*.08,defeat?Math.atan2(hx-movedA,hz-arcA):-2.16-curtain*.49,approach);
+      companionSight.set(blend(movedA,hx+.55,curtain),footA+blend(.97,.50,tending)+curtain*.65,
+        blend(arcA,hz+4.30,curtain));
+      rivalSight.set(movedB,footB+(accepted?.87:watchHeight),arcB);
+      if(!arrival&&!openingInDew&&!accepted)fightActors[1].faceAnchor(rivalSight);
+      const opponentAside=(!hostile&&!ending&&f.phase==="question")?(1-sharedLook*.97):
+        ((hostile&&pose.flinch<.31&&!defeat)||commandTarget>.26||recruitPose>.1||accepted||Boolean(arrival||openingInDew))?1:windupLook*.36;
+      const focusWeight=clamp(opponentAside*(1-windupLook*.72),0,1);
+      const gazeAt=companionSight.lerp(rivalSight,focusWeight);
+      const sceneTurn=blend((forest||theater?-.96:-1.11)-commandTarget*.08-profile,defeat?Math.atan2(hx-movedA,hz-arcA):-2.16-curtain*.49,approach);
       const offerTurn=Math.atan2(hx-movedB,hz-arcB);
       hero.update({x:hx,y:arena?.037:observatory?feet:actorSurface(hx,hz),z:hz,
         turn:blendTurn(blendTurn(arrivalRoots?.hero.turn??sceneTurn,sceneTurn,settle),offerTurn,Math.max(recruitPose,trust,meetSnack)*.86),
@@ -830,8 +843,8 @@ export function createScene(canvas, worldData) {
         motion:frame.still?0:Math.max(arrivalHop*.68,meet*(1-meet)*2.86,(openingInDew?.step??0)*.84),
         command:victory?celebrate*.71:0,
         brace:hostile?pose.hurt*.54:0,attention:Number(f.phase==="question"),comfort:Math.max(tending,trust*.43,meetSnack*.44),offer:Math.max(recruitPose,meetSnack*.92),
-        gesture,exchange,
-        target:[glanceX,lookUp,glanceZ],
+        gesture,exchange:sharedLook,
+        target:gazeAt.toArray(),aimTarget:gesture&&!hostile?rivalSight.toArray():null,
         terrain:observatory||arena?null:actorSurface});
     }
     const grade=quality==="light"?0:1;

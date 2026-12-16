@@ -35,7 +35,7 @@ export function directExplorerArms(arms) {
     hand.quaternion.slerp(wrist,weight);
   }
 
-  return function direct(index,{ready=0,send=0,cover=0,impact=0,point=0,commit=0,element,lookYaw,lookPitch}) {
+  return function direct(index,{ready=0,send=0,cover=0,impact=0,point=0,commit=0,element,lookYaw,lookPitch,aim}) {
     const right=index===1,side=right?1:-1,rig=rigs[index];
     const guide=Math.max(ready*.91,send);
     const weight=Math.max(guide,cover);
@@ -51,9 +51,11 @@ export function directExplorerArms(arms) {
       return;
     }
     if(right&&point>.06){
-      goal.set(.325-lookYaw*.32,blend(1.49,1.365,point)+lookPitch*.24,-.396-commit*.057);
+      const turn=aim?clamp((aim.x-rig.arm.position.x)/(Math.hypot(aim.x,aim.z)||1),-.78,.78):-lookYaw;
+      goal.set(.306+turn*point*.29,blend(1.51,1.484,point)+lookPitch*.24,-.398-commit*.058+Math.abs(turn)*.07);
       bend.set(.65,-.82,.21);
       fingers.set(-lookYaw*.97,blend(.24,lookPitch*.69,point),-.99);
+      if(aim)fingers.lerp(upper.copy(aim).sub(goal).normalize(),point*.94);
       reach(rig,blend(.63,.13,point),Math.max(guide,point));
       return;
     }
@@ -65,6 +67,7 @@ export function directExplorerArms(arms) {
     bend.set(side*.82,-.87,.21);
     fingers.set(lead?-lookYaw*.88:side*.054,
       lead?blend(.54,healing?.47:lookPitch*.86,advance):-.74,lead?blend(-.66,-.98,advance):-.57);
+    if(aim&&lead&&!healing)fingers.lerp(upper.copy(aim).sub(goal).normalize(),advance*(double?.22:.43));
     reach(rig,side*blend(.60,healing?.67:.23,advance),weight*(lead?1:.68));
   };
 }
