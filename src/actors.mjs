@@ -623,7 +623,7 @@ export function creature(key,spec) {
     }
     let forestOtter=null;
     if(groups.otter) {
-      const {dew,tail,jaw,mouth,teeth,whiskers,muzzle,snout}=groups.otter;
+      const {dew,tail,jaw,mouth,teeth,whiskers,muzzle,snout,feet}=groups.otter;
       const {cup=0,push=0,brace=0}=otterWater??{};
       const cues=forestStance?.acting;
       const call=cues?.call??0,shield=cues?.shield??0;
@@ -680,6 +680,15 @@ export function creature(key,spec) {
         forestOtter=forestOtterStance(body,groups,{...forestStance,turn,still,time,cup,push,hurt,flinch,brace});
         jaw.rotation.x+=forestStance.quiet*.089;
         for(const [i,ear] of groups.ears.entries())ear.rotation.z=(i?1:-1)*(cup*.14-hurt*.34+forestOtter.focus*.085);
+      }
+      for(const [i,toes] of feet.entries()){
+        const touchdown=still?0:gait*Math.max(0,-Math.sin(phase+i*PI+.37));
+        const plant=touchdown*.62+push*(i?.69:.37)+brace*.38+(cues?.shield??0)*.29;
+        for(const {knuckle,digitIndex,baseTurn} of toes){
+          knuckle.rotation.x=-plant*.18+celebrate*.19;
+          knuckle.rotation.y=baseTurn*(1+plant*.45);
+          knuckle.rotation.z=-digitIndex*plant*.051;
+        }
       }
     }
     if(key==="pebble") {
@@ -837,7 +846,7 @@ export function creature(key,spec) {
     if(element==="forgeSlam"&&groups.forge)return groups.forge.hammers.map(({tip})=>tip.getWorldPosition(out).toArray());
     return null;
   }
-  return {root,body,contactShadow:shadow,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors};
+  return {root,body,cloak:groups.elder?.cloak,contactShadow:shadow,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors};
 }
 
 export function vanish(actor) {

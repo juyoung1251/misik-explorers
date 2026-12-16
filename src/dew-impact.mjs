@@ -1,5 +1,6 @@
 import * as T from "three";
 import { blend, seeded, smooth, TAU } from "./visual.mjs";
+import { cloakRunoff } from "./dew-runoff-film.mjs";
 
 const soak={value:new T.Vector3()};
 const mark={value:new T.Vector3()};
@@ -44,7 +45,8 @@ export function wetWoodlandCoat(material) {
 }
 
 export function woodlandRunoff(parent) {
-  const count=26,random=seeded(89539);
+  const count=34,random=seeded(89539);
+  const film=cloakRunoff(parent);
   const seeds=Array.from({length:count},()=>[random(),random(),random(),random()]);
   const drops=new T.InstancedMesh(new T.SphereGeometry(1,9,6),new T.MeshPhysicalMaterial({
     color:"#aed9e1",roughness:.124,clearcoat:.92,clearcoatRoughness:.11,
@@ -54,15 +56,18 @@ export function woodlandRunoff(parent) {
   drops.instanceMatrix.setUsage(T.DynamicDrawUsage);
   parent.add(drops);
   const bead=new T.Object3D(),spot=new T.Vector3(),origin=new T.Vector3();
-  let started=-Infinity,receiver=null,volume=0;
+  let started=-Infinity,receiver=null,volume=0,hemDrops=0;
 
-  function hit(actor,point,time,force) {
-    receiver=actor.root;
-    receiver.worldToLocal(spot.set(...point));
+  function hit(actor,point,source,time,force) {
+    receiver=actor.cloak?.mesh??actor.body;
+    const contact=film.paint(actor.cloak,source,point);
+    if(contact)spot.copy(contact);else spot.set(...point);
+    receiver.worldToLocal(spot);
     started=time;volume=force;
   }
   function clear() {
     soak.value.set(0,0,1);drops.visible=false;drops.count=0;receiver=null;
+    hemDrops=0;film.clear();
   }
   function draw(time,terrain,light,still) {
     if(!receiver)return;
@@ -73,23 +78,29 @@ export function woodlandRunoff(parent) {
     mark.value.copy(spot);
     receiver.updateWorldMatrix(true,false);
     localFromWorld.value.copy(receiver.matrixWorld).invert();
+    film.draw(age,strength,light);
     let shown=0;
-    for(let i=0;i<(light?11:count);i++) {
+    hemDrops=0;
+    for(let i=0;i<(light?15:count);i++) {
       const [start,u,v,w]=seeds[i];
-      const t=age-blend(.23,1.04,start);
+      const slips=i%3===0&&film.hem(i,origin);
+      const t=age-(slips?blend(.63,1.29,start):blend(.225,.985,start));
       if(t<0||t>.66)continue;
       const angle=u*TAU,side=.11+v*.20;
-      origin.set(spot.x+Math.sin(angle)*side,spot.y-.13-w*.14,spot.z+Math.cos(angle)*side*.64);
-      receiver.localToWorld(origin);
-      const y=origin.y-t*(.32+v*.21)-4.65*t*t;
+      if(!slips){
+        origin.set(spot.x+Math.sin(angle)*side,spot.y-.13-w*.14,spot.z+Math.cos(angle)*side*.64);
+        receiver.localToWorld(origin);
+      }
+      const y=origin.y-t*(slips?.18:.32+v*.21)-4.65*t*t;
       if(y<=terrain(origin.x,origin.z)+.045)continue;
-      const size=(.017+u*v*.030)*smooth(0,.038,t)*(1-smooth(.36,.66,t));
+      const size=((slips?.025:.016)+u*v*.026)*smooth(0,.038,t)*(1-smooth(.36,.66,t));
       bead.position.set(origin.x+Math.sin(angle)*t*.25,y,origin.z+Math.cos(angle)*t*.21);
       bead.scale.set(size,size*(1.20+t*2.5),size*.91);
       bead.updateMatrix();drops.setMatrixAt(shown++,bead.matrix);
+      if(slips)hemDrops++;
     }
     drops.count=shown;drops.visible=shown>0;drops.instanceMatrix.needsUpdate=true;
   }
 
-  return {hit,clear,draw,get report(){return {strength:soak.value.x,drops:drops.count};}};
+  return {hit,clear,draw,get report(){return {strength:soak.value.x,drops:drops.count,channels:film.paths,sheets:film.shown,hemDrops};}};
 }

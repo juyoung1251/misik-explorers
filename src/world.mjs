@@ -1107,7 +1107,7 @@ export function createScene(canvas, worldData) {
         const impactTime=hit.time+hit.delay/1000,force=Math.min(1.2,.56+hit.amount*.017);
         environment.pond.contact(target,impactTime,force);
         environment.floor?.soak(target,source,impactTime,force);
-        if(duel.forest)runoff.hit(fightActors[hostile?0:1],target,impactTime,force);
+        if(duel.forest)runoff.hit(fightActors[hostile?0:1],target,source,impactTime,force);
       }
       if(environment.gorge&&!frame.still&&hit!==pondImpact&&duel.pose.element==="springStep"&&hit?.amount>0
         &&duel.pose.age>=SPRING_PLANT){
