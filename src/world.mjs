@@ -775,9 +775,13 @@ export function createScene(canvas, worldData) {
       const gathering=!isDuel.hostile&&frame.friend.key==="current"?(isDuel.pose.otterWater?.cup??0):0;
       const lean=gathering*(portrait?.18:.61);
       const crouch=hero.gesture.cover*(portrait?.23:.46);
+      const looming=isDuel.hostile&&isDuel.pose.element==="sporeGust"&&!frame.still
+        ?isDuel.pose.charge*(portrait?.28:.69):0;
       desired.set((portrait?-1.81:-2.36)+wobble+lean-crouch, (portrait?4.07:2.82)-lean*.25,
-        DEW_ENCOUNTER_Z+(portrait?9.94:7.47)+crouch*.73+lean*.34);
-      focus.set((portrait?.02:-.054)+wobble-crouch*.65-lean*.30,(portrait?1.55:1.625)-crouch*.24-lean*.22,DEW_ENCOUNTER_Z-.74);
+        DEW_ENCOUNTER_Z+(portrait?9.94:7.47)+crouch*.73+lean*.34-looming*.57);
+      desired.x+=looming*.62;
+      focus.set((portrait?.02:-.054)+wobble-crouch*.65-lean*.30+looming*.84,
+        (portrait?1.55:1.625)-crouch*.24-lean*.22+looming*.36,DEW_ENCOUNTER_Z-.74);
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;

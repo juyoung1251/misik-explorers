@@ -487,28 +487,43 @@ export function creature(key,spec) {
       groups.crown.scale.set(1+dip*.10,1+rise*.115-dip*.09,1);
     }
     if(groups.elder) {
-      const {beard,leaves,canopy}=groups.elder;
+      const {beard,leaves,canopy,face,mouth,lower}=groups.elder;
       const puff=element==="sporeGust"?strike:0;
       const inhale=element==="sporeGust"?charge:0;
       const sway=still?0:Math.sin(time*2.9)*.026;
-      const flare=still?0:inhale*.91+puff*.36+sway;
-      const bending=still?0:flinch*.94-counterweight*.58-puff*.30;
+      const settling=still?0:Math.sin(recover*PI)*counterweight;
+      const flare=still?0:inhale*.99+puff*.28+sway;
+      const bending=still?0:flinch*1.05-counterweight*.45-puff*.41+settling*.17;
       canopy.pose(flare,bending,still?0:inhale*.91+puff*.39);
       groups.crown.rotation.x+=.118+inhale*.17-puff*.19+flinch*.13-counterweight*.082;
       groups.crown.rotation.z=-.171+inhale*.14-puff*.070+flinch*.16+sway;
       groups.crown.scale.set(1.08+inhale*.039,1+inhale*.067-puff*.056,1.04+inhale*.046);
-      groups.head.rotation.x+=inhale*.175-puff*.12-flinch*.075+counterweight*.070;
+      groups.head.rotation.x+=inhale*.206-puff*.164-flinch*.11+counterweight*.085;
       body.rotation.x+=inhale*.091-puff*.238;
+      const cycle=(time+faceOffset+x*.11)%4.73;
+      const blink=still?0:1-smooth(.021,.108,Math.abs(cycle-2.17));
+      const opening=Math.max(.029,(1-blink*.97)*(1.00-inhale*.51-puff*.31-flinch*.96-yielding*.45+hurt*.22));
+      const speaking=.053+inhale*.11+puff*.63+flinch*.27;
+      mouth.scale.set(1+inhale*.23,.22+speaking*.96,1);
+      mouth.position.y=-.188-speaking*.055;
+      lower.position.y=-.258-speaking*.043;
+      for(const {lids,brow,side} of face){
+        lids.value.set(opening,-.11-twist*.20+side*inhale*.070,-.07+inhale*.23-puff*.18,side*(.31+inhale*.82+flinch*.31));
+        const lift=-inhale*.017+hurt*.018-counterweight*.009;
+        brow.position.y=.094+lift;
+        brow.position.z=-.197+lift*.47;
+        brow.rotation.z=side*(.10+inhale*.29+flinch*.17-hurt*.08);
+      }
       for(const [i,arm] of groups.arms.entries()) {
         const side=i?1:-1;
         arm.rotation.x+=inhale*.54-puff*.59;
         arm.rotation.z+=side*(puff*.57+inhale*.14);
       }
-      for(const {leaf,plume,pitch,roll,side,weight} of beard) {
+      for(const {leaf,plume,pitch,roll,side,weight,lip} of beard) {
         const drag=still?0:Math.sin(time*4.4+side*.83+weight*4.4)*.023;
-        leaf.rotation.set(pitch+weight*(inhale*.074-puff*.25+flinch*.29-counterweight*.22+drag),
-          side*(puff*.11-flinch*.065),roll+side*(puff*.14+flinch*.092-counterweight*.067));
-        plume.morphTargetInfluences[0]=still?0:weight*(puff*.55-flinch*.57+counterweight*.32+drag);
+        leaf.rotation.set(pitch+weight*(inhale*.066-puff*.31+flinch*.34-counterweight*.24+drag),
+          side*(puff*.14-flinch*.083),roll+side*(puff*(lip?.38:.16)+flinch*.092-counterweight*.067));
+        plume.morphTargetInfluences[0]=still?0:weight*(puff*.65-flinch*.62+counterweight*.36+drag);
       }
       for(const [i,{leaf,roll,tilt}] of leaves.entries()) {
         const drag=still?0:Math.sin(time*3.9+i*.96)*.09;
