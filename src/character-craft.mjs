@@ -4,6 +4,7 @@ import { groundedLegs } from "./grounded-legs.mjs";
 import { directExplorerArms } from "./explorer-arms.mjs";
 import { buildElderCanopy } from "./elder-canopy.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
+import { wetWoodlandCoat } from "./dew-impact.mjs";
 import { emberVolume } from "./ember-volume.mjs";
 import textileAtlas from "../assets/character-materials.webp";
 
@@ -186,6 +187,7 @@ function paint(kind,color,vertexColors=false) {
     };
   }
   dappledMaterial(material);
+  if(otter||mantle||kind==="gill-beard"||kind==="cap-skin")wetWoodlandCoat(material);
   surfaces.set(key,material);return material;
 }
 
@@ -1142,17 +1144,19 @@ export function sculptOtter(body,groups) {
     model(arm,"otter-flipper",[[-.359,.022,.028,0,-.051],[-.337,.089,.087,0,-.054],[-.241,.104,.117,0,-.044],
       [-.114,.109,.123,0,-.007],[.016,.083,.096]],
       [0,0,0],blue,"otter-fur",{around:30});
-    swell(arm,[0,-.317,-.085],[.161,.105,.161],white,"otter-fur");
-    swell(arm,[0,-.366,-.083],[.091,.018,.080],"#c6a68e","clay");
-    for(let toe=-1;toe<=1;toe++)swell(arm,[toe*.040,-.339,-.133],[.022,.029,.013],"#aa937a","fur");
+    model(arm,"otter-soft-paw",[[-.379,.032,.031,0,-.106],[-.366,.064,.067,0,-.108],
+      [-.342,.089,.086,0,-.096],[-.303,.083,.077,0,-.086],[-.263,.045,.045,0,-.073]],
+      [0,0,0],white,"otter-fur",{around:36,deform:(a,y)=>1+.095*Math.cos(a*5)*smooth(-.28,-.375,y)});
+    swell(arm,[0,-.369,-.092],[.085,.020,.073],"#bd8c81","clay");
+    for(let toe=-1;toe<=1;toe++)swell(arm,[toe*.040,-.365,-.131+Math.abs(toe)*.013],[.030,.017,.033],"#d7a494","clay");
     const foot=joint(body,side*.154,.112,-.064);
     groups.legs.push(foot);
     model(foot,"otter-web-foot",[[-.117,.019,.029,0,-.04],[-.100,.112,.205,0,-.082],[-.042,.139,.193,0,-.081],
       [.031,.109,.140,0,-.072],[.077,.049,.052,0,-.035]],
-      [0,0,0],deep,"clay",{around:30});
+      [0,0,0],deep,"otter-fur",{around:38,deform:(a,y)=>1+.079*Math.cos(5*a)*smooth(.007,-.096,y)});
     for(let toe=-1;toe<=1;toe++) {
       const x=toe*.062;
-      stitch(foot,[[x*.79,-.060,-.221],[x,-.058,-.255],[x*1.05,-.072,-.269]],.006,"#6891bb","fur");
+      stitch(foot,[[x*.79,-.053,-.226],[x,-.058,-.255],[x*1.08,-.074,-.273]],.0048,"#6488b0","otter-fur");
     }
   }
   model(head,"otter-joined-muzzle",[[-.150,.072,.047,0,-.324],[-.135,.140,.074,0,-.323],[-.107,.194,.089,0,-.321],

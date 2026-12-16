@@ -7,6 +7,7 @@ import { forgeGuardian, plantForgeHammer } from "./forge-guardian.mjs";
 import { pierGuardian } from "./pier-guardian.mjs";
 import { moonRegent, poseMoonRegent } from "./moon-regent.mjs";
 import { poseSpringGuardian, springGuardian, springScratch } from "./spring-guardian.mjs";
+import { balanceForestDuel, forestOtterStance } from "./dew-duel-motion.mjs";
 
 function detail(root,shape,p,size,color,options) {
   return put(root,shape,...p,...size,color,options);
@@ -378,11 +379,12 @@ export function creature(key,spec) {
     upper:new T.Vector3(),lower:new T.Vector3(),world:new T.Vector3(),
     correction:new T.Quaternion(),identity:new T.Quaternion()
   }:null;
-  let gait=0,guardPose=0,regard=0;
+  const forestFeet=groups.otter||groups.elder?balanceForestDuel(body,groups.legs,groups.otter?-.117:-.242):null;
+  let gait=0,guardPose=0,regard=0,forestPlanted=false;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
-    entranceCrouch=0,entranceBounce=0,entranceLand=0,cutRecoil=0,otterWater=null,emberForm=null,springForm=null,galeForm=null,forgePlant=0,terrain}) {
+    entranceCrouch=0,entranceBounce=0,entranceLand=0,cutRecoil=0,otterWater=null,emberForm=null,springForm=null,galeForm=null,forgePlant=0,terrain,forestStance}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -570,6 +572,7 @@ export function creature(key,spec) {
       acornLeaf.rotation.x=crouch*.46+dive*.78-plant*.49+(still?0:Math.sin(time*3.5)*.081);
       acornLeaf.rotation.z=-.82-dive*.28-flinch*.29+celebrate*.43;
     }
+    let forestOtter=null;
     if(groups.otter) {
       const {dew,tail,jaw,mouth,teeth,whiskers}=groups.otter;
       const {cup=0,push=0,brace=0}=otterWater??{};
@@ -619,6 +622,11 @@ export function creature(key,spec) {
       }
       body.position.y+=celebrate*.23-cup*.12-brace*.055;
       body.rotation.z+=celebrate*.16+(cup*.089-push*.12+brace*.055);
+      if(forestStance){
+        forestOtter=forestOtterStance(body,groups,{...forestStance,turn,still,time,cup,push,hurt,flinch,brace});
+        jaw.rotation.x+=forestStance.quiet*.089;
+        for(const [i,ear] of groups.ears.entries())ear.rotation.z=(i?1:-1)*(cup*.14-hurt*.34+forestOtter.focus*.085);
+      }
     }
     if(key==="pebble") {
       groups.head.rotation.x+=regard*.13+collapse*.25;
@@ -709,9 +717,10 @@ export function creature(key,spec) {
         const rise=hurt*.044+applause*.018-charge*.020-guardPose*.013-flinch*.021-collapse*.009;
         const tilt=charge*.28-collapse*.16+celebrate*.16;
         if(cornea){
-          const focus=Math.max(waterCup*.72,guardPose*.40,charge*.32);
+          const focus=Math.max(waterCup*.72,guardPose*.40,charge*.32,forestOtter?.focus??0);
           cornea.value.set(openness*(1-focus*.48+waterPush*.045),
-            .105*regard-.10*twist-side*.12*focus,.092*regard-.12*collapse-focus*.23+waterPush*.092,
+            .105*regard-.10*twist-side*.12*focus+(forestOtter?.sight??0)*.17,
+            .092*regard-.12*collapse-focus*.23+waterPush*.092+(forestOtter?.sight??0)*.07,
             side*(focus+flinch*.53-celebrate*.23));
           brow.position.y=.127+rise-focus*.019;
           brow.position.z=-.207+(rise-focus*.019)*.55;
@@ -724,6 +733,17 @@ export function creature(key,spec) {
         }
       }
       if(mouth) mouth.scale.y=.38+strike*.98+hurt*.45+applause*.37-collapse*.23;
+    }
+    if(forestFeet){
+      if(forestStance&&!collapse&&!celebrate&&!yielding&&jump<.16){
+        const {cup=0,push=0}=otterWater??{};
+        const spores=element==="sporeGust";
+        const lead=groups.otter?push*.26-cup*.082:spores?strike*.31-charge*.15:0;
+        const lift=groups.otter?Math.min(.097,jump*.45+push*(1-push)*.24):spores?strike*(1-strike)*.19:0;
+        forestFeet.pose({...forestStance,turn,lead,lift,spread:groups.otter?.016+cup*.022:.036+charge*.028,
+          rootTravel:groups.otter?.53+cup*.33:spores?.71:.49});
+        forestPlanted=true;
+      }else if(forestPlanted){forestFeet.reset();forestPlanted=false;}
     }
     if(firstGrowth)firstGrowth.visible=level>=3;
     if(secondGrowth)secondGrowth.visible=level>=6;
