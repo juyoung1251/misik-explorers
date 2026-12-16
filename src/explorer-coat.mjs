@@ -1,6 +1,7 @@
 import * as T from "three";
-import { PI, TAU, blend, clamp, smooth } from "./visual.mjs";
+import { PI, TAU, blend, smooth } from "./visual.mjs";
 import { springMotion } from "./explorer-cloth.mjs";
+import { clothingClearance } from "./explorer-fabric-contact.mjs";
 
 const columns=64;
 const chest=[
@@ -202,7 +203,7 @@ function torso(body,arms,material,dye){
   return pose;
 }
 
-function skirt(body,legs,material,dye){
+function skirt(body,legFabric,material,dye){
   const rows=24,stride=columns+1,data=meshArrays();
   const {points,indices,colors}=data;
   const grid=[],seams=[],tone=new T.Color(),edge=new T.Color("#9aab81");
@@ -234,57 +235,50 @@ function skirt(body,legs,material,dye){
     seams.push([i*stride,i*stride+columns]);
   }
   const surface=garmentSurface(body,"Continuous explorer skirt and rolled hem",material,data);
-  const hips=legs.map(()=>({start:new T.Vector3(),end:new T.Vector3()}));
-  const local=new T.Matrix4(),axis=new T.Vector3();
+  const clearance=clothingClearance(body,legFabric,waistZ);
+  const bent=new Float32Array(grid.length),physical=new Float32Array(grid.length);
+  const height=new Float32Array(grid.length),angle=new Float32Array(grid.length);
   const twistSpring=springMotion(8.1),flareSpring=springMotion(12.2);
   let report={twist:0,flare:0,kneeEase:0};
   function pose({wave=0,turn=0,cover=0,send=0,kneel=0,recover=0,time=0,dt=0,still=false}={}){
-    body.updateMatrix();
-    local.copy(body.matrix).invert();
-    for(const [i,{start,end}] of hips.entries()){
-      start.copy(legs[i].upper.position).applyMatrix4(local);
-      end.copy(legs[i].lower.position).applyMatrix4(local);
-    }
+    clearance.update();
     const twist=twistSpring(turn*.60-send*.27+cover*.12+wave*.16,dt,still);
     const flare=flareSpring(Math.abs(wave)*.51+send*.34+cover*.40+kneel*.31-recover*.12,dt,still);
-    let eased=0;
     for(const [i,{y,v,a,r,dx,dz}] of grid.entries()){
       const loose=smooth(.14,1,v);
       const wrinkle=still?0:Math.sin(time*6.2-a*3.0+v*4.4)*.011*Math.abs(wave);
-      const angle=twist*loose;
-      const c=Math.cos(angle),s=Math.sin(angle);
+      const direction=twist*loose;
+      const c=Math.cos(direction),s=Math.sin(direction);
       const rx=dx*c+dz*s,rz=dz*c-dx*s;
-      const tilt=(rz*send*.021-rz*cover*.039+rx*kneel*.014)*loose;
-      const h=y+tilt;
-      let size=r+loose*(flare*.076+wrinkle);
-      if(loose>0)for(const {start,end} of hips){
-        const distance=end.y-start.y;
-        const line=Math.abs(distance)>.001?clamp((h-start.y)/distance,0,1):.5;
-        for(let j=-1;j<=1;j++){
-          const at=clamp(line+j*.19,0,1);
-          axis.lerpVectors(start,end,at);
-          const above=h-axis.y;
-          const along=rx*axis.x+rz*(axis.z-waistZ);
-          const across=axis.x*rz-(axis.z-waistZ)*rx;
-          const radius=.171-at*.047;
-          const span=radius*radius-across*across-above*above;
-          if(span>0)size=Math.max(size,blend(r,along+Math.sqrt(span)+.026,smooth(.02,.37,v)));
-        }
-      }
-      const allowed=r+loose*(.173+Math.max(0,-rz)*.085);
-      size=Math.min(size,allowed);
-      eased=Math.max(eased,size-r-flare*.076*loose);
-      surface.positions.setXYZ(i,rx*size,h,waistZ+rz*size);
+      angle[i]=Math.atan2(rx,-rz);
+      height[i]=y+(rz*send*.021-rz*cover*.039+rx*kneel*.014)*loose;
+      const start=r+loose*(flare*.076+wrinkle);
+      physical[i]=v>0?clearance.radius(angle[i],height[i]):0;
+      const contact=Math.max(0,physical[i]+.020-start)*smooth(0,.071,v);
+      bent[i]=start+contact;
+    }
+    let eased=0,inside=0;
+    for(const [i,{r,v}] of grid.entries()){
+      const j=i%stride;
+      const left=j===0?i+columns-1:i-1;
+      const right=j===columns?i-columns+1:i+1;
+      const above=v===0?i:Math.max(0,i-stride);
+      const below=i+stride<grid.length?i+stride:i;
+      const relaxed=(bent[left]+bent[right]+bent[above]+bent[below]+bent[i]*2)/6;
+      const size=v===0?r:Math.max(bent[i],relaxed-.003);
+      eased=Math.max(eased,size-r);
+      inside=Math.max(inside,physical[i]-size);
+      surface.positions.setXYZ(i,Math.sin(angle[i])*size,height[i],waistZ-Math.cos(angle[i])*size);
     }
     surface.update(seams);
-    report={twist,flare,kneeEase:eased};
+    report={twist,flare,kneeEase:eased,interference:inside};
   }
   return {pose,get report(){return report;}};
 }
 
-export function tailoredCoat(body,arms,legs,base,dye){
+export function tailoredCoat(body,arms,legFabric,base,dye){
   const material=clothMaterial(base);
   const poseSleeves=torso(body,arms,material,dye);
-  const hem=skirt(body,legs,material,dye);
+  const hem=skirt(body,legFabric,material,dye);
   return {pose(values){poseSleeves();hem.pose(values);},get report(){return hem.report;}};
 }

@@ -683,8 +683,47 @@ function explorerHand(elbow,side) {
   return {hand,fingers,thumb,thumbTip};
 }
 
+function explorerBootWrap(ankle,side){
+  const rows=86,lanes=8,stride=lanes+1;
+  const positions=[],uv=[],indices=[],colors=[],selvedge=[[],[]];
+  const linenTone=new T.Color("#ceb493"),shadow=new T.Color("#96816a"),tone=new T.Color();
+  for(let i=0;i<=rows;i++){
+    const t=i/rows,a=side*(t*2.39+.125)*TAU;
+    const center=.025+t*.125+.006*Math.sin(a*2-.59);
+    const width=blend(.018,.026,smooth(.03,.16,t))*blend(1,.71,smooth(.82,1,t));
+    for(let j=0;j<=lanes;j++){
+      const u=j/lanes*2-1,y=center+u*width;
+      const layer=.014+(1-u*u)*.006+.004*Math.sin(t*24.);
+      const xWidth=blend(.119,.115,smooth(.003,.139,y))+layer;
+      const zWidth=blend(.142,.119,smooth(.003,.139,y))+layer;
+      const irregular=1+.016*Math.sin(a*6+4.1*t)+.012*Math.cos(a*9-5.3*t);
+      const x=Math.sin(a)*xWidth*irregular,z=.020-Math.cos(a)*zWidth*irregular;
+      positions.push(x,y,z);uv.push(t*2.2,j/lanes*.36);
+      tone.copy(linenTone).lerp(shadow,Math.abs(u)**5*(u<0?.54:.31)+.10*Math.sin(a*5+t*PI)**2);
+      colors.push(tone.r,tone.g,tone.b);
+      if(j===1||j===7)selvedge[j===1?0:1].push([x*1.018,y,.020+(z-.020)*1.018]);
+      if(i<rows&&j<lanes){
+        const k=i*stride+j;
+        if(side>0)indices.push(k,k+1,k+stride,k+1,k+stride+1,k+stride);
+        else indices.push(k,k+stride,k+1,k+1,k+stride,k+stride+1);
+      }
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  const band=new T.Mesh(geometry,paint("canvas","#ffffff",true));
+  band.name="Overlapping woven boot wrap";
+  band.castShadow=band.receiveShadow=true;
+  band.userData.geometry=true;
+  ankle.add(band);
+  for(const seam of selvedge)sewnDashes(ankle,seam,52,"#a98c71");
+}
+
 export function tailoredExplorer() {
-  const root=new T.Group(),body=joint(root),legs=[],arms=[];
+  const root=new T.Group(),body=joint(root),legs=[],arms=[],legFabric=[];
   const contactShadow=contact(root,1.27,.87,.46);
   model(body,"shirt-collar",[[0,.132,.120],[.012,.181,.157],[.076,.174,.144],[.10,.129,.109]],
     [0,1.412,-.007],brightCloth,"cloth");
@@ -826,11 +865,13 @@ export function tailoredExplorer() {
   for(const side of [-1,1]) {
     const upper=joint(root),lower=joint(root),ankle=joint(root);
     legs.push({upper,lower,ankle});
-    model(upper,"pleated-thigh",[[-.343,.084,.075],[-.299,.105,.091],[-.216,.142,.118],[-.137,.163,.144],[-.037,.159,.141],[.057,.137,.138]],
-      [0,0,0],dark,"cloth",{deform:(a,y)=>1+.059*Math.sin(a*5+y*14)+.038*Math.sin(a*9-y*17)});
-    model(lower,"pleated-trouser-calf",[[-.269,.084,.077],[-.221,.103,.101],[-.131,.115,.101],[-.064,.118,.104],[.013,.110,.096],[.057,.085,.087]],
-      [0,0,0],"#454743","cloth",{deform:(a,y)=>1+.043*Math.sin(a*7+y*25)+.031*Math.cos(a*5-y*14)});
-    model(ankle,"work-boot",bootProfile,[0,0,0],"#684c3b","travel-leather",{around:36});
+    legFabric.push(model(upper,"pleated-thigh",[[-.343,.084,.075],[-.299,.105,.091],[-.216,.142,.118],
+      [-.137,.163,.144],[-.037,.159,.141],[.057,.137,.138]],
+      [0,0,0],dark,"cloth",{deform:(a,y)=>1+.059*Math.sin(a*5+y*14)+.038*Math.sin(a*9-y*17)}));
+    legFabric.push(model(lower,"pleated-trouser-calf",[[-.269,.084,.077],[-.221,.103,.101],[-.131,.115,.101],
+      [-.064,.118,.104],[.013,.110,.096],[.057,.085,.087]],
+      [0,0,0],"#454743","cloth",{deform:(a,y)=>1+.043*Math.sin(a*7+y*25)+.031*Math.cos(a*5-y*14)}));
+    legFabric.push(model(ankle,"work-boot",bootProfile,[0,0,0],"#684c3b","travel-leather",{around:36}));
     model(ankle,"boot-sole",bootProfile.slice(0,4).map(([y,x,z,cx,cz])=>[y-.015,x*1.013,z*1.035,cx,cz]),[0,-.006,0],"#392e2a","travel-leather",
       {around:32});
     model(ankle,"boot-toe-reinforcement",[[-.177,.106,.153,0,-.167],[-.132,.120,.161,0,-.160],
@@ -838,9 +879,7 @@ export function tailoredExplorer() {
       [0,0,0],"#7e573e","travel-leather",{around:34});
     stitch(ankle,[[-.109,-.160,-.212],[-.068,-.170,-.278],[0,-.172,-.306],[.065,-.170,-.276],[.112,-.155,-.203]],
       .0055,"#ae845f","leather");
-    for(const t of [-.015,.044,.095]) {
-      put(ankle,"ring",0,t,.024,.236,.245,.94,paint("cloth",t>.07?"#ba9b75":"#d3b489"),{pitch:PI/2});
-    }
+    explorerBootWrap(ankle,side);
     const binding=joint(ankle,side*.047,.058,-.064);
     ribbon(binding,[[side*.047,.036,0],[side*.012,.013,-.024],[side*-.041,-.026,-.002]],.012,"#bb9a76");
     swell(binding,[0,.012,-.017],[.041,.034,.026],"#dcc09a","cloth");
@@ -853,7 +892,7 @@ export function tailoredExplorer() {
 
   const legsInContact=groundedLegs(legs);
   const directArms=directExplorerArms(arms);
-  const coat=tailoredCoat(body,arms,legs,paint("canvas","#ffffff",true),coatDye);
+  const coat=tailoredCoat(body,arms,legFabric,paint("canvas","#ffffff",true),coatDye);
   const offering=joint(arms[1].hand,0,-.066,-.028);
   let stride=0,phase=0,regard=0,kneel=0,lookYaw=0,lookPitch=0,pouchSway=0,priorTurn;
   let cue=0,send=0,cover=0,returning=0,impact=0,commit=0,wristLead=0,satchelTravel=0;
@@ -865,7 +904,7 @@ export function tailoredExplorer() {
     faceAnchor(out){return head.getWorldPosition(out);},
     bodyAnchor(out){return body.localToWorld(out.set(0,1.13,0));},
     get gesture(){return {cue,send,cover,commit,wristLead,satchelTravel,linenTravel:ties[0].tipTravel,lookYaw,lookPitch,
-      face:expression,pointAccuracy,coat:coat.report};},
+      face:expression,pointAccuracy,coat:coat.report,footing:legsInContact.report};},
     update({x,y,z,turn,motion=0,run=false,time,dt,still=false,
     command=0,brace=0,ready=false,terrain,onPlant,attention=0,comfort=0,offer=0,target,aimTarget,gesture,exchange=0}) {
     cue=gesture?.cue??0;send=gesture?.send??0;cover=gesture?.cover??0;returning=gesture?.returning??0;impact=gesture?.impact??0;
