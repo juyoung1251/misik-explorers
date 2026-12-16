@@ -593,8 +593,11 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .fieldbook .feedback strong{color:inherit}
 .fieldbook .sources :is(summary,a){color:#563d28}
 .fieldbook .battle-actions .ghost{background:#72513e;color:#fff4d3}
-.fieldbook .review-answers{margin-top:8px;color:#533f36;font-size:.83rem}
-.fieldbook .review-answers summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding-block:3px}
+.fieldbook .duel-feedback-controls{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;column-gap:clamp(9px,1.3vw,22px)}
+.fieldbook .review-answers{margin-top:7px;min-width:0;color:#533f36;font-size:.83rem}
+.fieldbook .review-answers:not([open]){justify-self:start}
+.fieldbook .review-answers[open]{grid-column:1/-1}
+.fieldbook .review-answers summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding-block:7px}
 .fieldbook .battle-log{font-weight:750}
 .fieldbook .counter-windup{color:var(--book-deep);font-weight:850}
 .fieldbook .weakness-tip{color:var(--book-ink);background:#ead8b2;border-left:3px solid var(--book-brass)}
@@ -633,8 +636,6 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 @media(min-width:1030px) and (min-height:720px){
   #game[data-mode=battle][data-field=forest]:not(:has(.battle-dock[data-material])){--arena-height:clamp(350px,60dvh,740px)}
   #game[data-mode=battle][data-field=forest] .vignette{background:linear-gradient(180deg,#151d3033,transparent 24% 86%,#0b191963)}
-  #game[data-mode=battle][data-field=forest] .battle-deck:has(.review-answers){padding-block:8px}
-  #game[data-mode=battle][data-field=forest] .battle-deck:has(.review-answers) h2{margin-block:6px 7px}
 }
 @media(min-width:800px) and (min-height:500px){
   .fieldbook-binding{

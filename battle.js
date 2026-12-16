@@ -398,9 +398,11 @@ function createBattle(state, io) {
           <div class="duel-question">${context}${optionsFor(question,"answer")}</div>`
         : `${heading}<h2 tabindex="-1" data-battle-focus>${result}</h2>
           ${explainQuestion(question,b.choice)}<p class="battle-log"${opening ? ' data-garden-result aria-live="polite"' : casting ? ' data-attack-result aria-live="polite"' : ""}>${attackLog}</p>
-          <div class="battle-actions">${control(b.outcome === "joined" ? "동료로 맞이하기" : b.outcome ? "결과 확인" : "확인 · 다음 턴", "advance", "", "gold")}</div>
-          <details class="review-answers"><summary>문제와 보기 다시 보기</summary><p>${html(question.prompt)}</p>
-          ${context}${optionsFor(question,"",b.choice)}</details>`;
+          <div class="duel-feedback-controls">
+            <div class="battle-actions">${control(b.outcome === "joined" ? "동료로 맞이하기" : b.outcome ? "결과 확인" : "확인 · 다음 턴", "advance", "", "gold")}</div>
+            <details class="review-answers"><summary>문제와 보기 다시 보기</summary><p>${html(question.prompt)}</p>
+            ${context}${optionsFor(question,"",b.choice)}</details>
+          </div>`;
     } else {
       const title = b.phase === "won" ? "전투에서 이겼어요!" : b.phase === "joined" ? `${enemy.name}가 동료가 됐어요` : "동료가 지쳤어요";
       content = `${bar}<h2 tabindex="-1" data-battle-focus>${title}</h2><p>${html(b.log)}</p>
