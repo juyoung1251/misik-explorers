@@ -1,6 +1,7 @@
 import * as T from "three";
 import { PI, TAU, blend, clamp, contact, joint, put, seeded, smooth } from "./visual.mjs";
 import { groundedLegs } from "./grounded-legs.mjs";
+import { directExplorerArms } from "./explorer-arms.mjs";
 import textileAtlas from "../assets/character-materials.webp";
 
 const surfaces=new Map();
@@ -221,6 +222,7 @@ const bootProfile=[[-.221,.008,.008,0,-.054],[-.209,.135,.215,0,-.075],[-.174,.1
 const coatShade=new T.Color("#274941"),coatFabric=new T.Color("#527c63"),coatSun=new T.Color("#6e8c70");
 const skinShade=new T.Color("#bc8059"),skinWarm=new T.Color("#dfa77c"),skinCheek=new T.Color("#d59972");
 const hairShade=new T.Color("#392820"),hairHighlight=new T.Color("#694b39");
+const linenShade=new T.Color("#ac8f65"),linenSun=new T.Color("#e8cda2");
 
 function coatDye(out,angle,y) {
   const folds=(.5+.5*Math.sin(angle*7+y*3))*.83;
@@ -236,6 +238,12 @@ function faceDye(out,angle,y) {
 function hairDye(out,angle,y) {
   const locks=(.5+.5*Math.sin(angle*11-y*33+Math.cos(angle*4)*1.46))**2;
   out.copy(hairShade).lerp(hairHighlight,.12+locks*.48+smooth(.165,.256,y)*.14);
+}
+
+function headclothDye(out,angle,y) {
+  const pleats=.5+.5*Math.cos(y*169+Math.sin(angle*4)*.97);
+  const wear=.5+.5*Math.cos(angle*7-y*121);
+  out.copy(linenShade).lerp(linenSun,.39+pleats*.44+wear*.15);
 }
 
 function explorerHand(elbow,side) {
@@ -269,6 +277,8 @@ export function tailoredExplorer() {
     stitch(body,[[side*.325,.690,.106],[side*.250,.684,-.130],[side*.128,.697,-.196],[side*.055,.704,-.211]],
       .007,"#86a389");
     ribbon(body,[[side*.202,.719,-.161],[side*.232,.753,-.151],[side*.250,.770,-.167]],.013,"#63876d");
+    stitch(body,[[side*.330,.714,.012],[side*.347,.760,.006],[side*.314,.871,.012],[side*.281,.972,.038]],
+      .0067,"#99a77e","cloth");
   }
   model(body,"shirt-collar",[[0,.132,.120],[.012,.181,.157],[.076,.174,.144],[.10,.129,.109]],
     [0,1.412,-.007],brightCloth,"cloth");
@@ -287,20 +297,26 @@ export function tailoredExplorer() {
   model(body,"sash-woven-fold",[[.94,.300,.266,0,.008],[.956,.313,.280,0,.009],[.974,.301,.271,0,.01]],
     [0,0,0],"#b8976d","cloth",{around:46,deform:(a,y)=>1+.029*Math.sin(a*5+y*48)});
   const bow=joint(body,.044,.978,.288);
-  swell(bow,[0,0,.011],[.126,.082,.080],"#d7b78e","cloth");
-  ribbon(bow,[[.03,-.008,.012],[.106,-.101,.055],[.139,-.298,.046]],.034,"#d8bb95");
-  ribbon(bow,[[-.025,-.002,.021],[-.079,-.103,.062],[-.111,-.27,.073]],.036,"#bf9e74");
+  model(bow,"explorer-sash-knot",[[-.053,.021,.018],[-.029,.078,.048],[.003,.091,.061],[.022,.072,.047],
+    [.046,.055,.024],[.057,.019,.018]],[0,0,.016],"#dcc49b","cloth",{around:29,deform:(a,y)=>1+.15*Math.sin(a*3+y*43)});
+  const sashEnds=[ribbon(bow,[[.03,-.008,.012],[.117,-.091,.060],[.139,-.241,.086],[.151,-.298,.054]],.042,"#e0c39c"),
+    ribbon(bow,[[-.025,-.002,.021],[-.079,-.103,.062],[-.107,-.223,.087],[-.111,-.285,.083]],.040,"#c2a27b")];
   const belt=stitch(body,[[.222,1.431,.075],[.138,1.326,.227],[-.053,1.17,.295],[-.267,1.0,.219],[-.385,.862,.113]],.032,"#795039","leather");
   belt.castShadow=true;
   stitch(body,[[.244,1.417,.079],[.155,1.311,.237],[-.039,1.159,.313],[-.253,.989,.245],[-.379,.852,.135]],.008,"#c19166","leather");
   ribbon(body,[[.235,1.427,.065],[.220,1.398,-.154],[.090,1.291,-.248],[-.123,1.091,-.283],[-.334,.883,-.102]],
     .026,"#875b3e","leather");
   stitch(body,[[.255,1.423,.059],[.238,1.404,-.136],[.114,1.282,-.256],[-.087,1.099,-.295]],.006,"#ca996d","leather");
-  const pouch=joint(body,-.370,.838,.121);pouch.rotation.z=-.19;
+  const pouch=joint(body,-.374,.838,.157);pouch.rotation.z=-.19;
   model(pouch,"leather-satchel",[[-.226,.020,.016],[-.205,.163,.104],[-.153,.206,.147],[-.008,.207,.137],[.112,.164,.107],[.133,.129,.091]],
     [0,0,0],leather,"leather");
-  ribbon(pouch,[[-.170,.096,.115],[-.095,.054,.154],[.031,.026,.159],[.154,.08,.113]],.043,"#ae7652","leather").rotation.z=.03;
-  put(pouch,"ring",0,.028,.167,.088,.079,.30,paint("brass","#d4a45f"));
+  ribbon(pouch,[[-.177,.100,.111],[-.099,.045,.154],[.025,.024,.171],[.144,.066,.126]],.070,"#a97851","leather").rotation.z=.03;
+  stitch(pouch,[[-.173,.046,.124],[-.086,.008,.163],[.022,-.004,.173],[.137,.016,.136]],.0058,"#d7a77d","leather");
+  const buckle=joint(pouch,.026,-.010,.168);
+  ribbon(buckle,[[-.004,.078,.004],[-.005,.012,.018],[.001,-.054,.017]],.031,"#7f5238","leather");
+  stitch(buckle,[[-.026,.019,.021],[.021,.022,.021],[.029,-.018,.022],[.021,-.040,.023],[-.029,-.042,.021],[-.026,.019,.021]],
+    .0061,"#d7ac70","brass");
+  swell(buckle,[0,-.029,.026],[.017,.025,.010],"#ecc785","brass");
   stitch(pouch,[[-.164,-.136,.093],[-.121,-.176,.112],[0,-.193,.128],[.105,-.167,.111],[.166,-.122,.088]],.008,"#c39170");
   const roll=joint(pouch,-.133,.088,.136);
   roll.rotation.set(.15,.20,1.37);
@@ -332,13 +348,15 @@ export function tailoredExplorer() {
     const x=(i-2.5)*.046;
     stitch(head,[[x*.86,.151,.215],[x,.112,.235],[x*1.38,.050,.227],[x*1.52,-.016,.199]],.009,i%2?"#785a43":"#50382d","clay");
   }
-  model(head,"tied-headcloth",[[0,.217,.216],[.026,.235,.222],[.061,.231,.223],[.072,.213,.211]],
-    [0,.061,.013],linen,"cloth",{deform:(a,y)=>1+.018*Math.sin(a*4+y*109)});
+  model(head,"tied-headcloth",[[-.007,.217,.219],[.005,.230,.229],[.020,.234,.236],[.027,.230,.233],[.045,.237,.235],
+    [.061,.232,.229],[.076,.216,.212]],
+    [0,.056,.013],"#ffffff","cloth",{around:46,tint:headclothDye,deform:(a,y)=>1+.023*Math.sin(a*4+y*109)+.011*Math.sin(a*7-y*66)});
   const tails=joint(head,.072,.095,.224);
-  swell(tails,[0,0,0],[.118,.090,.101],"#ead7af","cloth");
+  model(tails,"explorer-headcloth-knot",[[-.056,.021,.022],[-.032,.056,.043],[.004,.074,.051],[.035,.057,.036],[.053,.017,.015]],
+    [0,0,0],"#ead7af","cloth",{around:26,deform:(a,y)=>1+.12*Math.cos(a*4+y*63)});
   const ties=[
-    ribbon(tails,[[0,-.013,.009],[.093,-.111,.077],[.168,-.237,.023]],.039,"#e3c79b"),
-    ribbon(tails,[[0,-.01,.021],[-.049,-.117,.078],[-.109,-.247,.071]],.033,"#c6a47f")
+    ribbon(tails,[[0,-.013,.009],[.086,-.086,.066],[.141,-.159,.089],[.168,-.274,.029]],.039,"#e5cc9e"),
+    ribbon(tails,[[0,-.01,.021],[-.044,-.088,.071],[-.071,-.187,.089],[-.109,-.250,.079]],.034,"#c9ac88")
   ];
   for(const s of [-1,1]){
     const ear=joint(head,s*.199,-.052,.018);
@@ -400,10 +418,15 @@ export function tailoredExplorer() {
   }
 
   const legsInContact=groundedLegs(legs);
+  const directArms=directExplorerArms(arms);
   const offering=joint(arms[1].hand,0,-.066,-.028);
   let stride=0,phase=0,regard=0,kneel=0,lookYaw=0,lookPitch=0,pouchSway=0,priorTurn;
-  return {root,handAnchor(out){return offering.getWorldPosition(out);},update({x,y,z,turn,motion=0,run=false,time,dt,still=false,
-    command=0,brace=0,ready=false,terrain,onPlant,attention=0,comfort=0,offer=0,target}) {
+  let cue=0,send=0,cover=0,returning=0;
+  return {root,handAnchor(out){return offering.getWorldPosition(out);},
+    get gesture(){return {cue,send,cover};},
+    update({x,y,z,turn,motion=0,run=false,time,dt,still=false,
+    command=0,brace=0,ready=false,terrain,onPlant,attention=0,comfort=0,offer=0,target,gesture}) {
+    cue=gesture?.cue??0;send=gesture?.send??0;cover=gesture?.cover??0;returning=gesture?.returning??0;
     stride=blend(stride,motion,Math.min(1,dt*13));
     const settle=still?1:1-Math.exp(-dt*9.5);
     regard=blend(regard,attention,settle);
@@ -423,27 +446,29 @@ export function tailoredExplorer() {
     const stay=still?0:Math.sin(time*2.08)*.011;
     root.position.set(x,y,z);root.rotation.y=turn;
     const shift=still?0:Math.sin(phase)*stride;
-    body.position.set(shift*.027-kneel*.046,
-      Math.abs(shift)*.037+stay-brace*.028-(ready?.032:0)-(run?stride*.059:0)-kneel*.245,command*.069-kneel*.032);
+    body.position.set(shift*.027-kneel*.046-cover*.055+send*.031,
+      Math.abs(shift)*.037+stay-brace*.028-(ready?.032:0)-(run?stride*.059:0)-kneel*.245-cover*.158-cue*.040,
+      command*.069-kneel*.032+cover*.062-send*.061);
     body.rotation.set(-stride*(run?.138:.070)-(ready?.095:0)+brace*.11-command*.07-kneel*.41,
-      command*-.20+shift*.054,command*.073-shift*.036-kneel*.059);
+      command*-.20+shift*.054+cue*.091-send*.18-cover*.091,command*.073-shift*.036-kneel*.059+send*.079-cover*.16);
     phase=legsInContact.drive({x,y,z,turn,run,motion:stride,still,ready,command,brace,kneel,dt,body,terrain,onPlant});
     const wave=still?0:Math.sin(phase)*stride;
-    head.rotation.set(lookPitch*.67-command*.08+brace*.09+kneel*.081,lookYaw*.73-.054-command*.08,.021-kneel*.11);
+    head.rotation.set(lookPitch*.67-command*.08+brace*.09+kneel*.081+cover*.23-cue*.085,
+      lookYaw*.73-.054-command*.08+send*.15,.021-kneel*.11+cover*.18);
     const blink=still?0:(1-smooth(.014,.10,Math.abs((time+.26)%4.28-2.07)));
     for(const [i,{socket,gaze}] of eyes.entries()) {
       const side=i?1:-1;
-      socket.scale.y=Math.max(.085,(1-blink*.93)*(1-command*.21-kneel*.20-brace*.24));
+      socket.scale.y=Math.max(.085,(1-blink*.93)*(1-command*.21-kneel*.20-brace*.24-cover*.50+cue*.15));
       gaze.position.set(lookYaw*-.017,lookPitch*.019,0);
-      brows[i].position.y=.028+regard*.015-brace*.011;
-      brows[i].rotation.z=side*(.054+command*.32-kneel*.38);
+      brows[i].position.y=.028+regard*.015-brace*.011+cue*.011-cover*.015;
+      brows[i].rotation.z=side*(.054+command*.32-kneel*.38+send*.29+cover*.28);
     }
-    mouth.scale.y=1+command*.70+brace*.22;
+    mouth.scale.y=1+command*.70+brace*.22+send*.73;
     mouth.rotation.z=regard*.035-kneel*.055;
     bow.rotation.x=-wave*.28+kneel*.12;
     bow.rotation.z=pouchSway*.22;
-    pouch.rotation.x=wave*.083-kneel*.27;
-    pouch.rotation.z=-.19+pouchSway*.54;
+    pouch.rotation.x=wave*.083-kneel*.27+cue*.12-send*.24+returning*.14;
+    pouch.rotation.z=-.19+pouchSway*.54+cover*.23-send*.10;
     for(let i=0;i<legs.length;i++) {
       const sign=i?1:-1;
       const {arm,elbow,hand,fingers,thumb}=arms[i];
@@ -453,17 +478,23 @@ export function tailoredExplorer() {
       arm.rotation.z=sign*(.15+command*(i?.27:.16)+brace*.12-kneel*.07+regard*.17);
       elbow.rotation.x=.15+(ready?.24:0)-(i?command*.29:0)+brace*(i?.17:.70)+Math.abs(wave)*.29
         +regard*(i?.51:.19)+kneel*(i?.18:.25)+offer*(i?.17:.08);
-      const open=clamp(regard*.63+kneel*.98+(i?command*.33+offer*.88:offer*.40),0,1);
+      const element=gesture?.element;
+      const extension=element==="double"?(i?gesture.first:gesture.second):send;
+      const open=clamp(regard*.63+kneel*.98+(i?command*.33+offer*.88:offer*.40)+cover*(i?.32:.84)+cue*.58+Number(element==="heal")*send*.65,0,1);
       hand.rotation.set(-.15-open*.18,sign*(open*.64-command*.24-offer*.86),sign*(.16+open*.12+offer*.66));
+      directArms(i,{ready:cue,send:extension,cover,element,lookYaw,lookPitch});
       for(const [k,{hinge,fingertip}] of fingers.entries()) {
-        const point=i===1&&k===0?command:0;
+        const point=i===1&&k===0?Math.max(command,element==="water"?send:0):0;
         const flex=1-open*.84;
         hinge.rotation.set((.58+k*.077)*flex*(1-point*.95),0,sign*(k-1.5)*open*.13);
         fingertip.rotation.x=(.69+k*.061)*flex*(1-point*.94);
       }
       thumb.rotation.set(.39-open*.20,sign*(.34+open*.31),sign*(.30+open*.44));
-      ties[i].rotation.x=wave*.43+kneel*.12+(still?0:Math.sin(time*3.2+i)*.069);
-      ties[i].rotation.z=pouchSway*(i?.74:.57);
+      const gust=still?0:Math.sin(time*12+i*.88)*cover;
+      ties[i].rotation.x=wave*.43+kneel*.12+(still?0:Math.sin(time*3.2+i)*.069)+send*.40+gust*.18;
+      ties[i].rotation.z=pouchSway*(i?.74:.57)+cover*(i?-.36:.18)+gust*.18;
+      sashEnds[i].rotation.x=wave*.14+send*.18+gust*.21-returning*.26;
+      sashEnds[i].rotation.z=pouchSway*.34+send*(i?.27:-.07)+cover*.20;
     }
   }};
 }
