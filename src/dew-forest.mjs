@@ -1,6 +1,6 @@
 import * as T from "three";
 import { PI, TAU, batches, joint, mat, put, seeded, smooth } from "./visual.mjs";
-import { dewPond } from "./dew-pond.mjs";
+import { DEW_WATER_LEVEL, dewPond } from "./dew-pond.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
 import woodlandAtlas from "../assets/dew-forest-materials.webp";
 
@@ -370,9 +370,12 @@ function patches(root,field,{stone,moss},rand,leaves) {
   const stoneRows=[];
   for(let i=0;i<24;i++) {
     const a=i/24*TAU+rand()*.08;
-    const x=cx+Math.cos(a)*rx*(.99+rand()*.09),z=cz+Math.sin(a)*rz*(.97+rand()*.11);
+    const notch=i%5===1?-.074:i%7===3?.062:0;
+    const x=cx+Math.cos(a)*rx*(.99+rand()*.09+notch),z=cz+Math.sin(a)*rz*(.97+rand()*.11+notch);
     const s=.29+rand()*.37;
-    stoneRows.push([x,forestHeight(field,x,z)+s*.1,z,s*1.50,s*.77,s*1.32,rand()*TAU,.09,.17,i%4?"#727d6d":"#908f7b"]);
+    const narrow=i%4===2;
+    stoneRows.push([x,forestHeight(field,x,z)+s*.15,z,s*(narrow?1.16:1.55),s*(i%6===0?.98:.66),s*(narrow?1.19:1.46),
+      rand()*TAU,.09,.17,i%4?"#727d6d":"#908f7b"]);
   }
   for(const [x,z,w,h,d] of [[-5.76,-9.70,1.38,1.26,1.64],[-4.64,-10.45,.8,.62,.63],[-6.83,-15.30,1.6,1.20,1.70],
     [-3.65,-18.9,1.71,2.09,1.55],[-4.82,-18.58,1.35,1.39,1.47],[-6.11,-19.61,1.78,1.48,1.68],
@@ -417,8 +420,17 @@ function patches(root,field,{stone,moss},rand,leaves) {
     vec3 axes=pow(abs(facing),vec3(5.));axes/=dot(axes,vec3(1.));
     vec3 cragColor=texture2D(crag,p.zy*.92).rgb*axes.x+texture2D(crag,p.xz*.92).rgb*axes.y+texture2D(crag,p.xy*.92).rgb*axes.z;
     vec3 colonies=texture2D(cragMoss,q*1.37).rgb;
+    float basin=length((p.xz-vec2(${cx.toFixed(3)},${cz.toFixed(3)}))/vec2(${rx.toFixed(3)},${rz.toFixed(3)}));
+    float damp=(1.-smoothstep(.031,.32,p.y-(${DEW_WATER_LEVEL.toFixed(3)})+.06*(lich-.50)))*(1.-smoothstep(.94,1.22,basin));
     diffuseColor.rgb=mix(diffuseColor.rgb,cragColor*mix(1.01,1.39,grains),.86);
-    diffuseColor.rgb=mix(diffuseColor.rgb,colonies*1.27,smoothstep(.45,.87,axes.y)*smoothstep(.28,.70,lich)*.86);`,{crag:stone,cragMoss:moss});
+    diffuseColor.rgb=mix(diffuseColor.rgb,colonies*1.27,smoothstep(.45,.87,axes.y)*smoothstep(.28,.70,lich)*.86);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.61,.71,.71),damp);`,{crag:stone,cragMoss:moss});
+  const compileStone=weathered.onBeforeCompile;
+  weathered.onBeforeCompile=function(shader,renderer){
+    compileStone.call(this,shader,renderer);
+    shader.fragmentShader=shader.fragmentShader.replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
+      roughnessFactor=mix(roughnessFactor,.39,damp);`);
+  };
   instances(root,rock,weathered,stoneRows,{shadow:true});
   for(const [x,z] of [[-5.41,-10.8],[-6.10,-12.2],[-5.89,-15.4],[-8.11,-6.5],[-9.31,-5.65],[-10.81,-7.1],[-3.85,-17.8],[5.83,-14.76]]) {
     for(let i=0;i<7;i++){
@@ -543,7 +555,7 @@ export function buildDewForest(root,field) {
       `);
   };
   instances(root,leafGeometry(),dappledMaterial(foliage),leaves);
-  const pond=dewPond(root,field.pond,(x,z)=>forestHeight(field,x,z),rand);
+  const pond=dewPond(root,field.pond,(x,z)=>forestHeight(field,x,z));
   return {
     waterClocks:[pond.time],obstacles,landmarks:[],pond,
     get hasWoodlandAtlas(){return textures.ready;},
