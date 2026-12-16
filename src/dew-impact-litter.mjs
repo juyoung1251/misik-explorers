@@ -1,0 +1,85 @@
+import * as T from "three";
+import { TAU, seeded, smooth } from "./visual.mjs";
+
+function leafGeometry(){
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.Float32BufferAttribute([
+    -.56,0,0, -.28,-.08,-.25, .19,-.06,-.23, .59,.04,0,
+    .22,-.05,.21, -.29,-.08,.23, .015,.071,0
+  ],3));
+  geometry.setIndex([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6]);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export function dewImpactLitter(parent){
+  const count=48;
+  const leaves=new T.InstancedMesh(leafGeometry(),new T.MeshStandardMaterial({
+    color:"#ffffff",side:T.DoubleSide,roughness:.84
+  }),count);
+  leaves.visible=false;
+  leaves.count=0;
+  leaves.frustumCulled=false;
+  leaves.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  parent.add(leaves);
+  const bounce=new T.PointLight("#d2eff1",0,4.8,2);
+  parent.add(bounce);
+  const random=seeded(858423);
+  const seeds=Array.from({length:count},()=>{
+    const a=random()*TAU;
+    return {a,x:Math.cos(a),z:Math.sin(a),radius:.12+random()*.40,height:.36+random()*.82,
+      reach:.42+random()*1.56,spin:3+random()*8,delay:random()*.17,size:.05+random()*.087,shade:random()};
+  });
+  const pose=new T.Object3D(),tint=new T.Color(),flow=new T.Vector2();
+  const moss=new T.Color("#788441"),copper=new T.Color("#c68f5d"),bark=new T.Color("#705147");
+  let pulse=null,seen=null,lit=0;
+
+  function clear(){
+    pulse=seen=null;
+    leaves.visible=false;
+    leaves.count=0;
+    bounce.intensity=lit=0;
+  }
+
+  function draw(hit,duel,time,terrain,light,still){
+    if(still||!duel?.forest){clear();return;}
+    if(hit&&hit!==seen&&hit.amount>0&&["water","sporeGust"].includes(hit.effect)&&time-hit.time>=hit.delay/1000){
+      const source=duel.hostile?duel.B:duel.A,target=duel.hostile?duel.A:duel.B;
+      flow.set(target[0]-source[0],target[2]-source[2]).normalize();
+      pulse={at:hit.time+hit.delay/1000,x:target[0],z:target[2],power:Math.min(1.3,.53+hit.amount*.023),spores:hit.effect==="sporeGust"};
+      seen=hit;
+    }
+    leaves.visible=false;
+    leaves.count=0;
+    bounce.intensity=lit=0;
+    if(!pulse||time-pulse.at>1.28){pulse=null;return;}
+    const {x,z,at,power,spores}=pulse,age=time-at;
+    if(!light){
+      bounce.color.set(spores?"#ffdc92":"#c6f2ff");
+      bounce.position.set(x-flow.x*.35,terrain(x,z)+.64,z-flow.y*.35);
+      bounce.intensity=lit=smooth(0,.052,age)*(1-smooth(.12,.405,age))*(spores?17.8:13.1)*power;
+    }
+    const max=light?19:count;
+    for(let i=0;i<max;i++){
+      const seed=seeds[i],t=(age-seed.delay)/(spores?1.04:.91);
+      if(t<=0||t>=1)continue;
+      const drift=(1-Math.pow(1-t,1.72))*seed.reach*power;
+      const r=seed.radius+drift*.59,along=drift*(spores?1.03:.54);
+      const px=x+seed.x*r+flow.x*along,pz=z+seed.z*r+flow.y*along;
+      const arc=Math.sin(t*Math.PI)*seed.height*power;
+      const scale=seed.size*smooth(0,.12,t)*(1-smooth(.76,1,t));
+      pose.position.set(px,terrain(px,pz)+.025+arc,pz);
+      pose.rotation.set(seed.a+t*seed.spin,seed.a+t*1.81,t*seed.spin*.46);
+      pose.scale.set(scale,scale,scale*(.67+seed.shade*.48));
+      pose.updateMatrix();
+      const slot=leaves.count++;
+      leaves.setMatrixAt(slot,pose.matrix);
+      tint.copy(i%4?moss:bark).lerp(copper,seed.shade*.71);
+      leaves.setColorAt(slot,tint);
+    }
+    leaves.visible=leaves.count>0;
+    leaves.instanceMatrix.needsUpdate=true;
+    if(leaves.instanceColor)leaves.instanceColor.needsUpdate=true;
+  }
+  return {clear,draw,get report(){return {leaves:leaves.count,light:lit};}};
+}

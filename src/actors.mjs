@@ -482,37 +482,48 @@ export function creature(key,spec) {
       }
     }
     if(groups.elder) {
-      const {beard,leaves,canopy,face,mouth,lower}=groups.elder;
-      const puff=element==="sporeGust"?strike:0;
-      const inhale=element==="sporeGust"?charge:0;
+      const {beard,leaves,canopy,face,mouth,lower,hands}=groups.elder;
+      const cues=forestStance?.acting;
+      const puff=cues?.exhale??(element==="sporeGust"?strike:0);
+      const inhale=cues?.inhale??(element==="sporeGust"?charge:0);
+      const surprise=cues?.surprise??0,regain=cues?.settle??0;
       const sway=still?0:Math.sin(time*2.9)*.026;
       const settling=still?0:Math.sin(recover*PI)*counterweight;
       const flare=still?0:inhale*.99+puff*.28+sway;
       const bending=still?0:flinch*1.05-counterweight*.45-puff*.41+settling*.17;
-      canopy.pose(flare,bending,still?0:inhale*.91+puff*.39);
+      canopy.pose(flare+surprise*.21,bending+regain*.24,still?0:inhale*.91+puff*.39);
       groups.crown.rotation.x+=.118+inhale*.17-puff*.19+flinch*.13-counterweight*.082;
       groups.crown.rotation.z=-.171+inhale*.14-puff*.070+flinch*.16+sway;
       groups.crown.scale.set(1.08+inhale*.039,1+inhale*.067-puff*.056,1.04+inhale*.046);
       groups.head.rotation.x+=inhale*.206-puff*.164-flinch*.11+counterweight*.085;
+      groups.head.rotation.x-=surprise*.16-regain*.14;
+      groups.head.rotation.y-= (cues?.read??0)*.071+surprise*.064;
       body.rotation.x+=inhale*.091-puff*.238;
+      body.scale.x+=inhale*.06-puff*.023;
+      body.position.y+=inhale*.079-puff*.073-regain*.081;
       const cycle=(time+faceOffset+x*.11)%4.73;
       const blink=still?0:1-smooth(.021,.108,Math.abs(cycle-2.17));
-      const opening=Math.max(.029,(1-blink*.97)*(1.00-inhale*.51-puff*.31-flinch*.96-yielding*.45+hurt*.22));
-      const speaking=.053+inhale*.11+puff*.63+flinch*.27;
+      const opening=Math.max(.029,(1-blink*.97)*(1.00-inhale*.59-puff*.38-flinch*.96-yielding*.45+hurt*.22+surprise*.27));
+      const speaking=.053+inhale*.13+puff*.87+flinch*.27+surprise*.19;
       mouth.scale.set(1+inhale*.23,.22+speaking*.96,1);
       mouth.position.y=-.188-speaking*.055;
       lower.position.y=-.258-speaking*.043;
       for(const {lids,brow,side} of face){
-        lids.value.set(opening,-.11-twist*.20+side*inhale*.070,-.07+inhale*.23-puff*.18,side*(.31+inhale*.82+flinch*.31));
-        const lift=-inhale*.017+hurt*.018-counterweight*.009;
+        lids.value.set(opening,-.11-twist*.20+side*inhale*.070-surprise*.15,-.07+inhale*.23-puff*.18-surprise*.11,side*(.31+inhale*.82+flinch*.31-surprise*.34));
+        const lift=-inhale*.017+hurt*.018-counterweight*.009+surprise*.029;
         brow.position.y=.094+lift;
         brow.position.z=-.197+lift*.47;
         brow.rotation.z=side*(.10+inhale*.29+flinch*.17-hurt*.08);
       }
       for(const [i,arm] of groups.arms.entries()) {
         const side=i?1:-1;
-        arm.rotation.x+=inhale*.54-puff*.59;
-        arm.rotation.z+=side*(puff*.57+inhale*.14);
+        arm.rotation.x+=inhale*.51-puff*.79+surprise*.24;
+        arm.rotation.z+=side*(puff*.61+inhale*.14+regain*.14);
+        const {palm,fingers}=hands[i];
+        palm.rotation.set(inhale*.19-puff*.35+regain*.16,-side*puff*.29,side*(surprise*.21+inhale*.13));
+        for(const {digit,turn,index} of fingers){
+          digit.rotation.set(.055+inhale*(.32+index*.04)-puff*.24+surprise*.24,0,turn*(1+puff*.49-inhale*.27));
+        }
       }
       for(const {leaf,plume,pitch,roll,side,weight,lip} of beard) {
         const drag=still?0:Math.sin(time*4.4+side*.83+weight*4.4)*.023;
@@ -607,28 +618,33 @@ export function creature(key,spec) {
     }
     let forestOtter=null;
     if(groups.otter) {
-      const {dew,tail,jaw,mouth,teeth,whiskers}=groups.otter;
+      const {dew,tail,jaw,mouth,teeth,whiskers,muzzle,snout}=groups.otter;
       const {cup=0,push=0,brace=0}=otterWater??{};
+      const cues=forestStance?.acting;
+      const call=cues?.call??0,shield=cues?.shield??0;
       const cut=element==="double"?firstCut-secondCut:0;
       const sway=still?0:Math.sin(phase-.70)*gait*.19+Math.sin(time*3.1)*.051;
-      const open=Math.max(.19+regard*.21+celebrate*.42-cup*.10,push*.81)+hurt*.44;
+      const open=clamp(Math.max(.14+regard*.19+celebrate*.55-cup*.095,push*.65+call*.39)+hurt*.39-shield*.22,.063,1.08);
       jaw.rotation.x=-.56*open-flinch*.12;
       mouth.scale.set(1+open*.12,.20+open*.96,1+open*.09);
       mouth.position.y=-.154-open*.058;
-      teeth.scale.y=smooth(.30,.65,open);
-      teeth.visible=open>.30;
-      groups.head.rotation.x+=regard*.11-cup*.18+celebrate*.12;
+      teeth.scale.y=smooth(.24,.65,open);
+      teeth.visible=open>.24;
+      muzzle.scale.set(1+call*.06-shield*.044,1-call*.11+shield*.083,1+cup*.047);
+      snout.position.z=-call*.012+shield*.023;
+      groups.head.rotation.x+=regard*.11-cup*.18+celebrate*.12-call*.16;
       groups.head.rotation.y+=regard*.21+cup*.23+push*.12;
       groups.tail.rotation.x-=cup*.42+push*.13;
       tail.flex.rotation.set(-cup*.29+push*.21+brace*.079-celebrate*.39, .044+sway+.31*cut-flinch*.14, -cut*.13);
       tail.tip.rotation.set(-cup*.10+push*.30-brace*.14-celebrate*.17, sway*.83+.14*cut+flinch*.19-push*.24, -cut*.25);
       for(const [i,{drop,turn}] of dew.entries()) {
         drop.rotation.z=turn+(still?0:Math.sin(time*4.4+i*1.9)*.072)+((i?1:-1)*push*.40);
-        drop.rotation.x=push*.55-cup*.34+flinch*.46;
+        drop.rotation.x=push*.55-cup*.34+flinch*.46+shield*(i?.43:.56);
         drop.scale.set(1-cup*.09,1+cup*.23-flinch*.24,1-cup*.06);
       }
       for(const [i,fan] of whiskers.entries()) {
-        fan.rotation.set(.14*cup,.16*push*(i?1:-1), (i?1:-1)*(.26*push-.19*flinch+(still?0:Math.sin(time*5+i)*.048)));
+        const side=i?1:-1;
+        fan.rotation.set(.14*cup-.15*call,side*(.16*push-.24*shield),side*(.26*push-.19*flinch-.28*shield+(still?0:Math.sin(time*5+i)*.048)));
       }
       for(const [i,arm] of groups.arms.entries()) {
         const side=i?1:-1;
@@ -751,7 +767,7 @@ export function creature(key,spec) {
         const tilt=charge*.28-collapse*.16+celebrate*.16;
         if(cornea){
           const focus=Math.max(waterCup*.72,guardPose*.40,charge*.32,forestOtter?.focus??0);
-          cornea.value.set(openness*(1-focus*.48+waterPush*.045),
+          cornea.value.set(openness*(1-focus*.34+waterPush*.081-(forestOtter?.shield??0)*.18),
             .105*regard-.10*twist-side*.12*focus+(forestOtter?.sight??0)*.17,
             .092*regard-.12*collapse-focus*.23+waterPush*.092+(forestOtter?.sight??0)*.07,
             side*(focus+flinch*.53-celebrate*.23));

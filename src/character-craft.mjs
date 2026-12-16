@@ -998,7 +998,7 @@ const otterFace=sampleLoft(otterHeadProfile);
 function otterEye(head,side) {
   const expression={value:new T.Vector4(1,0,0,0)};
   const material=new T.MeshPhysicalMaterial({roughness:.28,clearcoat:.50,clearcoatRoughness:.37});
-  material.customProgramCacheKey=()=>"otter-corneal-arc";
+  material.customProgramCacheKey=()=>"otter-faceted-iris";
   material.onBeforeCompile=shader=>{
     shader.uniforms.otterLook=expression;
     shader.vertexShader="varying vec2 eyeCoord;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\neyeCoord=uv;");
@@ -1013,17 +1013,20 @@ function otterEye(head,side) {
       float lid=min(min(upper-eye.y,eye.y-lower),.89-abs(eye.x));
       if(lid<0.)discard;
       vec2 look=(eye-otterLook.yz-vec2(0.,.10))*vec2(1.08,1.22);
-      float iris=length(look);
-      float fiber=.5+.5*sin(atan(look.y,look.x)*23.+iris*33.);
-      float amber=smoothstep(.31,.57,iris)*(1.-smoothstep(.57,.90,iris));
-      vec3 ink=mix(vec3(.009,.013,.024),vec3(.053,.026,.019),amber*(.29+fiber*.18));
-      ink+=vec3(.011,.037,.067)*(1.-smoothstep(-.54,.10,eye.y))*smoothstep(.32,.70,iris);
+      float iris=length(look),angle=atan(look.y,look.x);
+      float fiber=.5+.5*sin(angle*27.+iris*39.+sin(angle*9.)*1.17);
+      float warm=smoothstep(.29,.56,iris)*(1.-smoothstep(.60,.78,iris));
+      float rimming=(1.-smoothstep(.035,.10,abs(iris-.605)));
+      vec3 ink=mix(vec3(.006,.010,.020),vec3(.142,.062,.027),warm*(.39+fiber*.39));
+      ink+=vec3(.022,.052,.085)*(1.-smoothstep(-.57,.05,eye.y))*(warm+rimming*.37);
       diffuseColor.rgb=mix(vec3(.020,.032,.052),ink,smoothstep(0.,.090,lid));
     `).replace("#include <opaque_fragment>",`
       vec2 glint=eye-vec2(-.208,.300)*vec2(1.,open)-otterLook.yz*.41;
       float windowLight=(1.-smoothstep(.115,.243,length(glint*vec2(.91,.78))));
       float skyLight=(1.-smoothstep(.023,.088,length((eye-vec2(.300,-.145)-otterLook.yz*.52)*vec2(1.,.88))));
-      outgoingLight+=(vec3(.96,1.03,1.06)*windowLight+vec3(.17,.34,.47)*skyLight)*smoothstep(.12,.63,open)*smoothstep(.012,.080,lid);
+      float reflectedPond=pow(max(0.,.5+.5*cos(eye.x*13.4)),4.)*(1.-smoothstep(.018,.077,abs(eye.y+.39+.043*cos(eye.x*6.))));
+      outgoingLight+=(vec3(.96,1.03,1.06)*windowLight+vec3(.17,.34,.47)*skyLight+vec3(.14,.21,.23)*reflectedPond)
+        *smoothstep(.12,.63,open)*smoothstep(.012,.080,lid);
       #include <opaque_fragment>
     `);
   };
@@ -1161,13 +1164,22 @@ export function sculptOtter(body,groups) {
       stitch(foot,[[x*.79,-.053,-.226],[x,-.058,-.255],[x*1.08,-.074,-.273]],.0048,"#6488b0","otter-fur");
     }
   }
-  model(head,"otter-joined-muzzle",[[-.150,.072,.047,0,-.324],[-.135,.140,.074,0,-.323],[-.107,.194,.089,0,-.321],
+  const muzzle=joint(head,0,-.086,-.32),snout=joint(head);
+  model(muzzle,"otter-joined-muzzle",[[-.150,.072,.047,0,-.324],[-.135,.140,.074,0,-.323],[-.107,.194,.089,0,-.321],
     [-.070,.183,.083,0,-.317],[-.037,.118,.061,0,-.300],[-.023,.055,.024,0,-.283]],
-    [0,0,0],"#ffffff","otter-fur",{around:48,tint:muzzleTint,deform:(a,y)=>1+.064*Math.cos(a*3)*smooth(-.04,-.113,y)});
-  model(head,"otter-heart-nose",[[-.097,.014,.014,0,-.400],[-.085,.039,.022,0,-.413],[-.064,.060,.031,0,-.407],
+    [0,.086,.32],"#ffffff","otter-fur",{around:54,tint:muzzleTint,deform:(a,y)=>1+.064*Math.cos(a*3)*smooth(-.04,-.113,y)});
+  for(const side of [-1,1]){
+    for(const [x,y,z,size] of [[.117,-.003,-.071,.014],[.152,-.026,-.053,.011],[.090,-.026,-.084,.011],[.128,-.040,-.063,.009]]){
+      const follicle=swell(muzzle,[side*x,y,z],[size,size*.80,.005],"#ad876c","clay");
+      follicle.rotation.y=-side*.78;
+    }
+    stitch(muzzle,[[0,-.055,-.082],[side*.045,-.062,-.087],[side*.092,-.063,-.070],[side*.125,-.053,-.057]],
+      .0031,"#9e6e5c","clay");
+  }
+  model(snout,"otter-heart-nose",[[-.097,.014,.014,0,-.400],[-.085,.039,.022,0,-.413],[-.064,.060,.031,0,-.407],
     [-.045,.051,.022,0,-.386],[-.034,.021,.012,0,-.375]],
     [0,0,0],"#252534","glaze",{around:38});
-  stitch(head,[[0,-.091,-.415],[0,-.111,-.407],[.001,-.131,-.398]],.0043,"#816254");
+  stitch(snout,[[0,-.091,-.415],[0,-.111,-.407],[.001,-.131,-.398]],.0043,"#816254");
   const jaw=joint(head,0,-.142,-.222);
   swell(jaw,[0,-.035,-.139],[.180,.066,.126],"#e6c6a4","otter-fur");
   swell(jaw,[0,-.010,-.170],[.075,.025,.067],"#703e41");
@@ -1189,7 +1201,7 @@ export function sculptOtter(body,groups) {
       [0,0,0],dx<0?"#3bbfe4":"#59cbe5","glaze",{around:32});
     swell(drop,[-.019,.050,-.051],[.038,.028,.013],"#c7f4fa","glaze");
   }
-  groups.otter={dew,tail:otterTail(groups.tail),jaw,mouth,teeth,whiskers,pawTips};
+  groups.otter={dew,tail:otterTail(groups.tail),jaw,mouth,teeth,whiskers,pawTips,muzzle,snout};
   const collar=joint(body,0,.714,-.061);
   model(collar,"otter-growth-neckcloth",[[0,.243,.256],[.048,.247,.259],[.099,.212,.209],[.112,.184,.188]],
     [0,0,0],"#245b62","cloth",{around:34});
@@ -1331,12 +1343,22 @@ function elderPlume(root,rank){
 
 export function sculptElder(body,groups) {
   const warm="#d2b18d",bark="#65503b",plum="#785581";
-  const beard=[],face=[];
+  const beard=[],face=[],hands=[];
   const coat=[[.183,.628,.357,0,.094],[.229,.752,.478,0,.073],[.406,.727,.493,0,.059],[.578,.676,.467,0,.018],
     [.762,.602,.422,0,-.021],[.925,.506,.363,0,-.046],[1.093,.436,.279],[1.196,.322,.247],[1.232,.252,.179]];
+  const pleat=(a,y)=>1+(.032+.056*smooth(.53,.18,y))*Math.sin(a*8+y*2.3)+.018*Math.cos(a*12-y*9);
   model(body,"elder-draped-mantle",coat,[0,0,0],"#ffffff","elder-mantle",{
-    tint:mantleTint,around:55,deform:(a,y)=>1+(.032+.056*smooth(.53,.18,y))*Math.sin(a*8+y*2.3)+.018*Math.cos(a*12-y*9)
+    tint:mantleTint,around:70,deform:pleat
   });
+  const coatSurface=sampleLoft(coat);
+  for(const [height,width,tone] of [[.235,.019,"#64435e"],[.258,.010,"#a78779"],[.287,.0055,"#c1a27f"]]){
+    const binding=Array.from({length:65},(_,i)=>{
+      const angle=i*TAU/64, y=height+.011*Math.cos(angle*3)+.006*Math.sin(angle*7);
+      const [,radius,depth,offset,center]=loftAt(coatSurface,y),fold=pleat(angle,y);
+      return [offset+Math.sin(angle)*(radius*fold+.012),y,center-Math.cos(angle)*(depth*fold+.012)];
+    });
+    stitch(body,binding,width,tone,"velvet");
+  }
   for(const side of [-1,1]) {
     const foot=joint(body,side*.41,.256,.055);
     groups.legs.push(foot);
@@ -1354,7 +1376,26 @@ export function sculptElder(body,groups) {
     arm.rotation.z=side*.268;
     model(arm,"Elder layered sleeve",[[-.397,.027,.027],[-.358,.095,.098],[-.296,.144,.126],[-.185,.181,.153],[-.031,.146,.145],[.087,.113,.099]],
       [side*.018,0,-.028],plum,"velvet",{deform:(a,y)=>1+.061*Math.sin(a*6-y*10)});
-    swell(arm,[0,-.366,-.023],[.178,.209,.201],warm,"clay");
+    const palm=joint(arm,0,-.327,-.026),fingers=[];
+    palm.rotation.z=side*.13;
+    model(palm,"elder-root-palm",[[-.156,.028,.037,0,-.018],[-.125,.095,.067,0,-.029],[-.071,.117,.081,0,-.017],
+      [-.022,.110,.082,0,-.009],[.035,.087,.074],[.059,.066,.057]],[0,0,0],warm,"clay",{around:39});
+    for(let index=0;index<3;index++){
+      const digit=joint(palm,(index-1)*.064,-.111,-.036);
+      const turn=(index-1)*.25+side*.11;
+      digit.rotation.z=turn;
+      digit.scale.y=index===1?1.12:.89;
+      model(digit,"elder-root-finger",[[-.130,.012,.017,.004,-.049],[-.112,.032,.028,.006,-.039],
+        [-.084,.041,.032,0,-.028],[-.043,.044,.037,0,-.013],[.012,.039,.037],[.026,.028,.029]],
+      [0,0,0],index===1?"#d9bd94":"#c8a57c","clay",{around:24});
+      stitch(digit,[[.003,-.042,-.047],[0,-.065,-.063],[.003,-.095,-.066]],.0042,"#9e7757","clay");
+      fingers.push({digit,turn,index});
+    }
+    hands.push({palm,fingers});
+    const thumb=joint(palm,-side*.087,-.052,-.017);
+    thumb.rotation.set(.32,-side*.19,-side*.49);
+    model(thumb,"elder-root-thumb",[[-.090,.014,.019],[-.069,.036,.033],[-.035,.054,.043],[.010,.051,.045],[.043,.033,.034]],
+      [0,0,0],"#ddc198","clay",{around:26});
     for(let i=0;i<5;i++) {
       const arc=.27+i*.053;
       swell(body,[side*(.642+i*.008),arc,-.19+i*.095],[.029,.024,.034],i%2?"#a87e70":"#e1b482","cloth");
@@ -1448,7 +1489,7 @@ export function sculptElder(body,groups) {
   }
   const pores=[-1.07,.97].map(a=>canopy.anchor(.81,a,true));
   groups.crown=hat;
-  groups.elder={beard,leaves,pores,canopy,face,mouth,lower};
+  groups.elder={beard,leaves,pores,canopy,face,mouth,lower,hands};
 }
 
 const shellGround=new T.Color("#544d4f"),shellSlate=new T.Color("#8b9b90"),shellClay=new T.Color("#d0af88");

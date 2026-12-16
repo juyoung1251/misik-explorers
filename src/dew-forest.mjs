@@ -41,10 +41,16 @@ export function forestHeight(field,x,z) {
     - .61*(1-smooth(.72,1.12,dist));
 }
 
+const woodlandTileSize=512;
+
 function paintTexture(kind) {
   const surface=document.createElement("canvas");
-  surface.width=surface.height=256;
+  // The atlas can decode after the first frame. Keep GPU texture storage the
+  // same size when the temporary pixels are replaced by the final artwork.
+  surface.width=surface.height=woodlandTileSize;
   const ctx=surface.getContext("2d");
+  ctx.save();
+  ctx.scale(woodlandTileSize/256,woodlandTileSize/256);
   const rand=seeded(kind==="bark"?515119:33181);
   ctx.fillStyle=kind==="bark"?"#a58a70":"#a8a28d";
   ctx.fillRect(0,0,256,256);
@@ -68,6 +74,7 @@ function paintTexture(kind) {
       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rand()*4-2,y-1-rand()*4);ctx.stroke();
     }
   }
+  ctx.restore();
   const tex=new T.CanvasTexture(surface);
   tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;
   return tex;
@@ -84,9 +91,8 @@ export function forestTextures() {
     const quadrants=Object.values(tiles);
     for(let i=0;i<quadrants.length;i++) {
       const tile=quadrants[i],canvas=tile.image;
-      canvas.width=canvas.height=512;
       const ctx=canvas.getContext("2d"),x=i%2*width,y=Math.floor(i/2)*height;
-      ctx.drawImage(raw,x+2,y+2,width-4,height-4,0,0,512,512);
+      ctx.drawImage(raw,x+2,y+2,width-4,height-4,0,0,woodlandTileSize,woodlandTileSize);
       tile.needsUpdate=true;
     }
     ready=true;

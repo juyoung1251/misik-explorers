@@ -2,6 +2,28 @@ import * as T from "three";
 import { clamp, smooth } from "./visual.mjs";
 
 const turnToward=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
+const cue=(age,inAt,peak,hold,outAt)=>smooth(inAt,peak,age)*(1-smooth(hold,outAt,age));
+
+// These poses follow the windup, release, and contact of the existing attacks.
+// Wide expressions stay readable when the actors are seen in profile.
+export function dewPerformance(pose,hostile,ageOfQuestion){
+  const read=cue(ageOfQuestion,.04,.34,.85,1.27);
+  const {age}=pose;
+  const water=pose.element==="water"&&!hostile;
+  const spores=pose.element==="sporeGust"&&hostile;
+  const waterFocus=water?cue(age,.018,.137,.304,.68):0;
+  const waterCall=water?cue(age,.182,.278,.365,.504):0;
+  const inhale=spores?cue(age,.032,.175,.248,.361):0;
+  const exhale=spores?cue(age,.275,.391,.519,.684):0;
+  const otterShield=spores?cue(age,.276,.466,.593,.744):0;
+  const otterReplant=spores?cue(age,.574,.766,.917,1.25):0;
+  const elderSurprise=water?cue(age,.291,.405,.458,.590):0;
+  const elderSettle=water?cue(age,.508,.739,.878,1.19):0;
+  return {
+    otter:{read,focus:waterFocus,call:waterCall,shield:otterShield,settle:otterReplant},
+    elder:{read,inhale,exhale,surprise:elderSurprise,settle:elderSettle}
+  };
+}
 
 export function balanceForestDuel(body,feet,sole) {
   const point=new T.Vector3(),level=new T.Quaternion(),footRotation=new T.Quaternion();
@@ -43,32 +65,35 @@ export function balanceForestDuel(body,feet,sole) {
 }
 
 export function forestOtterStance(body,groups,duel) {
-  const {turn,direction,still,time,cup,push,hurt,flinch,brace,quiet}=duel;
+  const {turn,direction,still,time,cup,push,hurt,flinch,brace,quiet,acting}=duel;
   const eyeTurn=clamp(turnToward(turn,direction),-.53,.57);
   const bated=still?0:Math.sin(time*3.1)*.034;
-  const anticipation=quiet*.12+cup*.30+Math.max(hurt,flinch)*.18;
+  const read=acting?.read??0,shield=acting?.shield??0,settle=acting?.settle??0;
+  const anticipation=quiet*.12+cup*.30+Math.max(hurt,flinch)*.18+shield*.34+(acting?.focus??0)*.21;
   const ready=quiet*(.40-bated);
-  body.rotation.x+=ready*.24+cup*.12-push*.26;
-  body.rotation.z+=ready*.13-hurt*.16;
-  groups.head.rotation.y+=eyeTurn*(.59+quiet*.32)*(1-push*.26);
-  groups.head.rotation.x-=quiet*.16+cup*.10-push*.10-hurt*.22;
+  body.rotation.x+=ready*.24+cup*.12-push*.26+shield*.26-settle*.14;
+  body.rotation.z+=ready*.13-hurt*.16+shield*.11-settle*.06;
+  body.position.y-=shield*.21+settle*.059;
+  groups.head.rotation.y+=eyeTurn*(.59+quiet*.32)*(1-push*.26)-read*.38-shield*.23;
+  groups.head.rotation.x-=quiet*.16+cup*.10-push*.10-hurt*.22+shield*.27-settle*.26;
   for(const [i,arm] of groups.arms.entries()){
     if(cup+push>.012)continue;
     const side=i?1:-1;
-    arm.rotation.x+=ready*(i?.66:1.25)-hurt*.40+brace*.23;
-    arm.rotation.z+=side*(ready*.40-hurt*.17);
+    arm.rotation.x+=ready*(i?.66:1.25)-hurt*.40+brace*.23+shield*(i?.81:1.54)-settle*.30;
+    arm.rotation.z+=side*(ready*.40-hurt*.17-shield*.38+settle*.26);
+    arm.rotation.y-=side*shield*.24;
   }
-  return {focus:anticipation,sight:eyeTurn};
+  return {focus:anticipation,sight:eyeTurn-read*.53-shield*.32,shield};
 }
 
 export function dewCameraBeat(pose,hostile) {
   const {element,age}=pose;
   const envelope=(rise,crest,hold,end)=>smooth(rise,crest,age)*(1-smooth(hold,end,age));
   if(element==="water"&&!hostile) {
-    return [envelope(.025,.196,.235,.395),envelope(.291,.464,.565,.947)];
+    return [envelope(.025,.196,.235,.395)*1.25,envelope(.291,.464,.565,.947)*1.16];
   }
   if(element==="sporeGust"&&hostile) {
-    return [-envelope(.045,.275,.329,.543),-envelope(.42,.59,.676,1.06)];
+    return [-envelope(.045,.275,.329,.543)*1.20,-envelope(.42,.59,.676,1.06)*1.13];
   }
   return [0,0];
 }

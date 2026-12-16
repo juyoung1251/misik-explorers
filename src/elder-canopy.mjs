@@ -53,8 +53,8 @@ function closeSeam(normal,rows,sectors){
 function capSection(under){
   const rows=under?36:48,segments=capSegments,columns=segments+1;
   const base=[],uv=[],colors=[],indices=[],bellow=[],bend=[];
-  const plum=new T.Color("#4b2c62"),purple=new T.Color("#805192"),lilac=new T.Color("#c996c7"),
-    blushed=new T.Color("#dbb3b0"),brimShade=new T.Color("#8e5d8d"),wheat=new T.Color("#aa7a55"),ivory=new T.Color("#e7cba4"),
+  const plum=new T.Color("#54326e"),purple=new T.Color("#8a539d"),lilac=new T.Color("#c79dd7"),
+    blushed=new T.Color("#dfb6c2"),brimShade=new T.Color("#915a9c"),wheat=new T.Color("#ac7956"),ivory=new T.Color("#ebd0b0"),
     fern=new T.Color("#47603a"),moss=new T.Color("#9eaa5e"),tone=new T.Color(),sprigs=new T.Color();
   for(let row=0;row<=rows;row++){
     const t=row/rows,lip=!under&&row>rows-7;
@@ -146,6 +146,46 @@ function mossTufts(){
           const n=start+k*2;
           indices.push(n,n+2,n+1,n+1,n+2,n+3);
         }
+      }
+    }
+  }
+  for(const [r,a,height,bearing] of [[.81,-1.01,.22,-1.77],[.82,-1.36,.17,-2.45],[.89,.52,.19,.28],
+    [.76,.68,.16,.62],[.61,1.32,.23,2.29],[.82,1.52,.15,2.01],[.52,-.96,.16,-.79],[.31,.28,.16,-.08],
+    [.82,-.57,.18,-1.18],[.90,-.54,.16,-.94]]){
+    const [x,y,z]=capProfile(r,a,false),[flare,shock]=capMotion(r,a);
+    const forwardX=Math.cos(bearing),forwardZ=Math.sin(bearing);
+    const frond=(t,lift,sideOffset,centerColor,wingColor)=>{
+      const start=positions.length/3,arc=t*t*height*.72;
+      const cx=x+forwardX*arc,cz=z+forwardZ*arc;
+      const cy=y+Math.sin(t*1.38)*height;
+      for(const [out,along,rise,color] of [[0,0,0,centerColor],
+        [sideOffset*.56,-height*.054,lift*.29,wingColor],
+        [sideOffset,height*.072,lift,centerColor],
+        [sideOffset*.51,height*.14,lift*.35,wingColor]]){
+        positions.push(cx+forwardZ*out+forwardX*along,cy+rise,cz-forwardX*out+forwardZ*along);
+        colors.push(color.r,color.g,color.b);
+        bellow.push(...flare);bend.push(...shock);
+      }
+      indices.push(start,start+1,start+2,start,start+2,start+3);
+    };
+    for(let j=0;j<10;j++){
+      const t=.12+j*.089,span=height*Math.sin(t*PI)**.82*.32;
+      for(const side of [-1,1]){
+        tone.copy(olive).lerp(newLeaf,t*.57+.11);
+        frond(t,height*.14,span*side,tone,j%2?olive:pine);
+      }
+    }
+    const start=positions.length/3;
+    for(let j=0;j<=10;j++){
+      const t=j*.10,arc=t*t*height*.72,width=.0048*(1-t*.86);
+      for(const side of [-1,1]){
+        positions.push(x+forwardX*arc+forwardZ*width*side,y+Math.sin(t*1.38)*height,z+forwardZ*arc-forwardX*width*side);
+        colors.push(olive.r,olive.g,olive.b);
+        bellow.push(...flare);bend.push(...shock);
+      }
+      if(j<10){
+        const i=start+j*2;
+        indices.push(i,i+1,i+2,i+1,i+3,i+2);
       }
     }
   }
