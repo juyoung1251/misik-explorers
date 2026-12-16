@@ -2,6 +2,7 @@ import * as T from "three";
 import { PI, TAU, clamp, blend, seeded, smooth } from "./visual.mjs";
 import { leafCuts } from "./leaf-cuts.mjs";
 import { WATER_RELEASE, waterStrike } from "./water-strike.mjs";
+import { forgeImpact } from "./forge-impact.mjs";
 
 const styles={
   water: { contact:.46, duration:1.20, tint:"#6ae9ff", core:"#dcfcff", rim:"#278ae7", weight:1.0 },
@@ -95,6 +96,7 @@ export function combatPose(fx,time,still) {
     brace:beat(age,.41,.88)
   }:null;
   const landing=spring?beat(age,SPRING_PLANT-.012,.635):ember||forge?beat(age,style.contact-.028,style.contact+.22):0;
+  const forgePlant=forge?smooth(.455,style.contact-.002,age)*(1-smooth(style.contact+.065,.783,age)):0;
   const advance=forge?smooth(.32,style.contact,age)*(1-smooth(.68,1.29,age)):
     tide?smooth(.28,.48,age)*(1-smooth(.57,1.18,age)):
     spring?smooth(.188,SPRING_PLANT,age)*(1-smooth(.568,1.19,age)):
@@ -111,7 +113,7 @@ export function combatPose(fx,time,still) {
     recover:beat(age,style.contact+.12,style.duration),twist:element==="double"?firstCut*motion.twist-secondCut*.81:surge*motion.twist,
     camera:self?0:.19*aim+.44*followThrough+contact*.45*power,contact,
     orbit:self?0:motion.orbit*(aim-.67*followThrough),bank:self?0:(contact-second*.45)*motion.orbit,
-    look:self?0:followThrough*.61+contact*.26,firstCut,secondCut,cutRecoil,lateral,landing,otterWater
+    look:self?0:followThrough*.61+contact*.26,firstCut,secondCut,cutRecoil,lateral,landing,otterWater,forgePlant
   };
 }
 
@@ -564,61 +566,6 @@ function tideCrest(parent) {
   }};
 }
 
-function forgeDebris(parent) {
-  const cap=46,dustCount=22;
-  const sparkMaterial=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
-  const sparks=new T.InstancedMesh(new T.CylinderGeometry(.004,.015,.28,6),sparkMaterial,cap);
-  sparks.frustumCulled=false;sparks.visible=false;sparks.instanceMatrix.setUsage(T.DynamicDrawUsage);sparks.renderOrder=6;
-  const ashGeo=new T.BufferGeometry(),position=new T.Float32BufferAttribute(new Float32Array(dustCount*3),3);
-  const dim=new T.Float32BufferAttribute(new Float32Array(dustCount),1);
-  ashGeo.setAttribute("position",position);ashGeo.setAttribute("dim",dim);
-  const ash=new T.Points(ashGeo,new T.ShaderMaterial({transparent:true,depthWrite:false,
-    vertexShader:`attribute float dim;varying float opacity;
-      void main(){vec4 p=modelViewMatrix*vec4(position,1.);opacity=dim;gl_PointSize=7.+max(0.,(160.-dim*200.)/max(.6,-p.z));gl_Position=projectionMatrix*p;}`,
-    fragmentShader:`varying float opacity;
-      void main(){vec2 uv=gl_PointCoord-.5;float r=length(uv);
-        float cloud=1.-smoothstep(.08,.5,r+.028*sin(uv.x*24.)*sin(uv.y*22.));
-        gl_FragColor=vec4(.64,.41,.27,opacity*cloud);}` }));
-  ash.frustumCulled=false;ash.visible=false;ash.renderOrder=5;
-  parent.add(ash,sparks);
-  const random=seeded(27533),pattern=Array.from({length:cap},()=>[random(),random(),random()]);
-  const transform=new T.Object3D(),speed=new T.Vector3(),up=new T.Vector3(0,1,0);
-  const hot=new T.Color("#ffd195"),smolder=new T.Color("#d26732"),tone=new T.Color();
-  return {
-    clear(){ash.visible=sparks.visible=false;},
-    draw([x,y,z],after,dx,dz,light){
-      if(after<0||after>.68)return;
-      const count=light?15:cap;
-      let visible=0;
-      for(let i=0;i<count;i++) {
-        const [u,v,w]=pattern[i],t=after-u*.049,a=i*2.399;
-        if(t<0||t>.36+w*.23)continue;
-        const f=.55+v*2.8,vx=Math.cos(a)*f+dx*.66,vz=Math.sin(a)*f+dz*.66,vy=.70+w*2.08;
-        const py=y+.045+vy*t-4.6*t*t;
-        if(py<y+.015)continue;
-        transform.position.set(x+vx*t,py,z+vz*t);
-        transform.quaternion.setFromUnitVectors(up,speed.set(vx,vy-9.2*t,vz).normalize());
-        transform.scale.setScalar((.41+v*.53)*(1-smooth(.25,.56,t)));
-        transform.updateMatrix();
-        sparks.setMatrixAt(visible,transform.matrix);
-        sparks.setColorAt(visible,tone.copy(hot).lerp(smolder,smooth(.09,.43,t)));
-        visible++;
-      }
-      sparks.count=visible;sparks.visible=visible>0;
-      sparks.instanceMatrix.needsUpdate=true;
-      if(sparks.instanceColor)sparks.instanceColor.needsUpdate=true;
-      sparkMaterial.opacity=1-smooth(.23,.64,after);
-      if(light)return;
-      for(let i=0;i<dustCount;i++) {
-        const a=i*2.4,[u,v,w]=pattern[i],t=Math.max(0,after-u*.08),radius=t*(.6+2.1*w);
-        position.setXYZ(i,x+Math.cos(a)*radius+dx*t*.46,y+.07+v*t*.91,z+Math.sin(a)*radius+dz*t*.46);
-        dim.setX(i,smooth(0,.11,t)*(1-smooth(.16,.58,t))*(.085+v*.056));
-      }
-      ash.visible=true;position.needsUpdate=dim.needsUpdate=true;
-    }
-  };
-}
-
 function sporeFlight(parent) {
   const count=64,random=seeded(672243);
   const seeds=Array.from({length:count},()=>[random(),random(),random()]);
@@ -780,7 +727,7 @@ export function battleSpectacle(parent) {
   const fragments=elementalPieces(parent);
   const blossoms=flowerSquall(parent);
   const brokenWard=wardSplinters(parent);
-  const ironDust=forgeDebris(parent);
+  const forge=forgeImpact(parent);
   const floor=Array.from({length:3},()=>{
     const disk=new T.Mesh(new T.PlaneGeometry(1,1),circleMaterial());
     disk.rotation.x=-PI/2;disk.visible=false;disk.renderOrder=5;
@@ -794,7 +741,7 @@ export function battleSpectacle(parent) {
   const tower=new T.PointLight("#ffffff",0,7,1.8);
   parent.add(tower);
   const color=new T.Color(),core=new T.Color(),rim=new T.Color(),aim=new T.Vector3();
-  let lastGroundStrike,groundCenter,lastTide,waveOrigin,springStage="";
+  let lastGroundStrike,groundCenter,strikeSites,lastTide,waveOrigin,springStage="";
   function clear(){
     for(const arrow of arrows)arrow.mesh.visible=false;
     for(const surface of floor)surface.visible=false;
@@ -806,12 +753,12 @@ export function battleSpectacle(parent) {
     fragments.clear();
     blossoms.clear();
     brokenWard.clear();
-    ironDust.clear();
+    forge.clear();
     springStage="";
     tower.intensity=0;
   }
 
-  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light,wardRadius,contactAnchored,sockets,strikeGround}) {
+  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light,wardRadius,contactAnchored,sockets,strikeGround,terrain}) {
     clear();
     if(!pose.live||!fx)return;
     const {age,element,charge,contact}=pose;
@@ -858,10 +805,14 @@ export function battleSpectacle(parent) {
     const first=style.contact,after=age-first, follow=style.follow??first;
     if(leaves&&!still)cuts.draw(fx,age,first,follow,source,[ex,ey,ez],targetFloor,sockets,light);
     if(spore&&!still)spores.draw(age,first,sockets,source,[ex,ey,ez],perpendicularX,perpendicularZ,targetFloor,light);
-    if(groundStrike&&lastGroundStrike!==fx){lastGroundStrike=fx;groundCenter=null;}
+    if(groundStrike&&lastGroundStrike!==fx){lastGroundStrike=fx;groundCenter=strikeSites=null;}
     const groundAfter=age-(spring?SPRING_PLANT:first);
     if(groundStrike&&groundAfter>=0&&!groundCenter)groundCenter=strikeGround??[ex,targetFloor+.040,ez];
-    if(slam&&groundCenter&&!still)ironDust.draw(groundCenter,after,-perpendicularZ,perpendicularX,light);
+    if(slam&&!still){
+      if(after>=0&&!strikeSites)strikeSites=sockets?.length===2?sockets.map(([x,,z])=>
+        [x,terrain?terrain(x,z)+.069:groundCenter[1],z]):[groundCenter];
+      forge.draw(after,strikeSites??[],-perpendicularZ,perpendicularX,light,terrain);
+    }
     if(spring&&!still){
       springStage=age<SPRING_PLANT?"gather":age<first?"surge":after<.41?"contact":"";
       if(groundCenter){
@@ -960,7 +911,7 @@ export function battleSpectacle(parent) {
       const lag=(element==="double"&&i===2?follow-first:0)+i*.065;
       const progress=clamp((after-lag)/(.54+i*.05),0,1);
       const ring=floor[i];
-      ring.visible=element!=="miss"&&(after>lag&&progress<1||i===0&&charge>.12&&!still);
+      ring.visible=element!=="miss"&&(!slam||still||after<0)&&(after>lag&&progress<1||i===0&&charge>.12&&!still);
       if(!ring.visible)continue;
       const charging=after<0;
       const width=charging?1.03+charge*.76:.76+progress*(tide?4.16:liquid?3.28:groundStrike?4.91:2.95);
@@ -1017,10 +968,11 @@ export function battleSpectacle(parent) {
       tower.position.copy(aim);
       tower.color.copy(color);
       tower.intensity=liquid?peak*(light?3:6)+charge*7:tide||spring||spore||leaves?peak*(light?5:11)+charge*8:
-        peak*(light?20:lantern?30:flameWake?42:slam?38:74)+charge*(light?9:26);
+        peak*(light?20:lantern?30:flameWake?42:slam?18:74)+charge*(light?9:26);
     }
   }
   return {draw,clear,get waterGathering(){return gathering.visible;},
     get waterCast(){return water.report;},get sporeGust(){return spores.report;},
-    get leafCuts(){return cuts.report;},get springStep(){return {stage:springStage,wave:breaker.mesh.visible&&springStage!==""};}};
+    get forgeImpact(){return forge.report;},get leafCuts(){return cuts.report;},
+    get springStep(){return {stage:springStage,wave:breaker.mesh.visible&&springStage!==""};}};
 }

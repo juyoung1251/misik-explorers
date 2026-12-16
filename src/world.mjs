@@ -10,6 +10,7 @@ import { encounterVisuals } from "./encounter-visuals.mjs";
 import { moonArena } from "./moon-arena.mjs";
 import { sceneFinish } from "./scene-finish.mjs";
 import { dewLightFrame } from "./dew-light.mjs";
+import { forgeMistTexture } from "./forge-court.mjs";
 
 export { impactDelay, followImpactDelay } from "./battle-visuals.mjs";
 
@@ -32,7 +33,7 @@ function explorerGesture(pose,hostile,amount) {
   return {cue:prepare,send,element,first:firstCut,second:secondCut,returning:recover};
 }
 const guardianScenes={
-  forge:{distance:8.18,rise:2.89,aim:1.51,lens:36.5,size:1.64,center:.76,ward:1.97,light:"#ffae68"},
+  forge:{distance:7.76,rise:2.71,aim:1.40,lens:36.5,size:1.75,center:.76,ward:1.97,light:"#ffae68"},
   pier:{distance:8.00,rise:2.80,aim:1.40,lens:36,size:1.62,center:.72,ward:1.99,light:"#ace9eb"},
   market:{distance:8.51,rise:2.99,aim:1.77,lens:36.8,size:1.55,center:.81,ward:2.14,light:"#e9a58c"},
   valley:{distance:8.92,rise:2.92,aim:1.65,lens:37,size:1.56,center:1.06,ward:2.06,light:"#9fd9c6"},
@@ -169,7 +170,6 @@ export function createScene(canvas, worldData) {
   const ward=guardWard(ambientParticles);
   scene.add(ambientParticles,dust);
   const dustMat=new T.MeshBasicMaterial({color:"#ffdab0",transparent:true,opacity:.64,depthWrite:false,toneMapped:false});
-  const mistMat=new T.MeshBasicMaterial({color:"#dff1e4",transparent:true,opacity:.21,depthWrite:false});
   const pinMat=new T.MeshBasicMaterial({color:"#f1d196",toneMapped:false});
   const arenaGold=new T.MeshStandardMaterial({color:"#c2a478",roughness:.43,metalness:.52});
   const arenaCore=new T.MeshStandardMaterial({color:"#52635f",roughness:.6});
@@ -289,7 +289,11 @@ export function createScene(canvas, worldData) {
     battleKey=""; closingPhase=""; doorMeshes=[]; duelDecks=[]; duelTokens=[]; footprints=[]; steps=[]; view=look=null;
     pondImpact=null;
     portraitKey.intensity=portraitRim.intensity=0;
-    while(dust.children.length) dust.remove(dust.children[0]);
+    while(dust.children.length) {
+      const mote=dust.children[0];
+      if(mote.userData.material)mote.material.dispose();
+      dust.remove(mote);
+    }
     staticRoot=joint(scene);
     arenaRoot=joint(scene);
     arenaRoot.visible=false;
@@ -327,7 +331,12 @@ export function createScene(canvas, worldData) {
     clocks=[...environment.waterClocks,...(arenaEnvironment?.waterClocks??[])];
     markers=makeMarkers(staticRoot);
     for(let i=0;i<32;i++) put(dust,"jewel",0,0,0,.06,.09,.052,dustMat,{cast:false,receive:false});
-    for(let i=0;i<18;i++) put(dust,"orb",0,0,0,.45,.55,.34,mistMat,{cast:false,receive:false}).visible=false;
+    if(field.id==="forge")for(let i=0;i<18;i++){
+      const material=new T.SpriteMaterial({map:forgeMistTexture(),color:"#ffe8d1",transparent:true,depthWrite:false,opacity:0});
+      const puff=new T.Sprite(material);
+      puff.visible=false;puff.userData.material=true;
+      dust.add(puff);
+    }
     horizon.color.set(art.horizon);
     horizon.density=1/art.fog;
     amb.color.set(art.shade); amb.groundColor.set(field.id==="castle"?"#847667":field.id==="forest"?"#8c8259":"#6c7c62");amb.intensity=art.ambient;
@@ -396,15 +405,18 @@ export function createScene(canvas, worldData) {
         mote.scale.setScalar(.033+(i%4)*.014);
       }
     }
-    const activeVent=field.id==="forge"&&frame.steamActive;
-    for(let i=0;i<18;i++) {
+    const activeVent=field.id==="forge"&&frame.steamActive&&!frame.battle;
+    for(let i=0;i<dust.children.length-32;i++) {
       const puff=dust.children[i+32];
-      puff.visible=Boolean(activeVent&&!inArena);
+      puff.visible=Boolean(activeVent);
       if(!puff.visible)continue;
       const a=(t*.49+i*.118)%1;
       const vent=field.steam[i%2];
-      puff.position.set(vent.x+(i%9-4)*.46+Math.sin(a*4+i)*.15,.21+a*2.3,vent.z+Math.cos(i+a*3)*.21);
-      puff.scale.set(.25+a*.68,.26+a*.76,.24+a*.62);
+      const x=vent.x+(i%9-4)*.46+Math.sin(a*4+i)*.17,z=vent.z+Math.cos(i+a*3)*.23;
+      puff.position.set(x,fieldHeight(x,z)+.21+a*2.3,z);
+      puff.scale.set(.45+a*1.12,.48+a*1.32,1);
+      puff.material.rotation=Math.sin(i*.39+a*2)*.32;
+      puff.material.opacity=smooth(0,.15,a)*(1-smooth(.59,1,a))*.45;
     }
   }
 
@@ -630,7 +642,8 @@ export function createScene(canvas, worldData) {
     const enemyScale=blend(.84,theater?.size??(observatory?1.59:forest?1.59:f.castle?1.50:f.guardian?1.40:1.20),settle);
     const animation={time:frame.time,dt:frame.dt,still:frame.still};
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element,
-      firstCut:pose.firstCut,secondCut:pose.secondCut,landing:pose.landing,otterWater:pose.otterWater};
+      firstCut:pose.firstCut,secondCut:pose.secondCut,landing:pose.landing,otterWater:pose.otterWater,
+      forgePlant:pose.forgePlant,terrain:forge?fieldHeight:undefined};
     const receiving={hurt:pose.hurt,flinch:pose.flinch,counterweight:pose.counterweight,cutRecoil:pose.cutRecoil};
     const otter=frame.friend.key==="current";
     const defaultTurn=forest?(otter?-2.30:-1.88):otter&&theater?-1.60:-1.14;
@@ -965,7 +978,7 @@ export function createScene(canvas, worldData) {
       if(!duel.stance)moonCourt.clear();
       if(duel.attempt||duel.joined||royalAttack)spectacle.clear();
       else spectacle.draw(frame.fx,duel.pose,waterStart??(hostile?B:A),waterEnd??(hostile?A:B),hostile?footB:footA,hostile?footA:footB,camera,
-        {still:frame.still,light,wardRadius,contactAnchored:Boolean(waterEnd),sockets,strikeGround});
+        {still:frame.still,light,wardRadius,contactAnchored:Boolean(waterEnd),sockets,strikeGround,terrain:duel.forge?fieldHeight:undefined});
       camera.updateMatrixWorld();
       const actorDepth=-projected.set(...A).applyMatrix4(camera.matrixWorldInverse).z;
       const rivalDepth=-projected.set(...B).applyMatrix4(camera.matrixWorldInverse).z;
@@ -1004,7 +1017,8 @@ export function createScene(canvas, worldData) {
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
-      waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,sporeGust:spectacle.sporeGust,leafCuts:spectacle.leafCuts,
+      waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,sporeGust:spectacle.sporeGust,
+      forgeImpact:spectacle.forgeImpact,leafCuts:spectacle.leafCuts,
       springStep:spectacle.springStep,forestGround:environment?.floor?.report,forestCanopy:environment?.canopy?.report,gorge:environment?.gorge?.report,
       market:environment?.market,frameTime:avgInterval};}
   };

@@ -1,31 +1,60 @@
 import * as T from "three";
-import { PI, TAU, batches, joint, mat, seeded } from "./visual.mjs";
+import { PI, TAU, batches, joint, mat, seeded, smooth } from "./visual.mjs";
 
 const slate=["#685754","#78615a","#816b61","#665659","#93796a"];
 const brick=["#644249","#79504a","#86594b","#936350"];
 
+let mistTexture;
+export function forgeMistTexture() {
+  if(mistTexture)return mistTexture;
+  const canvas=document.createElement("canvas"),side=128;
+  canvas.width=canvas.height=side;
+  const drawing=canvas.getContext("2d"),random=seeded(91703);
+  for(let i=0;i<31;i++){
+    const a=random()*TAU,spread=25*Math.sqrt(random()),radius=13+random()*21;
+    const x=side*.50+Math.cos(a)*spread,y=side*.51+Math.sin(a)*spread*.86;
+    const wisp=drawing.createRadialGradient(x,y,1,x,y,radius);
+    wisp.addColorStop(0,"rgba(254,250,246,.29)");wisp.addColorStop(.51,"rgba(252,246,238,.17)");
+    wisp.addColorStop(.80,"rgba(243,233,225,.045)");wisp.addColorStop(1,"rgba(235,223,221,0)");
+    drawing.fillStyle=wisp;drawing.fillRect(x-radius,y-radius,radius*2,radius*2);
+  }
+  mistTexture=new T.CanvasTexture(canvas);
+  mistTexture.colorSpace=T.SRGBColorSpace;
+  return mistTexture;
+}
+
 function flagstones(court,height,cx,cz,rand,add) {
   const points=[],colors=[],uv=[],index=[];
-  const tone=new T.Color(),dark=new T.Color();
+  const tone=new T.Color(),dark=new T.Color(),edge=new T.Color();
   for(let row=0;row<12;row++)for(let col=0;col<13;col++) {
     const x=cx+(col-6+(row%2?.50:0))*.91,z=cz+(row-5.4)*.89;
     const r=Math.hypot((x-cx)*.81,(z-cz)*.91);
     if(r>4.3+rand()*.74)continue;
     const start=points.length/3,y=height(x,z);
-    const corners=[[-.434,-.415],[-.432,.423],[.435,.428],[.433,-.421]].map(([u,v])=>[u+(rand()-.5)*.039,v+(rand()-.5)*.036]);
+    const corners=[[-.434,-.415],[-.432,.423],[.435,.428],[.433,-.421]].map(([u,v])=>[u+(rand()-.5)*.065,v+(rand()-.5)*.059]);
+    const sides=corners.flatMap((corner,i)=>{
+      const next=corners[(i+1)%4],previous=corners[(i+3)%4],cut=.084+rand()*.13;
+      return [previous,next].map(point=>corner.map((v,j)=>v+(point[j]-v)*cut));
+    });
     tone.set(slate[(rand()*slate.length)|0]).multiplyScalar(.87+rand()*.25);
-    dark.copy(tone).multiplyScalar(.66);
-    for(let level=0;level<2;level++)for(const [u,v] of corners) {
-      const width=level?.90:1,px=x+u*width,pz=z+v*width;
-      points.push(px,height(px,pz)+(level?.064:.011),pz);
-      uv.push(px*.91,pz*.91);
-      const color=level?tone:dark;
-      colors.push(color.r,color.g,color.b);
+    dark.copy(tone).multiplyScalar(.61);
+    const layers=[[1,.007],[1,.038],[.90,.064]];
+    for(const [width,y] of layers)for(const [u,v] of sides) {
+      const px=x+u*width,pz=z+v*width;
+      points.push(px,height(px,pz)+y,pz);
+      uv.push(px*.85,pz*.85);
+      edge.copy(y<.02?dark:tone).multiplyScalar(.92+rand()*.13);
+      colors.push(edge.r,edge.g,edge.b);
     }
-    index.push(start+4,start+5,start+6,start+4,start+6,start+7);
-    for(let i=0;i<4;i++) {
-      const a=start+i,b=start+(i+1)%4;
-      index.push(a,b,b+4,a,b+4,a+4);
+    const ring=sides.length,center=points.length/3;
+    points.push(x,height(x,z)+.068,z);colors.push(tone.r,tone.g,tone.b);uv.push(x*.85,z*.85);
+    for(let i=0;i<ring;i++){
+      const k=(i+1)%ring;
+      index.push(center,start+ring*2+i,start+ring*2+k);
+      for(let j=0;j<2;j++){
+        const a=start+ring*j+i,b=start+ring*j+k;
+        index.push(a,b,b+ring,a,b+ring,a+ring);
+      }
     }
     if(rand()<.26)add("pebble",x+(rand()-.5)*.57,y+.021,z+(rand()-.5)*.64,.058,.066,.082,"#9c7456",{finish:"stone",shadow:false});
   }
@@ -34,6 +63,20 @@ function flagstones(court,height,cx,cz,rand,add) {
   geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
   geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geometry.setIndex(index);geometry.computeVertexNormals();
   const material=mat("#eee1d2","stone").clone();material.vertexColors=true;
+  material.customProgramCacheKey=()=>"soot-stained-flagstones";
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader="varying vec2 pavingPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\npavingPoint=uv;");
+    shader.fragmentShader="varying vec2 pavingPoint;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+      #include <color_fragment>
+      vec2 q=pavingPoint;
+      float marble=sin(q.x*21.+sin(q.y*13.))*.5+cos(q.y*29.-q.x*8.)*.5;
+      float chisel=pow(.5+.5*sin(q.y*201.+q.x*49.+sin(q.x*71.)*.72),11.);
+      float grit=sin(q.x*247.+q.y*73.)*cos(q.y*282.-q.x*147.);
+      float soft=1.-smoothstep(.44,2.55,length(fwidth(q))*250.);
+      diffuseColor.rgb*=.95+marble*.082+chisel*.096*soft+grit*.064*soft;
+    `);
+  };
   const paving=new T.Mesh(geometry,material);paving.receiveShadow=true;paving.userData={geometry:true,material:true};court.add(paving);
 }
 
@@ -67,15 +110,25 @@ export function forgeCourt(root,height,center) {
     }
   }
 
-  const origins=[];
+  const origins=[],smoke=[];
   for(const [offset,depth,size] of [[.63,-7.53,1.23],[4.61,-8.18,.79],[-3.22,-7.88,.83]]) {
     const x=cx+offset,z=cz+depth,y=height(x,z),face=z+.79*size;
     const block=(px,py,pz,w,h,d,tint,options)=>add("box",x+px*size,y+py*size,z+pz*size,w*size,h*size,d*size,tint,options??{finish:"stone"});
     block(0,.20,-.03,2.90,.41,2.22,"#735953");
     block(0,.74,-.83,2.56,1.55,.63,"#69474a");
     block(0,2.17,-.26,2.58,.49,1.78,"#724c47");
-    block(.34,2.99,-.46,.90,1.71,.90,"#866058");
+    block(.34,2.99,-.46,.87,1.71,.87,"#584449");
+    for(let i=0;i<7;i++){
+      const by=2.275+i*.225,brickline=i%2?.12:-.12;
+      block(.31+brickline,by,.011,.66,.205,.17,brick[(i+2)%4]);
+      block(.34-brickline,by,-.929,.78,.206,.13,brick[(i+1)%4]);
+      for(const side of [-1,1]){
+        block(.34+side*.446,by,-.47+brickline,.13,.208,.77,brick[(i+side+4)%4]);
+        block(side*.974,1.15+i*.127,.809,.165,.117,.158,brick[(i+2)%4]);
+      }
+    }
     block(.34,3.91,-.46,1.10,.22,1.09,"#423b42");
+    block(.34,4.014,-.46,1.14,.068,1.16,"#6a5650");
     for(const direction of [-1,1])for(let n=0;n<3;n++) {
       block(direction*1.03,.39+n*.46,.19,.57,.45,1.82,brick[(n+1)%4]);
     }
@@ -95,6 +148,13 @@ export function forgeCourt(root,height,center) {
     const light=new T.PointLight("#ff8740",16*size,6.7*size,1.6);
     light.position.set(x,y+.87*size,face+.28);court.add(light);
     origins.push({x,y:y+.77*size,z:face+.08,light,size});
+    for(let j=0;j<7;j++){
+      const material=new T.SpriteMaterial({map:forgeMistTexture(),color:j<2?"#685654":"#978080",
+        transparent:true,depthWrite:false,opacity:0});
+      const plume=new T.Sprite(material);
+      plume.userData.material=true;court.add(plume);
+      smoke.push({plume,x:x+.34*size,y:y+4.08*size,z:z-.46*size,shift:(j/7+origins.length*.19)%1,size});
+    }
   }
 
   for(const side of [-1,1]) {
@@ -124,6 +184,14 @@ export function forgeCourt(root,height,center) {
     motes.visible=quality!=="light";
     const t=time.value;
     for(const [i,fire] of origins.entries())fire.light.intensity=(14+2.5*Math.sin(t*6.7+i)+1.4*Math.sin(t*14.2+i*3))*fire.size;
+    for(const [i,{plume,x,y,z,shift,size}] of smoke.entries()){
+      const life=(t*.26+shift)%1;
+      plume.visible=quality!=="light"||i%2===0;
+      plume.position.set(x+life**1.9*1.82+Math.sin(life*6+i*.53)*life*.25,y+size*life*2.7,z-life*.61);
+      plume.scale.set((.49+life*1.83)*size,(.58+life*1.64)*size,1);
+      plume.material.rotation=life*.73+shift;
+      plume.material.opacity=(.34+shift*.16)*smooth(0,.13,life)*(1-smooth(.46,1,life));
+    }
     if(!motes.visible)return;
     for(let i=0;i<count;i++) {
       const a=i*2.399,fire=origins[i%origins.length],life=(t*(.37+(i%7)*.045)+i*.371)%1;

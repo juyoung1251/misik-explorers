@@ -1,7 +1,8 @@
 import * as T from "three";
 import { PI, blend, clamp, put, joint, tube, contact, smooth } from "./visual.mjs";
 import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn, sculptSprig, sculptSpore } from "./character-craft.mjs";
-import { forgeGuardian, marketGuardian, hornGuardian, gardenGuardian } from "./guardian-craft.mjs";
+import { marketGuardian, hornGuardian, gardenGuardian } from "./guardian-craft.mjs";
+import { forgeGuardian, plantForgeHammer } from "./forge-guardian.mjs";
 import { moonRegent } from "./moon-regent.mjs";
 
 function detail(root,shape,p,size,color,options) {
@@ -367,11 +368,16 @@ export function creature(key,spec) {
   const tailPitch=groups.tail.rotation.x;
   const faceOffset=key.charCodeAt(key.length-1)*.079;
   const moonTint=groups.moonRegent?new T.Color():null;
+  const forgeScratch=groups.forge?{
+    target:new T.Vector3(),axis:new T.Vector3(),bend:new T.Vector3(),
+    upper:new T.Vector3(),lower:new T.Vector3(),world:new T.Vector3(),
+    correction:new T.Quaternion(),identity:new T.Quaternion()
+  }:null;
   let gait=0,guardPose=0,regard=0;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,
-    entranceCrouch=0,entranceBounce=0,entranceLand=0,cutRecoil=0,otterWater=null}) {
+    entranceCrouch=0,entranceBounce=0,entranceLand=0,cutRecoil=0,otterWater=null,forgePlant=0,terrain}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -673,24 +679,42 @@ export function creature(key,spec) {
       for(const wing of groups.wings)wing.rotation.x+=alert*.24-curiosity*.19;
     } else groups.head.rotation.z=0;
     if(groups.forge) {
-      const {plates,hammers,hot}=groups.forge;
-      const open=clamp(.10+charge*.99+recover*.21-guardPose*.23-flinch*.07,0,1);
-      const idle=still?0:Math.sin(time*5.8)*.13;
-      hot.emissiveIntensity=.34+open*.66+strike*.34+idle*.33;
-      for(const {joint:plate,side} of plates) {
-        plate.position.x=side*(.206+open*.156);
-        plate.position.y=.49+open*.096;
-        plate.rotation.set(-open*.21,side*open*.14,-side*(.20+open*.62));
+      const {plates,hammers,legs,vents,eyes,coal}=groups.forge;
+      const idle=still?0:.5+.5*Math.sin(time*5.8);
+      const open=clamp(.11+charge*.93+recover*.23-guardPose*.17-flinch*.18,0,1);
+      const heat=clamp(.16+idle*.10+charge*.82+landing*.72+strike*.26-guardPose*.12,0,1);
+      coal.heat.value=heat;
+      coal.time.value=still?0:time;
+      for(const {vent,height} of vents)vent.scale.y=height*(.76+.34*open+.13*landing);
+      for(const {lens,shutter,pupil,side} of eyes){
+        const squint=Math.max(.16,1-charge*.57-flinch*.81+strike*.16+hurt*.13);
+        lens.scale.y=.050*squint;pupil.scale.y=.031*squint;
+        shutter.position.y=.034-charge*.021-flinch*.023+hurt*.016;
+        shutter.rotation.z=side*(-.11-charge*.30+hurt*.26);
+      }
+      for(const {node:plate,side} of plates) {
+        plate.position.x=side*(.210+open*.139);
+        plate.position.y=.490+open*.083;
+        plate.rotation.set(-open*.20+landing*.19,side*(open*.15-counterweight*.11),
+          -side*(.215+open*.61)-flinch*.11);
+      }
+      for(const {hip,knee,sole,side,index} of legs){
+        const foot=still?0:Math.sin(phase+index*.85+side)*gait;
+        hip.rotation.set(foot*.24+charge*(index===0?.10:-.045)-landing*(index===0?.15:.064),
+          side*(.043+foot*.125),side*(.070+charge*.14+landing*.13));
+        knee.rotation.set(-foot*.18-charge*.091+landing*.18,0,side*(-charge*.21-landing*.12));
+        sole.rotation.set(-hip.rotation.x-knee.rotation.x,side*.066,-hip.rotation.z-knee.rotation.z);
       }
       for(const {arm,hammer,side} of hammers) {
-        arm.rotation.set(.11+charge*1.11-strike*.78+recover*.15-hurt*.14,
-          side*(.11+charge*.31-strike*.32),side*(.27+charge*.18-strike*.10));
-        hammer.rotation.x=-1.24+charge*.44-strike*.74+landing*.31;
-        hammer.rotation.z=side*(charge*.22-landing*.19);
+        arm.rotation.set(.098+charge*1.25-strike*.89+recover*.16-hurt*.12,
+          side*(.086+charge*.30-strike*.31),side*(.25+charge*.20-strike*.11));
+        hammer.rotation.set(-1.24+charge*.47-strike*.67+landing*.27,side*.042*strike,
+          side*(charge*.24-landing*.19));
       }
-      body.position.y-=charge*.091+landing*.091;
-      body.rotation.x+=charge*.23-strike*.49;
-      groups.head.rotation.x+=charge*.05+landing*.14;
+      body.position.y-=charge*.078+landing*.059;
+      body.rotation.x+=charge*.25-strike*.36;
+      groups.head.rotation.x+=charge*.10+landing*.17;
+      if(forgePlant>.002&&terrain)for(const rig of hammers)plantForgeHammer(body,rig,terrain,forgePlant,forgeScratch);
     }
     if(groups.moonRegent) {
       const moon=groups.moonRegent;
