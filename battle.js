@@ -324,7 +324,7 @@ function createBattle(state, io) {
     const portrait = portraitMarkup(key, kind === "friend" ? companionLevel(state.crew[key].xp) : 1);
     return `<div class="battler ${kind}">${portrait}<div class="battler-body">
       <div class="battler-top"><strong>${html(name)}</strong><span class="level">${html(level)}</span></div>
-      <div class="meter-line"><span>HP</span><div class="meter${hit ? " meter-hit" : ""}${dual ? " meter-two" : ""}${remaining <= 25 ? " low" : ""}" role="progressbar"
+      <div class="meter-line"><span>HP</span><div class="meter${hit ? " meter-hit" : ""}${dual ? " meter-two" : ""}${displayed <= max * .25 ? " low" : ""}" role="progressbar"
         aria-label="${html(name)} 체력" aria-valuenow="${displayed}" aria-valuemin="0" aria-valuemax="${max}"
         style="--health:${remaining}%;--before:${previous/max*100}%;--between:${intermediate}%;--hit-wait:${hit?recent.wait:0}ms"><i></i></div></div>
       <small${waiting ? ` data-health-at-impact="${health}"` : ""}>${displayed} / ${max}</small></div></div>`;
@@ -398,7 +398,10 @@ function createBattle(state, io) {
     const stage = html(FIELDS[state.field].name);
     const retreatHome = ["choose", "question"].includes(b.phase)
       ? `<button type="button" class="duel-home" data-act="retreat-home" title="전투에서 물러나 마을에서 모든 동료를 회복해요">마을 회복</button>` : "";
-    const binding = state.field === "forest" ? `<div class="fieldbook-binding" aria-hidden="true"><i></i><i></i><i></i></div>` : "";
+    const page = `<div class="battle-deck">${lights}${bloomProgress}${content}</div>`;
+    const surface = state.field === "forest" ? `<section class="fieldbook" aria-label="전투 수첩">
+      ${page}<div class="fieldbook-binding" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="fieldbook-vines" aria-hidden="true"><i></i><i></i><i></i><i></i></div></section>` : page;
     const newCompanion = b.phase === "joined" ? state.crew[b.enemy] : null;
     const enemyLevel = newCompanion ? "새 동료" : trial?.name ?? stance?.name ?? (b.guardian ? "수호 생물" : "야생 생물");
     return `<div class="duel-stage">
@@ -407,7 +410,7 @@ function createBattle(state, io) {
       ${meter(state.active, `Lv. ${companionLevel(unit.xp)}`, unit.hp, companionMax(state.active,unit.xp),"friend")}
       ${meter(b.enemy,enemyLevel,newCompanion?.hp ?? b.enemyHp,newCompanion ? companionMax(b.enemy,newCompanion.xp) : b.max,"enemy")}
       </div>
-      <div class="battle-dock${stance || trial ? " castle-duel" : ""}" data-phase="${b.phase}"${stance || trial ? ` style="--stance:${(trial ?? stance).ink}"` : ""}><div class="battle-deck">${lights}${bloomProgress}${content}</div>${binding}</div>`;
+      <div class="battle-dock${stance || trial ? " castle-duel" : ""}" data-phase="${b.phase}"${stance || trial ? ` style="--stance:${(trial ?? stance).ink}"` : ""}>${surface}</div>`;
   }
 
   return { start, choose, answer, advance, potion, end, deck };

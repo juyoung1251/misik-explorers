@@ -203,6 +203,7 @@ function finishImpactHealth() {
     const max=Number(meter.getAttribute("aria-valuemax"));
     const displayed=Math.min(max,Number(health.dataset.healthAtImpact)+pending);
     meter.setAttribute("aria-valuenow",displayed);
+    meter.classList.toggle("low",displayed<=max*.25);
     health.textContent=`${displayed} / ${max}`;
     if(!pending)delete health.dataset.healthAtImpact;
     if(!motionPreference.matches) {

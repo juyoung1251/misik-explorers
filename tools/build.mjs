@@ -9,7 +9,7 @@ const version = JSON.parse(await readFile(inRoot("package.json"),"utf8")).versio
 const projectAssets = [
   "assets/castle-title.png", "assets/castle-keeper.png",
   "assets/castle-glass.js", "assets/world-3d.js", "assets/lantern-expedition.webp",
-  "assets/duel-portraits.webp", "assets/portrait-data.js"
+  "assets/duel-portraits.webp", "assets/portrait-data.js", "assets/fieldbook-font.css", "assets/fieldbook-font-OFL.txt"
 ];
 const runtime = ["style.css","exam-data.js","practice-data.js","field-data.js","castle.js","scene.js","learning.js","battle.js","interface.js","game.js"];
 
@@ -41,6 +41,8 @@ await build({
 });
 const texture=await readFile(inRoot("assets","castle-glass.png"));
 await writeFile(inRoot("assets","castle-glass.js"),"const CASTLE_GLASS_DATA = "+JSON.stringify("data:image/png;base64,"+texture.toString("base64"))+";\n");
+const fieldbookFont=await readFile(inRoot("assets","fieldbook-gowun.woff2"));
+await writeFile(inRoot("assets","fieldbook-font.css"),`@font-face{font-family:"Gowun Fieldbook";font-style:normal;font-weight:700;font-display:swap;src:url("data:font/woff2;base64,${fieldbookFont.toString("base64")}") format("woff2")}`);
 
 const entry=await readFile(inRoot("시작하기.html"),"utf8");
 for (const kind of ["offline","web"]) {
