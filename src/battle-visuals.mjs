@@ -26,6 +26,7 @@ const styles={
   miss: { contact:0, duration:.60, tint:"#8b9492", core:"#bcc2ba", rim:"#665e61", weight:0 }
 };
 const neutral={live:false,age:0,charge:0,forward:0,lift:0,strike:0,hurt:0,flinch:0,counterweight:0,recover:0,twist:0,camera:0,contact:0,orbit:0,bank:0,look:0,firstCut:0,secondCut:0,cutRecoil:0,lateral:0,landing:0};
+export const SPRING_PLANT=.442;
 
 const movements={
   water:{step:.51,rise:.14,twist:.25,withdraw:.19,orbit:.24},
@@ -76,7 +77,7 @@ export function combatPose(fx,time,still) {
   const forge=element==="forgeSlam",tide=element==="tideSweep",spring=element==="springStep",spores=element==="sporeGust";
   const charge=forge?smooth(.036,.27,age)*(1-smooth(.34,style.contact,age)):
     tide?smooth(.043,.245,age)*(1-smooth(.28,.51,age)):
-      spring?smooth(.06,.28,age)*(1-smooth(.35,.58,age)):
+      spring?smooth(.048,.24,age)*(1-smooth(.29,SPRING_PLANT,age)):
         spores?smooth(.035,.20,age)*(1-smooth(.24,.42,age)):beat(age,.001,style.contact*.73);
   const surge=(smooth(style.contact*.40,style.contact*.92,age)-smooth(style.contact+.06,style.duration-.06,age));
   const aim=smooth(.015,style.contact*.73,age)*(1-smooth(style.contact+.04,style.contact+.49,age));
@@ -87,10 +88,10 @@ export function combatPose(fx,time,still) {
     beat(age,style.follow,style.follow+.23)*1.11:0;
   const lateral=(firstCut*.54-secondCut*.58)*power;
   const ember=element==="ember";
-  const landing=ember||forge||spring?beat(age,style.contact-(spring?0:.028),style.contact+.22):0;
+  const landing=spring?beat(age,SPRING_PLANT-.012,.635):ember||forge?beat(age,style.contact-.028,style.contact+.22):0;
   const advance=forge?smooth(.32,style.contact,age)*(1-smooth(.68,1.29,age)):
     tide?smooth(.28,.48,age)*(1-smooth(.57,1.18,age)):
-    spring?smooth(.255,.59,age)*(1-smooth(.66,1.22,age)):
+    spring?smooth(.188,SPRING_PLANT,age)*(1-smooth(.568,1.19,age)):
     ember?smooth(.15,style.contact,age)*(1-smooth(style.contact+.11,style.duration-.06,age)):surge;
   const strike=forge?smooth(.36,style.contact,age)*(1-smooth(.62,1.04,age)):
     tide?smooth(.33,.47,age)*(1-smooth(.53,.99,age)):Math.max(surge*.83,secondCut*.91);
@@ -98,7 +99,7 @@ export function combatPose(fx,time,still) {
   return {
     live:true,age,element,charge,forward,
     lift:ember?beat(age,.185,style.contact+.019)*.67:
-      spring?beat(age,.145,style.contact)*.38:(self?.14:motion.rise)*surge,
+      spring?beat(age,.115,SPRING_PLANT)*.42:(self?.14:motion.rise)*surge,
     strike:self?0:strike,
     hurt:self?0:Math.max(first,second*.68)*power,flinch:self?0:flinch,counterweight:self?0:counterweight,
     recover:beat(age,style.contact+.12,style.duration),twist:element==="double"?firstCut*motion.twist-secondCut*.81:surge*motion.twist,
@@ -545,10 +546,10 @@ function tideCrest(parent) {
   }
   geometry.setAttribute("position",position);geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geometry.setIndex(index);
   const material=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,toneMapped:false,
-    uniforms:{clock:{value:0},strength:{value:0}},
+    uniforms:{clock:{value:0},strength:{value:0},spring:{value:0}},
     vertexShader:`varying vec2 uvCrest;varying vec3 viewPoint;
       void main(){uvCrest=uv;vec4 v=modelViewMatrix*vec4(position,1.);viewPoint=v.xyz;gl_Position=projectionMatrix*v;}`,
-    fragmentShader:`varying vec2 uvCrest;varying vec3 viewPoint;uniform float clock,strength;
+    fragmentShader:`varying vec2 uvCrest;varying vec3 viewPoint;uniform float clock,strength,spring;
       void main(){
         float u=uvCrest.x,v=uvCrest.y;
         vec3 n=normalize(cross(dFdx(viewPoint),dFdy(viewPoint)));
@@ -559,32 +560,35 @@ function tideCrest(parent) {
         float crest=smoothstep(.65,.88,v+ragged);
         float foam=clamp(crest*(.62+.25*current)+glint,0.,1.);
         vec3 body=mix(vec3(.018,.15,.28),vec3(.039,.45,.53),.45+current*.19+(1.-facing)*.23);
-        vec3 white=vec3(.70,.91,.93);
+        body=mix(body,vec3(.075,.42,.38),spring*.64);
+        vec3 white=mix(vec3(.70,.91,.93),vec3(.70,.99,.86),spring);
         float edge=smoothstep(0.,.23,u)*(1.-smoothstep(.77,1.,u))*smoothstep(0.,.23,v);
         gl_FragColor=vec4(mix(body,white,foam),strength*edge*(.75+.23*foam));
         #include <colorspace_fragment>
       }`
   });
   const mesh=new T.Mesh(geometry,material);mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=6;parent.add(mesh);
-  return {mesh,draw(origin,target,age,contact) {
-    const show=smooth(.315,.405,age)*(1-smooth(contact+.05,contact+.29,age));
+  return {mesh,draw(origin,target,age,contact,spring=false) {
+    const show=(spring?smooth(SPRING_PLANT,SPRING_PLANT+.044,age):smooth(.315,.405,age))*
+      (1-smooth(contact+.05,contact+(spring?.23:.29),age));
     if(show<.025)return;
-    const progress=smooth(.302,contact+.03,age),spread=.24+1.35*progress;
+    const progress=spring?smooth(SPRING_PLANT,contact,age):smooth(.302,contact+.03,age);
+    const spread=spring?.34+progress*.67:.24+1.35*progress;
     const [sx,sy,sz]=origin,[ex,ey,ez]=target;
     const length=Math.hypot(ex-sx,ez-sz)||1,dx=(ex-sx)/length,dz=(ez-sz)/length;
     const x=blend(sx,ex,progress),z=blend(sz,ez,progress),y=blend(sy,ey,progress);
     for(let i=0;i<width;i++) {
       const u=i/(width-1),side=(2*u-1)*spread;
-      const crown=Math.sin(u*PI)**.74;
+      const crown=Math.sin(u*PI)**.74*(spring?.70+.30*Math.cos((u-.23)*PI*3.19)**2:1);
       for(let j=0;j<ridge;j++) {
         const v=j/(ridge-1),curl=.49-1.11*Math.sin(v*PI*.96)+v*.19;
-        const wake=(curl-(1-crown)*.27)*(.68+progress*.46);
-        const top=Math.sin(v*PI*.72)*(.58+crown*.94)*(.36+progress*.67)+Math.sin(u*37-age*18)*.12*v*v;
+        const wake=(curl-(1-crown)*.27)*(.68+progress*.46)*(spring?.64:1);
+        const top=(Math.sin(v*PI*.72)*(.58+crown*.94)*(.36+progress*.67)+Math.sin(u*37-age*18)*.12*v*v)*(spring?.49:1);
         position.setXYZ(i*ridge+j,x+dx*wake-dz*side,y+top,z+dz*wake+dx*side);
       }
     }
     position.needsUpdate=true;mesh.visible=true;
-    material.uniforms.clock.value=age;material.uniforms.strength.value=show;
+    material.uniforms.clock.value=age;material.uniforms.strength.value=show;material.uniforms.spring.value=Number(spring);
   }};
 }
 
@@ -816,7 +820,7 @@ export function battleSpectacle(parent) {
   const tower=new T.PointLight("#ffffff",0,7,1.8);
   parent.add(tower);
   const color=new T.Color(),core=new T.Color(),rim=new T.Color(),aim=new T.Vector3();
-  let lastGroundStrike,groundCenter,lastTide,waveOrigin;
+  let lastGroundStrike,groundCenter,lastTide,waveOrigin,springStage="";
   function clear(){
     for(const arrow of arrows)arrow.mesh.visible=false;
     for(const surface of floor)surface.visible=false;
@@ -828,6 +832,7 @@ export function battleSpectacle(parent) {
     blossoms.clear();
     brokenWard.clear();
     ironDust.clear();
+    springStage="";
     tower.intensity=0;
   }
 
@@ -858,12 +863,18 @@ export function battleSpectacle(parent) {
     if(leaves&&!still)cuts.draw(fx,age,first,follow,source,[ex,ey,ez],targetFloor,sockets,light);
     if(spore&&!still)spores.draw(age,first,sockets,source,[ex,ey,ez],perpendicularX,perpendicularZ,targetFloor,light);
     if(groundStrike&&lastGroundStrike!==fx){lastGroundStrike=fx;groundCenter=null;}
-    if(groundStrike&&after>=0&&!groundCenter)groundCenter=strikeGround??[ex,targetFloor+.040,ez];
+    const groundAfter=age-(spring?SPRING_PLANT:first);
+    if(groundStrike&&groundAfter>=0&&!groundCenter)groundCenter=strikeGround??[ex,targetFloor+.040,ez];
     if(slam&&groundCenter&&!still)ironDust.draw(groundCenter,after,-perpendicularZ,perpendicularX,light);
-    if(spring&&groundCenter&&!still) {
-      const [x,y,z]=groundCenter;
-      if(!light)splash.draw(after,x,y+.18,z,-perpendicularZ,perpendicularX);
-      fragments.draw("water",age,first,source,[x,y+.19,z],y,light);
+    if(spring&&!still){
+      springStage=age<SPRING_PLANT?"gather":age<first?"surge":after<.41?"contact":"";
+      if(groundCenter){
+        breaker.draw(groundCenter,[ex,targetFloor+.07,ez],age,first,true);
+        const [x,y,z]=after<0?groundCenter:[ex,targetFloor,ez];
+        const burstClock=after<0?SPRING_PLANT:first;
+        if(!light)splash.draw(age-burstClock,x,y+.20,z,-perpendicularZ,perpendicularX);
+        fragments.draw("water",age,burstClock,source,[x,y+.27,z],y,light);
+      }
     }
     if(tide&&lastTide!==fx){lastTide=fx;waveOrigin=null;}
     if(tide&&!still) {
@@ -1056,5 +1067,5 @@ export function battleSpectacle(parent) {
     }
   }
   return {draw,clear,get waterGathering(){return gathering.visible;},get sporeGust(){return spores.report;},
-    get leafCuts(){return cuts.report;}};
+    get leafCuts(){return cuts.report;},get springStep(){return {stage:springStage,wave:breaker.mesh.visible&&springStage!==""};}};
 }

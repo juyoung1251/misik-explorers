@@ -414,8 +414,15 @@ export function creature(key,spec) {
       }
       if(spring) {
         body.rotation.x+=charge*.10-strike*.31;
-        body.position.y-=landing*.083;
-        groups.head.rotation.x+=charge*.13-strike*.24+landing*.09;
+        body.scale.y-=landing*.068;
+        body.position.y-=landing*.116;
+        groups.head.rotation.x+=charge*.18-strike*.24+landing*.14;
+      }
+      const {branches,material}=groups.riverAntlers;
+      material.emissiveIntensity=.21+(spring?charge*1.28+landing*.84+strike*.24:0);
+      for(const {twig,side} of branches){
+        twig.rotation.x=(spring?charge*.103-landing*.17:0)+flinch*.11;
+        twig.rotation.z=side*(spring?charge*.08+landing*.12:0);
       }
     }
     for(let i=0;i<groups.wings.length;i++) {

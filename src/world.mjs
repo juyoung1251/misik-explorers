@@ -5,7 +5,7 @@ import { explorer, creature, vanish } from "./actors.mjs";
 import { characterMaterialsReady } from "./character-craft.mjs";
 import { buildObservatory, COURT_FLOOR, COURT_Z } from "./observatory.mjs";
 import { buildDewForest, DEW_ENCOUNTER_Z } from "./dew-forest.mjs";
-import { battleSpectacle, combatPose, guardWard, impactDelay } from "./battle-visuals.mjs";
+import { battleSpectacle, combatPose, guardWard, impactDelay, SPRING_PLANT } from "./battle-visuals.mjs";
 import { encounterVisuals } from "./encounter-visuals.mjs";
 import { moonArena } from "./moon-arena.mjs";
 import { sceneFinish } from "./scene-finish.mjs";
@@ -35,7 +35,7 @@ const guardianScenes={
   forge:{distance:8.18,rise:2.89,aim:1.51,lens:36.5,size:1.64,center:.76,ward:1.97,light:"#ffae68"},
   pier:{distance:8.00,rise:2.80,aim:1.40,lens:36,size:1.62,center:.72,ward:1.99,light:"#ace9eb"},
   market:{distance:8.61,rise:2.94,aim:1.68,lens:36.8,size:1.52,center:.81,ward:2.14,light:"#f4ac9d"},
-  valley:{distance:8.77,rise:3.05,aim:1.66,lens:37,size:1.50,center:1.06,ward:2.06,light:"#b0e8dc"},
+  valley:{distance:8.92,rise:2.92,aim:1.65,lens:37,size:1.56,center:1.06,ward:2.06,light:"#9fd9c6"},
   garden:{distance:8.48,rise:3.12,aim:1.79,lens:34.5,size:1.59,center:.94,ward:1.93,light:"#eed5a6"},
   ridge:{distance:8.47,rise:3.10,aim:1.94,lens:41,size:1.45,center:1.06,ward:2.03,light:"#ffe2a8"},
   jangyard:{distance:8.09,rise:2.87,aim:1.58,lens:41,size:1.54,center:.89,ward:1.98,light:"#f1b694"}
@@ -778,8 +778,8 @@ export function createScene(canvas, worldData) {
       const ground=(footA+footB)*.5;
       const {forge,pier,market,valley}=isDuel;
       const wobble=frame.still?0:pose.contact*(forge?.14:.08)*Math.sin(frame.time*59);
-      desired.set(x-(forge?2.44:pier?2.69:market?2.33:valley?2.61:2.06)+wobble,ground+theater.rise+(portrait?.86:0),z+theater.distance+(portrait?2.13:0));
-      focus.set(x+(forge?.10:valley?.37:.22)+wobble,ground+theater.aim,z-(valley?1.18:pier?1.07:.65));
+      desired.set(x-(forge?2.44:pier?2.69:market?2.33:valley?1.94:2.06)+wobble,ground+theater.rise+(portrait?.86:0),z+theater.distance+(portrait?2.13:0));
+      focus.set(x+(forge?.10:valley?.16:.22)+wobble,ground+theater.aim,z-(valley?1.08:pier?1.07:.65));
     } else if(frame.battle) {
       const stage=isDuel?.castleStage??0,royal=isDuel?.stance;
       const wobble=frame.still?0:(isDuel?.pose.contact??0)*.087*Math.sin(frame.time*73);
@@ -942,6 +942,11 @@ export function createScene(canvas, worldData) {
         pondImpact=hit;
         environment.pond.contact(waterEnd??(hostile?A:B),hit.time+hit.delay/1000,Math.min(1.2,.56+hit.amount*.017));
       }
+      if(environment.gorge&&!frame.still&&hit!==pondImpact&&duel.pose.element==="springStep"&&hit?.amount>0
+        &&duel.pose.age>=SPRING_PLANT){
+        pondImpact=hit;
+        environment.gorge.contact(strikeGround??B,hit.time+SPRING_PLANT);
+      }
       const light=quality==="light"||scaleFactor<.77;
       moments.draw({...duel,light,still:frame.still});
       const royalAttack=duel.stance&&moonCourt.draw({...duel,stage:duel.castleStage,fx:hit,enemy:B,target:A,foot:footA,light,still:frame.still,time:frame.time});
@@ -982,6 +987,7 @@ export function createScene(canvas, worldData) {
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
-      waterGathering:spectacle.waterGathering,sporeGust:spectacle.sporeGust,leafCuts:spectacle.leafCuts,frameTime:avgInterval};}
+      waterGathering:spectacle.waterGathering,sporeGust:spectacle.sporeGust,leafCuts:spectacle.leafCuts,
+      springStep:spectacle.springStep,gorge:environment?.gorge?.report,frameTime:avgInterval};}
   };
 }

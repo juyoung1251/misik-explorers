@@ -431,7 +431,7 @@ export function outdoor(root,field,art) {
     for(const x of [-10.6,10.6]) lamp(add,field,art,x,-.39);
   }
   batch.flush();
-  return { waterClocks, obstacles, landmarks, update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update??flowerCourt?.update,
+  return { waterClocks, obstacles, landmarks,gorge,dispose:gorge?.dispose,update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update??flowerCourt?.update,
     get gardenBlooms(){return flowerCourt?.blooms;},get gardenCourt(){return flowerCourt?.report;} };
 }
 
