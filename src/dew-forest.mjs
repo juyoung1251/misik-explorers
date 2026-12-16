@@ -1,5 +1,5 @@
 import * as T from "three";
-import { PI, TAU, batches, joint, mat, put, seeded, smooth } from "./visual.mjs";
+import { PI, TAU, batches, joint, mat, put, seeded, smooth, windClock } from "./visual.mjs";
 import { DEW_WATER_LEVEL, dewPond } from "./dew-pond.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
 import woodlandAtlas from "../assets/dew-forest-materials.webp";
@@ -158,17 +158,22 @@ function makeGround(root,field,{soil,moss}) {
   root.add(mesh);
 }
 
-function treeTube(state,controls,radii,phase,steps=9,sides=9) {
+function treeTube(state,controls,radii,phase,steps=9,sides=9,old=false) {
   const curve=new T.CatmullRomCurve3(controls.map(p=>new T.Vector3(...p)));
   const frames=curve.computeFrenetFrames(steps,false);
   const length=curve.getLength();
   const {positions,uv,indices}=state,first=positions.length/3;
   for(let i=0;i<=steps;i++) {
     const t=i/steps, p=curve.getPointAt(t), n=frames.normals[i], b=frames.binormals[i];
-    const r=Math.max(.016,radii[1]+(radii[0]-radii[1])*Math.pow(1-t,1.32));
+    const r=Math.max(.016,radii[1]+(radii[0]-radii[1])*Math.pow(1-t,old?1.10:1.32));
+    if(state.seams){
+      const edge=first+i*(sides+1);
+      state.seams.push([edge,edge+sides]);
+    }
     for(let k=0;k<=sides;k++) {
       const a=k/sides*TAU, lobes=1+.11*Math.sin(a*3+phase+t*3)+.085*Math.cos(a*5-phase);
-      const rx=Math.cos(a)*r*lobes,ry=Math.sin(a)*r*lobes;
+      const bark=old?.065*Math.sin(a*9-t*5+phase)*Math.cos(t*14+a)+.040*Math.sin(a*15+t*11):0;
+      const rx=Math.cos(a)*r*(lobes+bark),ry=Math.sin(a)*r*(lobes+bark);
       positions.push(p.x+n.x*rx+b.x*ry,p.y+n.y*rx+b.y*ry,p.z+n.z*rx+b.z*ry);
       uv.push(k/sides*2+phase*.08,t*length*.40);
       if(i===steps||k===sides)continue;
@@ -176,6 +181,23 @@ function treeTube(state,controls,radii,phase,steps=9,sides=9) {
       indices.push(j,j+1,j+sides+1,j+1,j+sides+2,j+sides+1);
     }
   }
+}
+
+function branchMesh(state,material) {
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.Float32BufferAttribute(state.positions,3));
+  geometry.setAttribute("uv",new T.Float32BufferAttribute(state.uv,2));geometry.setIndex(state.indices);
+  geometry.computeVertexNormals();
+  if(state.seams){
+    const normals=geometry.attributes.normal,left=new T.Vector3(),right=new T.Vector3();
+    for(const [first,last] of state.seams){
+      left.fromBufferAttribute(normals,first).add(right.fromBufferAttribute(normals,last)).normalize();
+      normals.setXYZ(first,left.x,left.y,left.z);normals.setXYZ(last,left.x,left.y,left.z);
+    }
+  }
+  const mesh=new T.Mesh(geometry,material);
+  mesh.castShadow=mesh.receiveShadow=true;mesh.userData={geometry:true,material:true};
+  return mesh;
 }
 
 function bunchedLeaves() {
@@ -210,6 +232,110 @@ function instances(root,geometry,material,rows,{shadow=false,receive=true}={}) {
   render.castShadow=shadow;render.receiveShadow=receive;
   render.userData={geometry:true,material:true};
   render.computeBoundingSphere();root.add(render);
+}
+
+function shelfMushrooms(root,point) {
+  const caps=[],gills=[];
+  for(const [i,[cx,cy,cz,w,d,tilt]] of [[.58,1.91,.58,.30,.18,-.19],[.95,1.56,.48,.44,.24,-.22],
+    [.81,1.31,.59,.37,.21,-.13],[.55,1.02,.63,.26,.16,.19],[.43,.55,1.05,.31,.19,-.09],
+    [1.18,.58,.48,.42,.27,.11],[1.35,.46,.36,.27,.18,.16],[-.30,.82,.75,.24,.14,.26]].entries()){
+    const [x,y,z]=point([cx,cy,cz]);
+    caps.push([x,y,z,w,w*.70,d,.21+i*.62,.08-i*.013,tilt,i%3?"#a67fa0":"#b886a8"]);
+    gills.push([x,y-.01,z,w,w*.55,d,.21+i*.62,.08-i*.013,tilt,"#e0c29b"]);
+  }
+  const shape=rows=>new T.LatheGeometry(rows.map(([r,y])=>new T.Vector2(r,y)),25);
+  const top=shape([[0,.046],[.87,.017],[.97,.067],[1.0,.11],[.92,.175],[.68,.27],[.28,.37],[.04,.39],[0,.40]]);
+  const base=shape([[0,-.153],[.44,-.104],[.86,-.040],[.97,.012],[.96,.097],[.80,.067]]);
+  const cap=dappledMaterial(new T.MeshStandardMaterial({roughness:.67,color:"#fff5e8"}));
+  const underside=new T.MeshStandardMaterial({roughness:.88});
+  underside.defines={USE_UV:""};
+  underside.onBeforeCompile=shader=>shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+    float channels=.77+.23*cos(vUv.x*150.796+saturate(vUv.y)*1.23);
+    diffuseColor.rgb*=channels;`);
+  instances(root,top,cap,caps);
+  instances(root,base,dappledMaterial(underside),gills);
+}
+
+function oldClearingTree(root,field,x,z,{bark,moss},obstacles) {
+  const y=forestHeight(field,x,z)-.12;
+  const wood={positions:[],uv:[],indices:[],seams:[]};
+  const point=([dx,h,dz])=>[x+dx,y+h,z+dz];
+  const random=seeded(197342);
+  const limbs=[];
+  function limb(path,start,tip,phase,steps,sides){
+    limbs.push(path);
+    treeTube(wood,path.map(point),[start,tip],phase,steps,sides,true);
+  }
+  const trunk=[[-.10,-.20,.14],[.04,.44,.13],[.17,1.25,-.02],[.54,2.23,-.34],[.47,3.36,-.48],
+    [.12,4.29,-.86],[.43,5.75,-1.16],[.95,7.02,-1.48],[1.65,7.92,-1.76]];
+  limb(trunk,1.01,.065,2.36,48,33);
+  limb([[.39,2.32,-.38],[.79,2.97,-.29],[1.67,3.55,.04],[2.68,3.93,.15],[4.11,4.10,.06],
+    [5.34,4.42,-.29],[6.56,4.84,-.79],[7.23,5.36,-1.10]],.56,.047,1.84,44,27);
+  limb([[.24,3.64,-.69],[-.37,4.11,-1.46],[-.93,4.68,-2.61],[-1.62,5.49,-3.54],[-1.72,6.67,-4.34]],.31,.032,4.32,28,20);
+  limb([[1.56,3.47,-.01],[2.02,4.11,-.22],[2.91,4.58,-.92],[3.59,5.27,-1.81],[3.74,5.69,-2.22]],.234,.032,5.47,24,17);
+  limb([[3.82,4.02,.08],[4.42,4.28,.65],[5.32,4.49,1.36],[6.10,4.89,1.43]],.172,.027,3.37,18,15);
+  limb([[5.41,4.43,-.32],[6.02,4.80,-.60],[6.42,5.27,-.72]],.115,.018,.79,15,12);
+  limb([[.31,1.66,.10],[.49,1.92,.58],[.35,2.33,.86],[.18,2.48,.82]],.181,.035,.25,14,16);
+  const roots=[[-1.64,.98],[-1.32,-1.13],[-.16,1.74],[.85,1.30],[1.36,-1.79],[.95,-.72],[1.71,-.16]];
+  for(const [i,[rx,rz]] of roots.entries()){
+    const ground=([px,pz])=>forestHeight(field,x+px,z+pz)-y;
+    const mid=[rx*.61,rz*.55];
+    limb([[.08,.72,.03],[rx*.23,.43,rz*.25],[mid[0],ground(mid)+.075,mid[1]],[rx,ground([rx,rz])-.12,rz]],
+      .33+(i%3)*.042,.025,i+.52,18,16);
+  }
+  for(let i=0;i<4;i++){
+    const [ax,ay,az]=point(trunk[i]),[bx,by,bz]=point(trunk[i+1]),spread=.97-i*.09;
+    obstacles.push([(ax+bx)*.5,ay-.04,(az+bz)*.5,spread+Math.abs(ax-bx)*.5,spread+Math.abs(az-bz)*.5,by-ay+.09]);
+  }
+  const barkMaterial=forestSurface(new T.MeshStandardMaterial({color:"#f6dcba",map:bark,bumpMap:bark,bumpScale:.19,roughness:.91}),"old-tree",`
+    vec3 p=dewPosition;
+    vec2 grain=vec2(p.x*.93+p.z*.61+p.y*.18,p.y);
+    float striae=dewNoise(grain*vec2(17.0,1.24)+dewNoise(grain*vec2(4.8,.72))*.38);
+    float ridges=dewNoise(grain*vec2(7.9,1.29)+p.z*.73);
+    vec3 patina=texture2D(oldTreeMoss,grain*vec2(.77,.95)).rgb;
+    float stained=smoothstep(.47,.78,dewNoise(p.xz*4.31+p.y*vec2(1.96,-2.84)))*(1.-smoothstep(.52,2.18,p.y));
+    diffuseColor.rgb*=mix(vec3(.72,.68,.60),vec3(1.64,1.48,1.25),ridges*.57+striae*.43);
+    diffuseColor.rgb=mix(diffuseColor.rgb,patina*1.19,stained*.83);`,{oldTreeMoss:moss});
+  root.add(branchMesh(wood,barkMaterial));
+
+  const leaves=[],tufts=[];
+  const palette=["#4d6639","#5b783f","#71934d","#84a157","#b9aa68","#454f35"];
+  for(const [i,path] of limbs.slice(0,7).entries()){
+    const curve=new T.CatmullRomCurve3(path.map(p=>new T.Vector3(...point(p))));
+    for(let bunch=0;bunch<5;bunch++){
+      const p=curve.getPointAt(.40+bunch*.142);
+      const spread=.32+random()*.44;
+      for(let j=0;j<33;j++){
+        const a=j*2.399963+random()*.29,reach=spread*(.19+Math.sqrt(random())*1.63);
+        const lift=spread*(random()-.65)*.64,size=.088+random()*.246;
+        leaves.push([p.x+Math.sin(a)*reach,p.y+lift,p.z+Math.cos(a)*reach,size*1.18,size,size*1.58,
+          a+random()*.73,-.59+random()*1.19,(random()-.48)*1.16,palette[(i+j+bunch)%palette.length]]);
+      }
+    }
+  }
+  for(const [i,[rx,rz]] of roots.entries())for(let j=0;j<17;j++){
+    const t=.18+.60*random(),px=x+rx*t+(random()-.5)*.44,pz=z+rz*t+(random()-.5)*.41;
+    const y=forestHeight(field,px,pz)+.06+(1-t)*.14;
+    const size=.040+random()*.118;
+    tufts.push([px,y,pz,size*1.53,size*.59,size*1.16,random()*TAU,random()*.39,random()*.29,palette[(j+i)%palette.length]]);
+  }
+  const leafMaterial=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.77});
+  leafMaterial.defines={USE_UV:""};
+  leafMaterial.onBeforeCompile=shader=>{
+    shader.uniforms.branchWind=windClock;
+    shader.vertexShader="uniform float branchWind;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+      float phase=dot(instanceMatrix[3].xz,vec2(1.29,-.81));
+      transformed.x+=sin(branchWind*2.15+phase)*position.z*position.z*.12;
+      transformed.y+=cos(branchWind*1.76+phase)*position.z*.14;`);
+    shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      ${closeFoliage}
+      float stem=1.-smoothstep(.007,.031,abs(vUv.x-.5));
+      float ribs=pow(.5+.5*cos((vUv.y-abs(vUv.x-.5)*.49)*69.),10.);
+      diffuseColor.rgb*=mix(vec3(.81,.91,.83),vec3(1.23,1.16,1.00),vUv.y)+vec3(.22,.20,.09)*stem+vec3(.12,.10,.045)*ribs;`);
+  };
+  instances(root,leafGeometry(),dappledMaterial(leafMaterial),leaves,{shadow:true});
+  instances(root,new T.IcosahedronGeometry(.72,1),dappledMaterial(new T.MeshStandardMaterial({roughness:.96})),tufts);
+  shelfMushrooms(root,point);
 }
 
 function trees(root,field,{bark,moss},rand,obstacles,detail,forest) {
@@ -273,19 +399,16 @@ function trees(root,field,{bark,moss},rand,obstacles,detail,forest) {
     }
   }
 
-  for(const [x,z,s,sign] of field.forestTrees) groveTree(x,z,s,sign,s>1.68,false);
+  for(const [x,z,s,sign,old] of field.forestTrees){
+    if(old)oldClearingTree(root,field,x,z,{bark,moss},obstacles);
+    else groveTree(x,z,s,sign,s>1.68,false);
+  }
   for(let i=0;i<51;i++) {
     const z=-20-rand()*28,x=(rand()-.50)*55;
     if(Math.abs(x)<5.0&&z>-26)continue;
     groveTree(x,z,.59+rand()*1.12,i%2?1:-1,false,true);
   }
-  const mesh=new T.BufferGeometry();
-  mesh.setAttribute("position",new T.Float32BufferAttribute(branches.positions,3));
-  mesh.setAttribute("uv",new T.Float32BufferAttribute(branches.uv,2));mesh.setIndex(branches.indices);
-  mesh.computeVertexNormals();
-  const stems=new T.Mesh(mesh,barkMaterial);
-  stems.castShadow=true;stems.receiveShadow=true;stems.userData={geometry:true,material:true};
-  root.add(stems);
+  root.add(branchMesh(branches,barkMaterial));
   const canopy=forestSurface(new T.MeshStandardMaterial({roughness:.95}),"crown",`${closeFoliage}
     vec3 p=dewPosition; vec2 q=p.xz+p.y*vec2(.70,-.44);
     float canopy=dewNoise(q*5.08)*.58+dewNoise(q*16.11)*.42;
