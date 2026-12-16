@@ -25,7 +25,7 @@ function explorerGesture(pose,hostile,amount) {
     if(!amount)return;
     const hit=impactDelay(element)/1000;
     const block=smooth(.043,hit*.58,age)*(1-smooth(hit+.06,hit+.59,age));
-    return {cover:Math.max(block*.89,flinch),returning:recover*.68};
+    return {cover:Math.max(block*.89,flinch),impact:flinch,returning:recover*.68};
   }
   const prepare=charge*(element==="double"?.51:1);
   const send=element==="heal"?smooth(.19,.42,age)*(1-smooth(.54,.94,age)):Math.min(1,strike*1.23);
@@ -663,7 +663,7 @@ export function createScene(canvas, worldData) {
     });
     hero.root.visible=!arena;
     if(!arena) {
-      const homeX=x-(observatory?4.32:forest?3.16:theater?3.42:4.05),homeZ=z+(observatory?2.55:forest?1.58:theater?2.16:1.68);
+      const homeX=x-(observatory?4.32:forest?3.16:theater?3.42:4.05),homeZ=z+(observatory?2.55:forest?1.32:theater?2.16:1.68);
       const approach=(frame.still?0:reveal)*(defeat?.94:.76);
       const meet=Math.max(approach,trust*.91);
       const greetX=accepted?blend(movedA-.85,movedA-.79,trust):movedA-.85;
@@ -759,7 +759,7 @@ export function createScene(canvas, worldData) {
     const mode=frame.battle?"battle":frame.story?frame.story:frame.intro?"intro":"field";
     const changed=mode!==currentMode;
     currentMode=mode;
-    const desiredFov=isDuel?.forest?(portrait?54:33.4):isDuel?.observatory?(portrait?53:40):
+    const desiredFov=isDuel?.forest?(portrait?54:35.2):isDuel?.observatory?(portrait?53:40):
       isDuel?.theater?(portrait?53:isDuel.theater.lens):forestWild?(portrait?58:36):portrait?58:mode==="battle"?43:mode==="field"?55:49;
     if(Math.abs(camera.fov-desiredFov)>.10) {
       camera.fov=blend(camera.fov,desiredFov,Math.min(1,frame.dt*5));
@@ -781,7 +781,7 @@ export function createScene(canvas, worldData) {
         DEW_ENCOUNTER_Z+(portrait?9.94:7.47)+crouch*.73+lean*.34-looming*.57);
       desired.x+=looming*.62;
       focus.set((portrait?.02:-.054)+wobble-crouch*.65-lean*.30+looming*.84,
-        (portrait?1.55:1.625)-crouch*.24-lean*.22+looming*.36,DEW_ENCOUNTER_Z-.74);
+        (portrait?1.55:1.57)-crouch*.24-lean*.22+looming*.36,DEW_ENCOUNTER_Z-.74);
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;

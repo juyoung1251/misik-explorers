@@ -35,7 +35,7 @@ export function directExplorerArms(arms) {
     hand.quaternion.slerp(wrist,weight);
   }
 
-  return function direct(index,{ready=0,send=0,cover=0,element,lookYaw,lookPitch}) {
+  return function direct(index,{ready=0,send=0,cover=0,impact=0,element,lookYaw,lookPitch}) {
     const right=index===1,side=right?1:-1,rig=rigs[index];
     const guide=Math.max(ready*.91,send);
     const weight=Math.max(guide,cover);
@@ -44,20 +44,20 @@ export function directExplorerArms(arms) {
     const lead=right||healing||double;
     const advance=guide>0?send/guide:0;
     if(cover>guide){
-      goal.set(side*(right?.137:.033),right?1.21:1.69,right?-.301:-.235);
-      bend.set(side*.95,-.55,.26);
-      fingers.set(-side*.83,right?.04:.44,-.27);
-      reach(rig,side*(right?.76:1.38),weight);
+      goal.set(right?.148:.103,right?1.257:1.625-impact*.034,right?-.293:-.258+impact*.055);
+      bend.set(side*.94,right?-.67:-.43,.33);
+      fingers.set(right?-.84:.95,right?.20:.24,-.30);
+      reach(rig,side*(right?.73:1.22),weight);
       return;
     }
-    const handHeight=fire?blend(1.46,1.50,advance):healing?blend(1.09,1.30,advance):blend(1.55,1.32,advance);
-    const outer=side*(double?blend(.52,.17,advance):.31);
-    goal.set(lead?outer-lookYaw*.18:side*.40,
+    const handHeight=fire?blend(1.48,1.53,advance):healing?blend(1.09,1.30,advance):blend(1.53,1.39,advance);
+    const outer=side*(double?blend(.51,.18,advance):healing?.235:.285);
+    goal.set(lead?outer-lookYaw*.26:side*.392,
       lead?handHeight+lookPitch*.16:1.08+ready*.12,
-      lead?blend(-.157,-.381,advance):-.06);
-    bend.set(side*.87,-.71,.25);
-    fingers.set(lead?-lookYaw*.62:side*.05,
-      lead?blend(.52,healing?.46:lookPitch*.92,advance):-.74,lead?blend(-.63,-.98,advance):-.61);
-    reach(rig,side*blend(.58,.16,advance),weight*(lead?1:.68));
+      lead?blend(-.185,healing?-.359:-.433,advance):-.086);
+    bend.set(side*.82,-.87,.21);
+    fingers.set(lead?-lookYaw*.88:side*.054,
+      lead?blend(.54,healing?.47:lookPitch*.86,advance):-.74,lead?blend(-.66,-.98,advance):-.57);
+    reach(rig,side*blend(.60,healing?.67:.23,advance),weight*(lead?1:.68));
   };
 }

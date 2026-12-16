@@ -617,6 +617,7 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 #game[data-mode=battle] .duel-impact[data-target=friend]{top:var(--damage-y,calc(var(--arena-height)*.55));left:var(--damage-x,38%)}
 #game[data-mode=battle]:has(.battle-dock[data-material]){--arena-height:clamp(166px,calc(100dvh - 416px),54dvh)}
 @media(min-width:1030px) and (min-height:600px){
+  .duel-stage .battler.friend{width:clamp(209px,18vw,252px);left:clamp(13px,2.5vw,42px)}
   #game[data-mode=battle]:has(.battle-dock[data-material]){--arena-height:clamp(220px,calc(100dvh - 366px),58dvh)}
   .fieldbook .duel-question:has(.question-card){grid-template-columns:minmax(250px,.86fr) minmax(0,1.14fr);align-items:center;gap:14px}
   .fieldbook .duel-question > .prompt-cards{grid-template-columns:1fr}
