@@ -211,5 +211,6 @@ export function encounterVisuals(scene){
     else curl(age,offer??A,end,fade,refused,light,false);
   }
 
+  clear();
   return {draw,clear,get report(){return {kind,species,entryStyle,particles,snack:tracked};}};
 }

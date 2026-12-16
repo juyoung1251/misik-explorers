@@ -110,9 +110,15 @@ kbd,.control-mark{display:inline-grid;place-items:center;min-width:22px;padding:
 .difficulty-options span{font-size:.77rem;color:#ddd6c8}
 .title-location{position:absolute;right:40px;bottom:34px;color:#ede2c9;display:flex;gap:9px;align-items:center;font-size:.79rem;font-weight:800;text-shadow:1px 2px 3px #202034}
 .title-location span{font-size:1.24rem;color:var(--gold)}
-.panel-layer.starters{background:linear-gradient(90deg,#1c24398f,#1a203c30 70%);justify-content:start;align-items:end;padding:clamp(14px,4vw,51px);padding-top:84px}
-.starters .sheet{width:min(648px,100%);max-height:calc(100dvh - 134px);padding:20px 22px}
+.panel-layer.starters{background:linear-gradient(0deg,#172437d9,#17243718 60%);align-items:end;padding:clamp(14px,3.2vw,38px);padding-top:84px}
+.starters .sheet{width:min(930px,100%);max-height:calc(100dvh - 134px);padding:15px 18px 18px;background:linear-gradient(145deg,#263a45,#162a38 74%);border-color:#a18d70}
 .starters .sheet-head{margin-bottom:13px}
+.starters .sheet h2{font-size:clamp(1.65rem,3.1vw,2.6rem)}
+.starters .choice{display:flex;align-items:center;gap:11px;min-width:0;background:#28454c;border-color:#678489}
+.starters .choice:hover,.starters .choice:focus-visible{border-color:#f6d294;background:#396167}
+.starters .choice .creature-portrait{width:clamp(57px,6vw,79px)}
+.starter-info{min-width:0}
+.starter-info p{margin:3px 0 0}
 .choice-grid,.region-grid,.crew-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .choice,.region,.crew-card{display:block;width:100%;text-align:left;padding:11px;border:1px solid #858eae99;border-radius:5px;background:#323b57;color:inherit}
 button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffdcab;background:#445276}
@@ -309,6 +315,7 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
  .panel-layer{padding:9px}
  .panel-layer.starters{padding:14px}
  .starters .sheet{max-height:calc(100dvh - 118px);padding:14px}
+ .starters .choice{display:block}
  .field-controls{bottom:12px;left:9px;right:10px}
  .pad{grid-template-columns:repeat(3,38px);grid-template-rows:repeat(2,38px)}
  .region-grid,.crew-grid{grid-template-columns:repeat(2,minmax(0,1fr))}

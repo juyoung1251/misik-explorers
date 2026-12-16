@@ -86,7 +86,7 @@ const player = { ...state.pos, moving: false };
 let companion = { x: player.x - .93, z: player.z + 1.25 };
 let cameraYaw = 0;
 let cameraDrag = null;
-let field, fauna, fx, nearest;
+let field, fauna, fx, nearest, recoveryScene;
 let time = performance.now() / 1000;
 let before = time;
 let stride = time;
@@ -474,7 +474,8 @@ function travel(id) {
   player.turn = 0;
   player.moving = false;
   companion = { x: -.9, z: player.z + 1.2 };
-  if (id === "village") recover();
+  recoveryScene = null;
+  if (id === "village") recover("arrival");
   clearInput();
   setField(id);
   panelMode = "";
@@ -486,8 +487,14 @@ function travel(id) {
   } else toast(`${field.name} · ${AREA_LABELS[field.area]}`);
 }
 
-function recover() {
-  for (const [key, unit] of Object.entries(state.crew)) unit.hp = companionMax(key, unit.xp);
+function recover(place) {
+  let amount = 0;
+  for (const [key, unit] of Object.entries(state.crew)) {
+    const full = companionMax(key, unit.xp);
+    amount += Math.max(0, full - unit.hp);
+    unit.hp = full;
+  }
+  recoveryScene = { place, time, amount };
 }
 
 function selectStarter(key) {
@@ -526,7 +533,7 @@ function closePanel() {
 function introView() {
   return `${sheetHead("바람솥 마을 · 동료 선택", "누구와 떠날까요?", "첫 동료와 월영성의 두 봉인에 도전해요. 기술을 쓰려면 문제를 맞혀야 해요.", true)}
     <div class="choice-grid">${STARTERS.map(key => `<button class="choice" type="button" data-act="starter" data-value="${key}">
-      ${portraitMarkup(key)}<strong>${SPECIES[key].name}</strong><span class="badge">${MOVES[SPECIES[key].move].name}</span><p>${SPECIES[key].note}</p></button>`).join("")}</div>`;
+      ${portraitMarkup(key)}<div class="starter-info"><strong>${SPECIES[key].name}</strong><span class="badge">${MOVES[SPECIES[key].move].name}</span><p>${SPECIES[key].note}</p></div></button>`).join("")}</div>`;
 }
 
 function mapView() {
@@ -811,7 +818,7 @@ function interact() {
       break;
     case "merchant": openPanel("merchant"); break;
     case "care":
-      recover();
+      recover("shelter");
       save();
       music.play("heal");
       toast("모든 동료의 체력을 회복했어요.");
@@ -1165,7 +1172,7 @@ function loop(now) {
     castleSeals: shownCastleSeals(state.battle),
     gardenSeals: state.battle?.garden ? shownGardenSeals(state.battle,fx?.effect==="gardenBloom"&&fx.healthRemaining>0)
       : state.cleared.includes("garden") ? MENU_SEALS.length : 0,
-    footprints, still: motionPreference.matches
+    footprints, recovery: recoveryScene, still: motionPreference.matches
   });
   requestAnimationFrame(loop);
 }

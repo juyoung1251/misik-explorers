@@ -16,6 +16,8 @@ import { entranceStyle, wildEntrance } from "./wild-entrance.mjs";
 import { wildCamera } from "./wild-camera.mjs";
 import { forgeScuff } from "./forge-scuff.mjs";
 import { forgeMistTexture } from "./forge-court.mjs";
+import { villageHub } from "./village-hub.mjs";
+import { villageCare, villageCarePose } from "./village-care.mjs";
 
 export { impactDelay, followImpactDelay } from "./battle-visuals.mjs";
 
@@ -154,6 +156,7 @@ export function createScene(canvas, worldData) {
   scene.add(hero.root,keeper.root);
   let friend,friendKey;
   let field,art,staticRoot,arenaRoot,sky,clouds,environment,arenaEnvironment,starCourt;
+  let villageRest=null;
   let doorMeshes=[],markers=[],clocks=[],wildActors=new Map(),starterActors=[];
   let battleKey="", fightActors=[], duelDecks=[], duelTokens=[], footprints=[],steps=[];
   let arrivalAt=0,arrivalRoots=null,duelOrigin=null;
@@ -250,6 +253,7 @@ export function createScene(canvas, worldData) {
   function makeMarkers(root) {
     const entries=[];
     const interactive=field.points;
+    const village=field.id==="village";
     for(const point of interactive) {
       if(point.kind==="keeper") continue;
       const node=joint(root,point.x,fieldHeight(point.x,point.z),point.z);
@@ -258,7 +262,7 @@ export function createScene(canvas, worldData) {
         put(node,"box",0,.195,0,.76,.38,.52,"#9b5e47",{finish:"wood",turn:.23});
         put(node,"box",0,.407,0,.83,.14,.57,"#c49c6c",{finish:"wood",turn:.23});
         put(node,"box",0,.30,.28,.137,.125,.035,"#f3c77d",{finish:"metal"});
-      } else if(point.kind==="portal") {
+      } else if(point.kind==="portal"&&!village) {
         for(const side of [-1,1]) put(node,"trunk",side*.55,.74,.025,.12,1.49,.13,"#7d503b",{finish:"wood"});
         put(node,"box",0,1.25,.02,1.37,.65,.105,"#906249",{finish:"wood"});
         put(node,"box",0,1.25,.09,1.20,.49,.038,"#ecce91",{finish:"fabric"});
@@ -271,11 +275,11 @@ export function createScene(canvas, worldData) {
           put(node,"box",0,1.17,0,.74,.10,.13,"#8a6351",{finish:"wood"});
           put(node,"bowl",0,.89,0,.32,.34,.32,tint,{finish:"metal",pitch:PI});
         }
-      } else if (!seal) {
+      } else if (!seal&&!village) {
         put(node,"disk",0,.038,0,.63,.069,.61,"#c3ab7a",{finish:"stone",cast:false});
       }
       const ring=put(node,"ring",0,.079,0,seal?1.39:.67,seal?1.39:.67,.65,floorGlow,{pitch:-PI/2,cast:false,receive:false});
-      const markerY=point.kind==="routeMark"?1.65:seal?1.21:point.kind==="portal"?1.98:.75;
+      const markerY=point.kind==="routeMark"?1.65:seal?1.21:point.kind==="portal"?(village?2.46:1.98):.75;
       const gem=put(node,"jewel",0,markerY,0,seal?.31:.19,seal?.48:.28,.24,pinMat,{cast:false,receive:false});
       entries.push({node,gem,ring,point,baseY:gem.position.y});
     }
@@ -287,6 +291,7 @@ export function createScene(canvas, worldData) {
     environment?.dispose?.();
     starCourt?.dispose();
     starCourt=null;
+    villageRest=null;
     field=region;
     art=ART[field.id];
     sky && dropGroup(sky);
@@ -326,10 +331,14 @@ export function createScene(canvas, worldData) {
       }
       door=-1;
     } else {
-      environment=field.id==="forest"?buildDewForest(staticRoot,field):outdoor(staticRoot,field,art);
+      if(field.id==="forest")environment=buildDewForest(staticRoot,field);
+      else if(field.id==="village"){
+        environment=villageHub(staticRoot,fieldHeight,field);
+        villageRest=villageCare(staticRoot,environment.care);
+      }else environment=outdoor(staticRoot,field,art);
       arenaEnvironment=null;
       if(field.id==="observatory") starCourt=buildObservatory(staticRoot,(x,z)=>heightAt(field,x,COURT_Z+z)-COURT_FLOOR);
-      else if(field.id!=="forest"&&!art.marketSky&&!art.forgeSky) clouds=cloudBank(staticRoot,field.name.charCodeAt(0),art.horizon);
+      else if(field.id!=="forest"&&!art.marketSky&&!art.forgeSky&&!art.villageSky) clouds=cloudBank(staticRoot,field.name.charCodeAt(0),art.horizon);
       for(const key of starterIds) {
         const starter=creature(key,species[key]);
         staticRoot.add(starter.root);
@@ -348,7 +357,7 @@ export function createScene(canvas, worldData) {
     }
     horizon.color.set(art.horizon);
     horizon.density=1/art.fog;
-    amb.color.set(art.shade); amb.groundColor.set(field.id==="castle"?"#847667":field.id==="forest"?"#8c8259":"#6c7c62");amb.intensity=art.ambient;
+    amb.color.set(art.shade); amb.groundColor.set(field.id==="castle"?"#847667":field.id==="forest"?"#8c8259":field.id==="village"?"#899472":"#6c7c62");amb.intensity=art.ambient;
     sunlight.color.set(art.sun);sunlight.intensity=art.light;
     const shadowRadius=field.id==="forest"?14.5:18;
     const shadowLens=sunlight.shadow.camera;
@@ -388,7 +397,8 @@ export function createScene(canvas, worldData) {
       const solved=point.seal&&frame.flags[point.seal+"Seal"];
       const bagged=point.kind==="ingredient"&&frame.flags.ingredient;
       const found=point.kind.toLowerCase().includes("chest")&&frame.flags["chest:"+field.id];
-      node.visible=!bagged&&!found&&(!point.seal||!solved);
+      const nearby=field.id!=="village"||(!frame.intro&&Math.hypot(frame.player.x-point.x,frame.player.z-point.z)<8.3);
+      node.visible=nearby&&!bagged&&!found&&(!point.seal||!solved);
       const marked=point.kind==="routeMark"&&field.trail.sequence.indexOf(point.mark)<frame.routeStep;
       gem.visible=!marked;
       ring.visible=!marked;
@@ -439,19 +449,24 @@ export function createScene(canvas, worldData) {
 
   function worldActors(frame) {
     const {player,story,still,time,dt}=frame;
-    hero.root.visible=true;
+    hero.root.visible=!frame.intro;
+    const care=field.id==="village"&&!player.moving?villageCarePose(frame.recovery,time,still):0;
+    const watched=care&&frame.friend?[frame.friend.x,fieldHeight(frame.friend.x,frame.friend.z)+.55,frame.friend.z]:null;
     const planted=field.id==="castle"||frame.intro||story?null:(x,z,turn)=>steps.push({x,z,turn,time});
-    hero.update({x:player.x,y:fieldHeight(player.x,player.z),z:player.z,turn:player.turn,motion:matchingMotion(hero,player.x,player.z,dt),run:player.running,time,dt,still,terrain:fieldHeight,onPlant:planted});
+    hero.update({x:player.x,y:fieldHeight(player.x,player.z),z:player.z,turn:player.turn,motion:matchingMotion(hero,player.x,player.z,dt),run:player.running,time,dt,still,terrain:fieldHeight,onPlant:planted,comfort:care*.51,target:watched});
     if(keeper.root.visible) keeper.update({x:2.75,y:0,z:6.25,turn:PI+clamp((player.x-2.75)*.33,-.63,.63),time,dt,still});
     if(friend) {
       const c=frame.friend;
       friend.root.visible=!frame.intro;
-      friend.update({x:c.x,y:fieldHeight(c.x,c.z),z:c.z,turn:player.turn,motion:matchingMotion(friend,c.x,c.z,dt),time,dt,still,run:player.running,scale:.78,level:c.level,terrain:fieldHeight});
+      friend.update({x:c.x,y:fieldHeight(c.x,c.z),z:c.z,turn:player.turn,motion:matchingMotion(friend,c.x,c.z,dt),time,dt,still,run:player.running,scale:.78,level:c.level,terrain:fieldHeight,relief:care*.76,applause:care*.21,celebrate:care*.33});
     }
     for(let i=0;i<starterActors.length;i++) {
       const actor=starterActors[i];
       actor.root.visible=Boolean(frame.intro);
-      if(frame.intro) actor.update({x:(i-1)*2.03,y:0,z:2.12-(i===1?.31:0),turn:PI+.11*(i-1),time,dt,still,scale:1.12});
+      if(frame.intro){
+        const x=(i-1)*2.03,z=2.12-(i===1?.31:0);
+        actor.update({x,y:fieldHeight(x,z)+.035,z,turn:PI+.14*(i-1),time,dt,still,scale:1.24});
+      }
     }
     for(const wild of frame.wild) {
       if(!wildActors.has(wild.id)) {
@@ -885,8 +900,8 @@ export function createScene(canvas, worldData) {
         focus.set(-.11,2.54,-14.46);
       }
     } else if(frame.intro) {
-      desired.set(-.5,4.5+(portrait?1.8:0),10.3);
-      focus.set(0,.88,1.17);
+      desired.set(-.36,3.98+(portrait?1.83:0),9.08);
+      focus.set(0,.93,1.08);
     } else {
       const radius=castle?(portrait?11.9:10.53):(portrait?8.84:8.13);
       const elevation=castle?10.34:3.18;
@@ -1109,6 +1124,7 @@ export function createScene(canvas, worldData) {
     const {x,z}=duel?.origin??frame.player;
     if(field.id==="forest") sunlight.position.set(x-11.84,21.56,z-11.02);
     else if(field.id==="forge") sunlight.position.set(x-12,17,z-9.7);
+    else if(field.id==="village") sunlight.position.set(x-11.9,16.7,z-8.5);
     else if(field.id==="pier") sunlight.position.set(x+7.8,20,z-12.7);
     else sunlight.position.set(x-12,23,z+10);
     sunlight.target.position.set(x,0,z-3.5);
@@ -1124,6 +1140,7 @@ export function createScene(canvas, worldData) {
     environment.gardenWind?.(duel?spectacle.gardenWind:null,frame);
     environment.forgeDistrict?.react(duel?.pose,frame.still);
     environment.forgeCourt?.react(duel?.pose,frame.still);
+    villageRest?.draw(frame,quality,fieldHeight);
     dewLightFrame(forest,clock,quality);
     finish.draw(scene,camera,quality,scaleFactor,forest,lens,clock,sunlight.shadow);
     paintedEncounter=frame.battle?.enemy??"";
@@ -1135,6 +1152,7 @@ export function createScene(canvas, worldData) {
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,mossBlades:environment?.mossBlades??0,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       wildFraming:framingGuard.report,forgeScuff:forgeTrail.report,forgeDistrict:environment?.forgeDistrict?.report,forgeCourtFlare:environment?.forgeCourt?.flare,
+      village:field.id==="village"?environment?.report:null,villageCare:villageRest?.report,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,woodlandRunoff:runoff.report,sporeGust:spectacle.sporeGust,
       forgeImpact:spectacle.forgeImpact,pierWave:spectacle.pierWave,pierDeck:environment?.harbor?.deck,leafCuts:spectacle.leafCuts,

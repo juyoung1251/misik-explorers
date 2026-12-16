@@ -12,7 +12,7 @@ import { gardenCourt } from "./garden-court.mjs";
 import { palaceMarble } from "./palace-marble.mjs";
 
 export const ART = {
-  village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
+  village:{sky:"#6eadd1",horizon:"#c1d7be",ground:"#729954",stone:"#dac098",sun:"#ffdfad",shade:"#b7d4ea",fog:52,light:3.04,ambient:1.61,villageSky:true},
   forest:{sky:"#537b91",horizon:"#446d83",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#a7cfe4",fog:38,light:3.48,ambient:1.40},
   forge:{sky:"#73556f",horizon:"#bc8780",ground:"#857267",stone:"#b2a29b",sun:"#ffe0ae",shade:"#bbc0df",fog:64,light:2.56,ambient:1.49,forgeSky:true,
     grass:["#726a49","#887854","#776661","#96876a"]},
@@ -60,13 +60,13 @@ function trailDistance(field,x,z) {
 export function dreamSky(art) {
   const g=new T.SphereGeometry(150,24,16);
   const m=new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,defines:art.marketSky?{MARKET_SKY:1}:art.forgeSky?{FORGE_SKY:1}:{},
+    side:T.BackSide,depthWrite:false,defines:art.marketSky?{MARKET_SKY:1}:art.forgeSky?{FORGE_SKY:1}:art.villageSky?{VILLAGE_SKY:1}:{},
     uniforms:{ top:{value:new T.Color(art.sky)},low:{value:new T.Color(art.horizon)},sun:{value:new T.Color(art.sun)},night:{value:art.night?1:0},skyTime:windClock},
     vertexShader:"varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader:[
       "uniform vec3 top;uniform vec3 low;uniform vec3 sun;uniform float night,skyTime;varying vec3 vDir;",
       "float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}",
-      `#if defined(MARKET_SKY) || defined(FORGE_SKY)
+      `#if defined(MARKET_SKY) || defined(FORGE_SKY) || defined(VILLAGE_SKY)
        float vapor(vec2 p){
          vec2 a=floor(p),v=fract(p);v=v*v*(3.-2.*v);
          return mix(mix(hash(a),hash(a+vec2(1.,0.)),v.x),mix(hash(a+vec2(0.,1.)),hash(a+1.),v.x),v.y);
@@ -75,6 +75,14 @@ export function dreamSky(art) {
       "void main(){vec3 d=normalize(vDir);vec3 c=mix(low,top,smoothstep(-.14,.39,d.y));",
       "float s=max(0.,dot(d,normalize(vec3(-.63,.42,-.65))));",
       "c=mix(c,sun,pow(s,15.)*.24*(1.-night));c+=sun*pow(s,370.)*.65*(1.-night);",
+      `#ifdef VILLAGE_SKY
+       vec2 arc=vec2(atan(d.x,-d.z),atan(d.y,length(d.xz)));
+       vec2 silver=arc*vec2(9.,24.)+vec2(-skyTime*.014,sin(arc.x*4.3)*.62);
+       float vaporLayer=vapor(silver)*.60+vapor(silver*2.13+9.7)*.27+vapor(silver*4.07+17.8)*.13;
+       float band=smoothstep(.046,.168,arc.y)*(1.-smoothstep(.47,.72,arc.y));
+       float cloud=smoothstep(.46,.77,vaporLayer)*band;
+       c=mix(c,mix(vec3(.72,.78,.80),vec3(.94,.86,.74),pow(s,4.)),cloud*.68);
+       #endif`,
       `#ifdef FORGE_SKY
        vec2 arc=vec2(atan(d.x,-d.z),atan(d.y,length(d.xz)));
        vec2 downwind=arc*vec2(6.3,25.)+vec2(-skyTime*.018,sin(arc.x*3.2)*.85);
@@ -463,24 +471,7 @@ export function outdoor(root,field,art) {
         break;
     }
   }
-  if(field.id==="village") {
-    for(const side of [-1,1]) {
-      architecture(add,field,art,side*18,-12,"house",1.2);
-      architecture(add,field,art,side*13,-17,"house",1.05);
-      foreground.push(...lamp(add,field,art,side*2.27,-7.15));
-      add("trunk",side*2.14,1.48,-7.48,.35,3.08,.34,"#845847",{finish:"wood"});
-    }
-    add("box",0,3.04,-7.52,5.44,.25,.42,"#9c6751",{finish:"wood"});
-    add("roof",0,3.29,-7.53,4.48,.53,1.22,"#44707b",{turn:PI*.25,finish:"stone"});
-    add("jewel",0,2.55,-7.25,.32,.49,.20,"#e9be75",{finish:"glow",shadow:false});
-    add("box",-8.35,.22,1.87,3.7,.36,2.01,"#8b8170",{finish:"stone"});
-    for(let i=0;i<7;i++) {
-      const x=-9.81+(i%4)*.94,z=1.31+Math.floor(i/4)*1.0,h=.59+(i%3)*.18;
-      add("sphere",x,.35+h*.49,z,.72,h,.71,i%2?"#956a51":"#77574c",{finish:"stone"});
-      add("disk",x,.35+h,z,.48,.092,.47,"#66504b",{finish:"stone"});
-      add("bowl",x,.415+h,z,.54,.091,.54,"#95694e",{finish:"stone"});
-    }
-  } else if(field.id==="forge") {
+  if(field.id==="forge") {
     for(const vent of field.steam) {
       add("box",0,heightAt(field,0,vent.z)+.025,vent.z,4.51,.10,.61,"#686461",{finish:"metal"});
       for(let i=0;i<13;i++) add("box",(i-6)*.33,.129,vent.z,.118,.075,.50,"#a5927a",{finish:"metal"});
