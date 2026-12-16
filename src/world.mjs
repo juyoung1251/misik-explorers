@@ -9,6 +9,7 @@ import { battleSpectacle, combatPose, guardWard, impactDelay } from "./battle-vi
 import { encounterVisuals } from "./encounter-visuals.mjs";
 import { moonArena } from "./moon-arena.mjs";
 import { sceneFinish } from "./scene-finish.mjs";
+import { dewLightFrame } from "./dew-light.mjs";
 
 export { impactDelay, followImpactDelay } from "./battle-visuals.mjs";
 
@@ -681,8 +682,9 @@ export function createScene(canvas, worldData) {
     const highlight=hostile?pose.contact:pose.charge*.66+pose.strike*.44;
     portraitKey.position.set(movedA+.65,footA+2.25,arcA+2.84);
     portraitKey.intensity=grade*(5.3+reveal*7.4+highlight*6);
-    portraitRim.position.set(movedA+.34,footA+1.74,arcA-1.95);
-    portraitRim.intensity=grade*(5.9+reveal*6.3+highlight*3.8);
+    portraitRim.position.set(movedA+.34,footA+(forest?2.91:1.74),arcA-1.95);
+    portraitRim.color.set(forest?"#f7daae":"#91d6f4");
+    portraitRim.intensity=grade*(5.9+(forest?5.9:0)+reveal*6.3+highlight*3.8);
     for(let i=0;i<duelTokens.length;i++) {
       const a=i*TAU/6+.50;
       const activated=i<f.seal;
@@ -952,7 +954,9 @@ export function createScene(canvas, worldData) {
     else sunlight.position.set(x-12,23,z+10);
     sunlight.target.position.set(x,0,z-3.5);
     if(quality==="auto"&&drawIndex%2===0)gl.shadowMap.needsUpdate=true;
-    finish.draw(scene,camera,quality,scaleFactor,field.id==="forest",lens,frame.still?0:frame.time);
+    const forest=field.id==="forest",clock=frame.still?0:frame.time;
+    dewLightFrame(forest,clock,quality);
+    finish.draw(scene,camera,quality,scaleFactor,forest,lens,clock,sunlight.shadow);
     paintedEncounter=frame.battle?.enemy??"";
   }
 

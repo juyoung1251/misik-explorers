@@ -1,6 +1,7 @@
 import * as T from "three";
 import { PI, TAU, batches, joint, mat, put, seeded, smooth } from "./visual.mjs";
 import { dewPond } from "./dew-pond.mjs";
+import { dappledMaterial } from "./dew-light.mjs";
 import woodlandAtlas from "../assets/dew-forest-materials.webp";
 
 export const DEW_ENCOUNTER_Z = -13;
@@ -99,13 +100,6 @@ const forestNoise=`
     vec4 h=fract((q*q+q*14.31)*7.357);
     return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
   }
-  float clearingLight(vec2 p) {
-    float gaps=.63*dewNoise(p*1.83+vec2(p.y*.54,-p.x*.19))+.37*dewNoise(p*4.62);
-    vec2 floorDistance=(p-vec2(-.5,-12.9))*vec2(.28,.40);
-    vec2 bankDistance=(p-vec2(4.0,-11.1))*vec2(.31,.46);
-    float pool=max(exp(-dot(floorDistance,floorDistance)),exp(-dot(bankDistance,bankDistance))*.84);
-    return smoothstep(.29,.76,gaps)*(.26+.61*pool);
-  }
 `;
 const closeFoliage=`
   float distanceToLens=length(vViewPosition);
@@ -127,7 +121,7 @@ function forestSurface(material,key,fragment,maps={}) {
     const samplers=Object.keys(maps).map(name=>`uniform sampler2D ${name};`).join("\n");
     shader.fragmentShader=forestNoise+samplers+"\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>\n${fragment}`);
   };
-  return material;
+  return dappledMaterial(material,"dewPosition");
 }
 
 function makeGround(root,field,{soil,moss}) {
@@ -155,11 +149,10 @@ function makeGround(root,field,{soil,moss}) {
     float loam=.43*dewNoise(p*1.44)+.28*dewNoise(p*5.7)+.21*dewNoise(p*17.4)+.10*dewNoise(p*48.5);
     float sand=dewNoise(vec2(p.x*47.3+p.y*12.,p.y*39.2));
     float lichen=smoothstep(.54,.69,loam)*smoothstep(.32,.63,dewNoise(p*.94));
-    float dapple=clearingLight(p);
     vec3 mossColor=texture2D(groundMoss,p*.43).rgb;
     float forestFloor=smoothstep(.51,.79,loam)*.57+lichen*.43;
-    diffuseColor.rgb *= mix(vec3(.78,.91,.98),vec3(1.94,1.68,1.32),dapple)*mix(.88,1.12,sand);
-    diffuseColor.rgb = mix(diffuseColor.rgb,mossColor*vec3(.90,1.09,.73)*(1.02+dapple*.76),forestFloor);`,{groundMoss:moss});
+    diffuseColor.rgb *= mix(.91,1.17,sand)*mix(vec3(.91,1.,1.04),vec3(1.14,1.04,.92),loam);
+    diffuseColor.rgb = mix(diffuseColor.rgb,mossColor*vec3(.94,1.12,.77),forestFloor);`,{groundMoss:moss});
   const mesh=new T.Mesh(ground,paint);
   mesh.receiveShadow=true;mesh.userData={geometry:true,material:true};
   root.add(mesh);
@@ -348,7 +341,7 @@ function undergrowth(root,field) {
   mesh.setAttribute("position",new T.Float32BufferAttribute(points,3));
   mesh.setAttribute("color",new T.Float32BufferAttribute(colors,3));
   mesh.setIndex(indices);mesh.computeVertexNormals();
-  const blades=new T.Mesh(mesh,new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.94}));
+  const blades=new T.Mesh(mesh,dappledMaterial(new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.94})));
   blades.receiveShadow=true;blades.userData={geometry:true,material:true};root.add(blades);
 }
 
@@ -449,7 +442,7 @@ function patches(root,field,{stone,moss},rand,leaves) {
       .315,.37,.468,i%2?"#86928a":"#a19e8c",{finish:"stone",tilt:angle-PI/2,shadow:true});
   }
   flush();
-  instances(root,leafGeometry(),new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.98}),grass);
+  instances(root,leafGeometry(),dappledMaterial(new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.98})),grass);
   undergrowth(root,field);
 }
 
@@ -549,7 +542,7 @@ export function buildDewForest(root,field) {
       diffuseColor.rgb*=mix(vec3(.70,.79,.72),vec3(1.37,1.37,1.10),leaflet.y)+line*.25+veins;
       `);
   };
-  instances(root,leafGeometry(),foliage,leaves);
+  instances(root,leafGeometry(),dappledMaterial(foliage),leaves);
   const pond=dewPond(root,field.pond,(x,z)=>forestHeight(field,x,z),rand);
   return {
     waterClocks:[pond.time],obstacles,landmarks:[],pond,

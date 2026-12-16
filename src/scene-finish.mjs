@@ -1,5 +1,6 @@
 import * as T from "three";
 import { dewAirGLSL } from "./dew-air.mjs";
+import { dewLightUniforms } from "./dew-light.mjs";
 
 export function sceneFinish(renderer) {
   const usable=renderer.extensions.has("EXT_color_buffer_float");
@@ -8,8 +9,10 @@ export function sceneFinish(renderer) {
   const surface=new T.ShaderMaterial({
     depthTest:false,depthWrite:false,
     uniforms:{
+      ...dewLightUniforms(),
       sceneColor:{value:null},sceneDepth:{value:null},inverseProjection:{value:new T.Matrix4()},
       worldFromEye:{value:new T.Matrix4()},airTime:{value:0},
+      dewShadowMatrix:{value:new T.Matrix4()},dewShadowMap:{value:null},dewShadowReady:{value:0},
       pixel:{value:new T.Vector2()},projectionScale:{value:new T.Vector2()},mode:{value:0},detail:{value:0},
       farFocus:{value:0},shockCenter:{value:new T.Vector2()},focusStrength:{value:0},shock:{value:0}
     },
@@ -93,11 +96,12 @@ export function sceneFinish(renderer) {
   const pass=new T.Mesh(new T.PlaneGeometry(2,2),surface);
   pass.frustumCulled=false;stage.add(pass);
   const viewport=new T.Vector2();
-  let target=null,used=false,forestVolume=false,calls=0,triangles=0;
+  let target=null,used=false,forestVolume=false,forestShadowVolume=false,calls=0,triangles=0;
 
-  function draw(scene,camera,quality,scale,forest,lens,time) {
+  function draw(scene,camera,quality,scale,forest,lens,time,sunShadow) {
     used=usable&&quality!=="light"&&scale>.79;
     forestVolume=used&&forest;
+    forestShadowVolume=false;
     if(!used) {
       renderer.render(scene,camera);
       ({calls,triangles}=renderer.info.render);
@@ -117,6 +121,10 @@ export function sceneFinish(renderer) {
     surface.uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);
     surface.uniforms.worldFromEye.value.copy(camera.matrixWorld);
     surface.uniforms.airTime.value=time;
+    forestShadowVolume=Boolean(forestVolume&&renderer.shadowMap.enabled&&sunShadow.map);
+    surface.uniforms.dewShadowMap.value=forestShadowVolume?sunShadow.map.texture:null;
+    surface.uniforms.dewShadowReady.value=Number(forestShadowVolume);
+    if(forestShadowVolume)surface.uniforms.dewShadowMatrix.value.copy(sunShadow.matrix);
     const projection=camera.projectionMatrix.elements;
     surface.uniforms.projectionScale.value.set(projection[0],projection[5]);
     surface.uniforms.pixel.value.set(1/viewport.x,1/viewport.y);
@@ -130,5 +138,5 @@ export function sceneFinish(renderer) {
     calls+=renderer.info.render.calls;triangles+=renderer.info.render.triangles;
   }
 
-  return {draw,get report(){return {finish:used,forestVolume,calls,triangles};}};
+  return {draw,get report(){return {finish:used,forestVolume,forestShadowVolume,calls,triangles};}};
 }

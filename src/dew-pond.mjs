@@ -1,6 +1,7 @@
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { PI, TAU, clamp, joint, put, smooth } from "./visual.mjs";
+import { dappledMaterial, dewLightGLSL, dewLightUniforms } from "./dew-light.mjs";
 
 const level=-.115;
 
@@ -48,6 +49,7 @@ const waterShader={
     }`,
   fragmentShader:`
     #include <fog_pars_fragment>
+    ${dewLightGLSL}
     uniform float time,reflecting;
     uniform vec4 ripple;
     uniform sampler2D tDiffuse;
@@ -88,8 +90,8 @@ const waterShader={
       vec3 normal=normalize(vec3(slopes.x,1.,slopes.y));
       vec3 mirrorRay=reflect(-viewRay,normal);
       float fresnel=pow(1.-max(0.,dot(normal,viewRay)),3.6);
-      const vec3 sunlight=vec3(-.52,.75,-.40);
-      float sunshine=pow(max(0.,dot(mirrorRay,sunlight)),44.);
+      vec2 gap=dewOpenings(worldPoint);
+      float sunshine=pow(max(0.,dot(mirrorRay,dewSunDirection)),44.)*mix(.35,1.0,gap.x);
       float sky=smoothstep(.02,.79,mirrorRay.y);
       float branches=smoothstep(-.13,.38,sin(mirrorRay.x*19.4+mirrorRay.z*6.7+sin(mirrorRay.z*14.3)*1.23));
       float skyScatter=(.38+sky*.42)*(.75+branches*.25);
@@ -110,7 +112,7 @@ const waterShader={
       vec3 base=sand*absorption+vec3(.023,.146,.159)*(1.-absorption);
       float littoral=(1.-smoothstep(.009,.079,depth))*.64;
       vec3 finalColor=mix(base,mirror,(.21+fresnel*.71)*(1.-littoral));
-      finalColor+=vec3(1.0,.83,.53)*sunshine*.76+vec3(.25,.40,.45)*max(0.,cos(c))*.017;
+      finalColor+=vec3(1.0,.83,.53)*(sunshine*.76+gap.x*gap.y*.084)+vec3(.25,.40,.45)*max(0.,cos(c))*.017;
       gl_FragColor=vec4(finalColor,1.);
       #include <fog_fragment>
       #include <tonemapping_fragment>
@@ -149,6 +151,7 @@ function pads(root,pond,rand) {
       diffuseColor.rgb*=.92+vein*.28;`);
   };
   leafMaterial.defines={USE_UV:""};
+  dappledMaterial(leafMaterial);
   const droplet=new T.MeshPhysicalMaterial({color:"#98d9d6",roughness:.12,clearcoat:1,metalness:.06});
   const leaves=[];
   for(const [i,[dx,dz,size]] of [[-.73,1.02,.33],[-1.10,.78,.18],[.73,-.54,.32],[1.17,.04,.24],[1.7,-.31,.22],
@@ -178,6 +181,7 @@ export function dewPond(root,pond,height,rand) {
   const mesh=new Reflector(basinSurface(pond,height),{textureWidth:576,textureHeight:384,multisample:0,clipBias:.0028,shader:waterShader});
   mesh.position.set(pond.x,level,pond.z);
   mesh.rotation.x=-PI/2;
+  Object.assign(mesh.material.uniforms,dewLightUniforms());
   mesh.material.fog=true;
   mesh.material.polygonOffset=true;
   mesh.material.polygonOffsetFactor=-2;

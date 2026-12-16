@@ -2,6 +2,7 @@ import * as T from "three";
 import { PI, TAU, blend, clamp, contact, joint, put, seeded, smooth } from "./visual.mjs";
 import { groundedLegs } from "./grounded-legs.mjs";
 import { directExplorerArms } from "./explorer-arms.mjs";
+import { dappledMaterial } from "./dew-light.mjs";
 import textileAtlas from "../assets/character-materials.webp";
 
 const surfaces=new Map();
@@ -109,6 +110,7 @@ function paint(kind,color,vertexColors=false) {
         diffuseColor.rgb*=clamp(.98+(detailTone-.64)*${kind==="fur"?"1.45":"1.27"}+largerGrain*.046,.69,1.25);`);
     };
   }
+  dappledMaterial(material);
   surfaces.set(key,material);return material;
 }
 
