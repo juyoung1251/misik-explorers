@@ -1,5 +1,5 @@
 import * as T from "three";
-import { TAU, PI, smooth, mat, put, joint, batches, seeded } from "./visual.mjs";
+import { TAU, PI, smooth, blend, mat, put, joint, batches, seeded } from "./visual.mjs";
 import { courtBlend, COURT_FLOOR } from "./observatory.mjs";
 import { forestHeight, forestTextures } from "./dew-forest.mjs";
 import { buildRiverGorge } from "./river-gorge.mjs";
@@ -251,6 +251,32 @@ function lamp(add, field, art, x,z,y=heightAt(field,x,z),h=1.46) {
   add("box",x,y+h-.19,z,.45,.34,.45,"#7c5642",{finish:"wood"});
   add("box",x,y+h-.16,z,.367,.23,.368,art.sun,{finish:"glow",shadow:false});
   add("roof",x,y+h+.066,z,.48,.29,.48,"#664e4e",{turn:PI*.25});
+  return [[x,y,z,.065,.065,h*.94],[x,y+h-.37,z,.29,.29,.59]];
+}
+
+function foregroundLamp(root,field,art,x,z) {
+  const group=joint(root),surfaces=[];
+  const boxes=lamp((shape,x,y,z,w,h,d,color,settings)=>{
+    const mesh=put(group,shape,x,y,z,w,h,d,color,{...settings,cast:settings?.shadow!==false});
+    mesh.material=mesh.material.clone();
+    mesh.material.transparent=true;
+    mesh.userData.material=true;
+    surfaces.push(mesh.material);
+  },field,art,x,z);
+  let opacity=1;
+  const prop={
+    boxes,
+    setCovered(covered,dt){
+      opacity=covered?.09:blend(opacity,1,Math.min(1,dt*7));
+      if(opacity>.993)opacity=1;
+      for(const material of surfaces){
+        material.opacity=opacity;
+        material.depthWrite=opacity===1;
+      }
+    }
+  };
+  for(const box of boxes)box.push(prop);
+  return prop;
 }
 
 function petals(add,field, x,z,rand,color,count=9) {
@@ -270,6 +296,8 @@ export function outdoor(root,field,art) {
   const randColor=() => grass[(rand()*grass.length)|0];
   const waterClocks=[];
   const obstacles=[];
+  const foreground=[];
+  const cameraProps=[];
   const landmarks=[];
   const gorge=field.id==="valley"?buildRiverGorge(root,(x,z)=>heightAt(field,x,z)):null;
   const kiln=field.id==="forge"?forgeCourt(root,(x,z)=>heightAt(field,x,z),field.boss):null;
@@ -333,13 +361,18 @@ export function outdoor(root,field,art) {
       case "rock":
         add("rock",x,base+.54,z,1.58,1.14,1.45,field.id==="forge"?"#926855":"#87958c",{turn:rand()*TAU,finish:"stone"});
         add("rock",x+.29,base+.13,z+.44,.62,.38,.63,art.ground,{turn:rand()*TAU});
+        foreground.push([x,base+.08,z,.66,.64,.96]);
         break;
       case "pond":
         if(harbor||gorge)break;
         add("disk",x,base-.17,z,w+.74,.28,d+.71,"#a7aa7b",{finish:"stone"});
         waterClocks.push(water(root,x,base+.175,z,w,d,["#317584","#82bec2"]));
         break;
-      case "lantern": lamp(add,field,art,x,z); break;
+      case "lantern": {
+        const prop=foregroundLamp(root,field,art,x,z);
+        cameraProps.push(prop);foreground.push(...prop.boxes);
+        break;
+      }
       case "flowers": petals(add,field,x,z,rand,field.id==="garden"?"#f6b2bb":"#f2d890",16); break;
       case "mushrooms":
         for(let i=0;i<8;i++) {
@@ -359,7 +392,9 @@ export function outdoor(root,field,art) {
         break;
       case "fence":
         for(let i=0;i<4;i++) add("box",x+(i-1.5)*.78,base+.40,z,.14,.89,.16,"#805e4c",{finish:"wood"});
+        for(let i=0;i<4;i++)foreground.push([x+(i-1.5)*.78,base,z,.072,.084,.85]);
         add("box",x,base+.51,z,2.72,.11,.13,"#ab825d",{finish:"wood"});
+        foreground.push([x,base+.455,z,1.36,.066,.11]);
         break;
       case "ridgeGrass":
         for(let i=0;i<52;i++) {
@@ -404,6 +439,7 @@ export function outdoor(root,field,art) {
       case "crate":
         add("box",x,base+.33,z,.89,.66,.72,"#b7875b",{finish:"wood",turn:.14});
         for(const offset of [-.27,.26]) add("box",x+offset,base+.34,z+.37,.08,.61,.051,"#d9ae73",{finish:"wood",turn:.14});
+        foreground.push([x,base,z,.49,.41,.66]);
         break;
     }
   }
@@ -411,7 +447,7 @@ export function outdoor(root,field,art) {
     for(const side of [-1,1]) {
       architecture(add,field,art,side*18,-12,"house",1.2);
       architecture(add,field,art,side*13,-17,"house",1.05);
-      lamp(add,field,art,side*2.27,-7.15);
+      foreground.push(...lamp(add,field,art,side*2.27,-7.15));
       add("trunk",side*2.14,1.48,-7.48,.35,3.08,.34,"#845847",{finish:"wood"});
     }
     add("box",0,3.04,-7.52,5.44,.25,.42,"#9c6751",{finish:"wood"});
@@ -438,17 +474,17 @@ export function outdoor(root,field,art) {
         add("bowl",px,y+.22,z+2.36,.54,.47,.52,"#866050",{finish:"metal"});
         add("disk",px,y+.45,z+2.36,.41,.038,.41,"#ef9d5e",{finish:"glow",shadow:false});
       }
-      lamp(add,field,art,x-1.62,z+2.21);
+      foreground.push(...lamp(add,field,art,x-1.62,z+2.21));
     }
   } else if(field.id==="ridge") {
     for(let i=0;i<12;i++) {
       const x=(i-5.5)*1.62,z=-.7+Math.sin(i*.7)*.22;
       add("box",x,heightAt(field,x,z),z,1.19,.09,.24,"#a87c65",{finish:"wood",turn:(i%3-1)*.17});
     }
-    for(const x of [-10.6,10.6]) lamp(add,field,art,x,-.39);
+    for(const x of [-10.6,10.6]) foreground.push(...lamp(add,field,art,x,-.39));
   }
   batch.flush();
-  return { waterClocks, obstacles, landmarks,gorge,harbor,dispose:gorge?.dispose??lanternMarket?.dispose,update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update??flowerCourt?.update,
+  return { waterClocks, obstacles, duelObstacles:[...obstacles,...foreground],cameraProps,landmarks,gorge,harbor,dispose:gorge?.dispose??lanternMarket?.dispose,update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update??flowerCourt?.update,
     get gardenBlooms(){return flowerCourt?.blooms;},get gardenCourt(){return flowerCourt?.report;},
     marketWind:lanternMarket?.react,gardenWind:flowerCourt?.react,get market(){return lanternMarket?.report;} };
 }

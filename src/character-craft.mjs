@@ -846,6 +846,8 @@ export function tailoredExplorer() {
   let stride=0,phase=0,regard=0,kneel=0,lookYaw=0,lookPitch=0,pouchSway=0,priorTurn;
   let cue=0,send=0,cover=0,returning=0,impact=0;
   return {root,contactShadow,handAnchor(out){return offering.getWorldPosition(out);},
+    faceAnchor(out){return head.getWorldPosition(out);},
+    bodyAnchor(out){return body.localToWorld(out.set(0,1.13,0));},
     get gesture(){return {cue,send,cover};},
     update({x,y,z,turn,motion=0,run=false,time,dt,still=false,
     command=0,brace=0,ready=false,terrain,onPlant,attention=0,comfort=0,offer=0,target,gesture}) {

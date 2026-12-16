@@ -8,6 +8,7 @@ import { pierGuardian } from "./pier-guardian.mjs";
 import { moonRegent, poseMoonRegent } from "./moon-regent.mjs";
 import { poseSpringGuardian, springGuardian, springScratch } from "./spring-guardian.mjs";
 import { balanceForestDuel, forestOtterStance } from "./dew-duel-motion.mjs";
+import { sculptSoot, sootGait } from "./soot-beetle.mjs";
 
 function detail(root,shape,p,size,color,options) {
   return put(root,shape,...p,...size,color,options);
@@ -357,6 +358,7 @@ export function creature(key,spec) {
   else if(key==="sprig") sculptSprig(body,groups);
   else if(key==="spore") sculptSpore(body,groups);
   else if(key==="pouch") sculptPouch(body,groups);
+  else if(key==="soot") sculptSoot(body,groups);
   else if(key==="gForge") forgeGuardian(body,groups);
   else if(key==="gMarket") marketGuardian(body,groups);
   else if(key==="gValley") springGuardian(body,groups);
@@ -381,6 +383,7 @@ export function creature(key,spec) {
     correction:new T.Quaternion(),identity:new T.Quaternion()
   }:null;
   const forestFeet=groups.otter||groups.elder?balanceForestDuel(body,groups.legs,groups.otter?-.117:-.242):null;
+  const sootFeet=groups.soot?sootGait(body,groups.soot):null;
   let gait=0,guardPose=0,regard=0,forestPlanted=false;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
@@ -777,10 +780,22 @@ export function creature(key,spec) {
     }
     if(firstGrowth)firstGrowth.visible=level>=3;
     if(secondGrowth)secondGrowth.visible=level>=6;
+    sootFeet?.({x,y,z,turn,dt,time,terrain,motion:Math.max(motion,strike*.58),still,arrival,hurt,charge,strike});
     shadow.material.opacity=Math.max(.13,.31-(jump+hover)*.25);
   }
   function waterAnchor(out) {
     return groups.waterContact?.getWorldPosition(out);
+  }
+  function faceAnchor(out){
+    if(groups.cameraFace)return groups.cameraFace.getWorldPosition(out);
+    const lift=key==="spore"?.43:key==="acorn"?.56:0;
+    return groups.head.localToWorld(out.set(0,lift,0));
+  }
+  function bodyAnchor(out){
+    return body.localToWorld(out.set(0,air?.62:heavy?.42:.65,0));
+  }
+  function groundAnchors(out){
+    return groups.soot?.legs.map(leg=>leg.toe.getWorldPosition(out).toArray());
   }
   function attackAnchors(element,out) {
     if(element==="sporeGust"&&groups.elder)return groups.elder.pores.map(pore=>pore.getWorldPosition(out).toArray());
@@ -800,7 +815,7 @@ export function creature(key,spec) {
     if(element==="forgeSlam"&&groups.forge)return groups.forge.hammers.map(({tip})=>tip.getWorldPosition(out).toArray());
     return null;
   }
-  return {root,body,contactShadow:shadow,update,waterAnchor,attackAnchors};
+  return {root,body,contactShadow:shadow,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors};
 }
 
 export function vanish(actor) {
