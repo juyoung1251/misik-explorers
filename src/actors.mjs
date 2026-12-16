@@ -1,7 +1,7 @@
 import * as T from "three";
 import { PI, blend, clamp, put, joint, tube, contact, smooth } from "./visual.mjs";
 import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn, sculptSprig, sculptSpore } from "./character-craft.mjs";
-import { marketGuardian, hornGuardian, gardenGuardian } from "./guardian-craft.mjs";
+import { marketGuardian, poseMarketGuardian, hornGuardian, gardenGuardian } from "./guardian-craft.mjs";
 import { forgeGuardian, plantForgeHammer } from "./forge-guardian.mjs";
 import { pierGuardian } from "./pier-guardian.mjs";
 import { moonRegent } from "./moon-regent.mjs";
@@ -378,7 +378,7 @@ export function creature(key,spec) {
   let gait=0,guardPose=0,regard=0;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
-    firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,
+    firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
     entranceCrouch=0,entranceBounce=0,entranceLand=0,cutRecoil=0,otterWater=null,forgePlant=0,terrain}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
@@ -438,12 +438,6 @@ export function creature(key,spec) {
       const flutter=still?0:Math.sin(time*(spec.model==="moth"?12:9))*(.21+gait*.24+theater*strike*.12);
       groups.wings[i].rotation.z=side*(.13+flutter+theater*(guardPose*.69-charge*.27+strike*(.20+technique.wing)));
       groups.wings[i].rotation.y=side*theater*(.048+guardPose*.25+recover*.32);
-      if(key==="gMarket") {
-        const wing=groups.wings[i];
-        wing.rotation.x=.51-charge*.23+strike*.29;
-        wing.rotation.z+=side*(.13+charge*.39-strike*.28);
-        wing.rotation.y+=side*(.09+charge*.24-strike*.34);
-      }
       if(groups.gardenFeathers) {
         const wing=groups.wings[i],gale=element==="petalGale";
         wing.rotation.x=.26-guardPose*.19-(gale?charge*.43:strike*.27);
@@ -464,10 +458,7 @@ export function creature(key,spec) {
         pivot.rotation.z=fan*(1+charge*.19-flinch*.24);
       }
     }
-    if(groups.lanternGlow){
-      groups.lanternGlow.emissiveIntensity=.55+charge*.88+strike*.36+(still?0:Math.sin(time*4.1)*.07);
-      groups.mothLumen.value=.15+charge*.74+strike*.92+(still?0:Math.sin(time*3.4)*.037);
-    }
+    if(groups.mothPanels)poseMarketGuardian(groups,{time,age,charge,strike,guardPose,recover,flinch,still,gust:element==="lanternGust"});
     for(let i=0;i<groups.ears.length;i++) {
       groups.ears[i].rotation.x=still?0:Math.sin(time*3.9+i)*.09+gait*.16+recover*.21-hurt*.32;
     }

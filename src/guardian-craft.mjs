@@ -3,63 +3,78 @@ import { PI, TAU, joint, put, smooth } from "./visual.mjs";
 import { eye, model, paint, stitch, swell } from "./character-craft.mjs";
 
 const wingShapes={
-  upper:[[0,-.22,.25,.01],[.20,-.57,.42,.038],[.43,-.73,.46,.125],[.67,-.81,.35,.221],[.87,-.76,.05,.263],[1,-.60,-.52,.296]],
-  lower:[[0,-.10,.31,.01],[.22,-.12,.63,.024],[.48,-.10,.87,.051],[.71,-.01,.91,.069],[.91,.167,.69,.108],[1,.40,.47,.151]]
+  upper:[[0,-.21,.15,.01],[.20,-.58,.45,.07],[.40,-.76,.56,.16],[.60,-.88,.48,.27],[.80,-.92,.16,.38],[1,-.84,-.78,.48]],
+  lower:[[0,-.06,.28,.01],[.20,-.09,.66,.026],[.40,-.10,.95,.077],[.60,-.02,1.15,.13],[.80,.16,1.14,.22],[1,.82,.88,.34]]
 };
 const wingShapesCache=new Map();
-function mothWingMaterial(lumen){
-  const material=new T.MeshPhysicalMaterial({side:T.DoubleSide,vertexColors:true,roughness:.76,sheen:.61,
-    sheenColor:"#f8cfe9",sheenRoughness:.63,clearcoat:.12,clearcoatRoughness:.51});
+function mothWingMaterial(lumen,clock){
+  const material=new T.MeshPhysicalMaterial({side:T.DoubleSide,vertexColors:true,roughness:.84,sheen:.32,
+    sheenColor:"#e7a6bb",sheenRoughness:.73,clearcoat:.045,clearcoatRoughness:.69,specularIntensity:.62});
   material.customProgramCacheKey=()=>"moth-wing-scales";
   material.onBeforeCompile=shader=>{
     shader.uniforms.mothLumen=lumen;
+    shader.uniforms.mothClock=clock;
     shader.vertexShader="varying vec2 scales;\n"+shader.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\nscales=uv;");
-    shader.fragmentShader="uniform float mothLumen;varying vec2 scales;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+    shader.fragmentShader="uniform float mothLumen;uniform float mothClock;varying vec2 scales;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
       #include <color_fragment>
       vec2 grid=vec2(scales.x*145.+scales.y*22.,scales.y*83.-scales.x*16.);
       vec2 tile=fract(grid+vec2(mod(floor(grid.y),2.)*.5,0.));
       float plates=sin(tile.x*3.14159)*sin(tile.y*3.14159);
       float band=.5+.5*sin(scales.x*21.5-scales.y*13.7+1.47*sin(scales.y*9.2));
-      float spine=sin((scales.y+.19*scales.x*scales.x)*31.76);
-      float vein=1.-smoothstep(.027,.124,abs(spine));
+      float spine=sin((scales.y+.25*scales.x*scales.x)*29.5);
+      float vein=1.-smoothstep(.031,.147,abs(spine));
+      float fork=1.-smoothstep(.023,.14,abs(sin((scales.y-.29*scales.x)*29.5)));
+      vein=max(vein,fork*smoothstep(.43,.81,scales.x)*.64);
       float pinstripe=pow(max(0.,sin((scales.x+scales.y*.2)*76.)),13.);
       float rim=smoothstep(.78,1.,scales.x)*(.51+pinstripe*.49);
       diffuseColor.rgb*=.91+plates*.19+band*.09;
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.22,1.12,.85),vein*.31);
-      float filigree=(rim*.57+vein*.53)*(1.-smoothstep(.70,1.,abs(scales.y-.5)*2.));
+      float filigree=(rim*.45+vein*.76)*(1.-smoothstep(.70,1.,abs(scales.y-.5)*2.));
+      float front=clamp((mothClock-.04)/.40,0.,1.17);
+      float wave=exp(-pow((scales.x-front)*5.7,2.));
     `).replace("#include <emissivemap_fragment>",`
       #include <emissivemap_fragment>
-      totalEmissiveRadiance+=vec3(.77,.42,.20)*filigree*mothLumen*(.38+band*.38)+diffuseColor.rgb*vec3(.14,.09,.14);
+      totalEmissiveRadiance+=vec3(1.,.51,.22)*filigree*mothLumen*(.29+band*.23+wave*.96)+diffuseColor.rgb*vec3(.10,.059,.096);
     `);
   };
   return material;
 }
 
+function wingPoint(side,section,u,v) {
+  const rows=wingShapes[section],end=rows.length-1,index=Math.min(end-1,Math.floor(u*end));
+  const [a,f,b,h]=rows[index],[d,ff,bb,hh]=rows[index+1],p=smooth(a,d,u);
+  const lower=section==="lower",arch=Math.sin(v*PI)*Math.sin(u*PI);
+  const edge=smooth(.66,1,v),scallop=Math.sin(u*TAU*(lower?6.2:9.2))*.039*edge*u;
+  const z=(f+(ff-f)*p)*(1-v)+(b+(bb-b)*p)*v+scallop;
+  const y=h+(hh-h)*p+arch*.172+Math.sin(u*5.4+v*3.3)*u*.061;
+  return [u*(lower?1.39:1.87)*side,y,z,side*u*u*(.15+(v-.4)*.09),u*u*(.17+v*.25),u*u*(.22+v*.09)];
+}
+
 function mothWing(root,side,section,material) {
   const id=side+section;
   if(!wingShapesCache.has(id)) {
-    const coords=[],uv=[],colors=[],indices=[];
+    const coords=[],flex=[],uv=[],colors=[],indices=[];
     const purple=new T.Color("#633d74"),rose=new T.Color("#aa637e"),rust=new T.Color("#d68c61"),
       butter=new T.Color("#e8b981"),umber=new T.Color("#2e233c"),iris=new T.Color("#826c9b"),col=new T.Color();
-    const rows=wingShapes[section],lon=42,lat=25,upper=section==="upper";
+    const lon=48,lat=28,upper=section==="upper";
     for(let i=0;i<=lon;i++) {
-      const u=i/lon,n=Math.min(rows.length-2,Math.floor(u*(rows.length-1)));
-      const [a,f,b,h]=rows[n],[d,ff,bb,hh]=rows[n+1],p=smooth(a,d,u);
+      const u=i/lon;
       for(let j=0;j<=lat;j++) {
-        const v=j/lat,crest=(1-Math.abs(v-.5)*2)*Math.sin(u*PI)*.144;
-        const scallop=Math.sin(u*TAU*8.2)*.036*smooth(.68,1,v);
-        const z=(f+(ff-f)*p)*(1-v)+(b+(bb-b)*p)*v+scallop;
-        coords.push(u*(upper?1.76:1.28)*side,h+(hh-h)*p+crest+Math.sin(u*5.4+v*3.3)*u*.047,z);
+        const v=j/lat,[x,y,z,dx,dy,dz]=wingPoint(side,section,u,v);
+        coords.push(x,y,z);flex.push(dx,dy,dz);
         uv.push(u,v);
         const rim=smooth(.82,.98,u)+smooth(.86,1,v)*.51+(1-smooth(.009,.17,v))*.28;
         const band=Math.sin((u*1.26-v*.33+v*v*.25)*23.8)*.5+.5;
         const spot=Math.hypot((u-(upper?.69:.65))*2.10,(v-(upper?.47:.63))*1.25);
-        const ring=smooth(.15,.192,spot)*(1-smooth(.212,.268,spot));
+        const ring=smooth(.15,.192,spot)*(1-smooth(.212,.258,spot));
+        const halo=smooth(.22,.267,spot)*(1-smooth(.276,.305,spot));
         const streak=1-smooth(.006,.032,Math.abs(Math.cos((v-(u*u)*.16)*32.6)));
         col.copy(purple).lerp(rose,.30+u*.33).lerp(rust,band*.31).lerp(butter,ring*.94);
-        col.lerp(umber,(1-smooth(.109,.171,spot))*.89+Math.min(.70,rim*.41+streak*.19));
-        col.lerp(iris,(1-smooth(.029,.094,spot))*.83);
+        col.lerp(umber,Math.min(1,(1-smooth(.109,.171,spot))*.89+rim*.41+streak*.19));
+        col.lerp(iris,(1-smooth(.029,.094,spot))*.83).lerp(butter,halo*.39);
+        const fleck=Math.hypot((u-(upper?.664:.628))*2.1,(v-(upper?.425:.592))*1.5);
+        col.lerp(butter,(1-smooth(.016,.037,fleck))*.85);
         col.lerp(butter,smooth(.84,.91,u)*(1-smooth(.93,.975,u))*(.22+band*.36));
         const branching=.5+.5*Math.sin((v+.20*u*u+Math.sin(u*9)*.048)*45.8);
         const dust=.18+.82*(.5+.5*Math.sin(u*259.+v*167.)*Math.cos(u*277.-v*213.));
@@ -73,34 +88,69 @@ function mothWing(root,side,section,material) {
     geom.setAttribute("position",new T.Float32BufferAttribute(coords,3));
     geom.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
     geom.setAttribute("color",new T.Float32BufferAttribute(colors,3));
-    geom.setIndex(indices);geom.computeVertexNormals();wingShapesCache.set(id,geom);
+    geom.setIndex(indices);geom.computeVertexNormals();
+    const bent=geom.clone(),bentPosition=bent.getAttribute("position"),bentValues=bentPosition.array;
+    bentValues.forEach((value,index)=>{bentValues[index]=value+flex[index];});
+    bent.computeVertexNormals();
+    const normalDelta=bent.getAttribute("normal").array,restNormals=geom.getAttribute("normal").array;
+    normalDelta.forEach((value,index)=>{normalDelta[index]=value-restNormals[index];});
+    geom.morphTargetsRelative=true;
+    geom.morphAttributes.position=[new T.Float32BufferAttribute(flex,3)];
+    geom.morphAttributes.normal=[new T.BufferAttribute(normalDelta,3)];
+    bent.dispose();
+    wingShapesCache.set(id,geom);
   }
   const mesh=new T.Mesh(wingShapesCache.get(id),material);
   mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
   return mesh;
 }
 
+export function poseMarketGuardian(groups,{time,age,charge,strike,guardPose,recover,flinch,still,gust}) {
+  groups.mothLumen.value=.09+charge*.83+strike*1.15+(still?0:Math.sin(time*3.4)*.035);
+  groups.mothClock.value=gust?age:-.4;
+  groups.lanternGlow.emissiveIntensity=.86+charge*1.13+strike*.56+(still?0:Math.sin(time*4.6)*.10);
+  for(const [index,{side,wing,upper,lower,tip,anchor}] of groups.mothPanels.entries()) {
+    const flutter=still?0:Math.sin(time*9.9+index*.56)*.105;
+    wing.rotation.set(.61-charge*.31+strike*.30+flinch*.17,
+      side*(.12+charge*.40-strike*.58+guardPose*.25),
+      side*(.25+flutter+charge*.55-strike*.69+guardPose*.39-recover*.20));
+    const bend=still?0:.13+flutter*2.3-charge*.28+strike*.92-recover*.29+flinch*.20;
+    upper.morphTargetInfluences[0]=bend;
+    lower.morphTargetInfluences[0]=bend*.59+flutter;
+    lower.rotation.z=side*(.045+flutter*.32+strike*.10);
+    const [x,y,z,dx,dy,dz]=anchor;
+    tip.position.set(x+dx*bend,y+dy*bend,z+dz*bend);
+  }
+}
+
 export function marketGuardian(body,groups) {
-  groups.lanternWings=[];
+  groups.lanternWings=[];groups.mothPanels=[];
   const lumen=groups.mothLumen={value:.16};
-  const wingPaint=mothWingMaterial(lumen);
+  const wingPaint=mothWingMaterial(lumen,groups.mothClock={value:-.4});
   const expression=groups.expression={eyes:[],brows:[]};
   model(body,"lantern-moth-abdomen",[[.20,.061,.113,0,.244],[.315,.218,.449,0,.238],[.476,.266,.556,0,.177],
     [.637,.241,.456,0,.104],[.753,.177,.294,0,.077],[.802,.061,.090,0,.012]],
     [0,0,0],"#8c4567","fur",{around:39,deform:(a,y)=>1+.10*Math.cos(y*29+a*3)});
-  const tail=groups.tail;tail.position.set(0,.40,.50);
+  const tail=groups.tail;tail.position.set(0,.42,.58);
   const glass=model(tail,"lantern-moth-ember",[[-.132,.019,.09],[-.077,.106,.226],[.052,.132,.284],[.141,.117,.236],[.171,.015,.080]],
     [0,0,0],"#f6b169","ember",{around:34,deform:(a,y)=>1+.085*Math.cos(a*6+y*14)});
   glass.rotation.x=-.43;
   glass.material=glass.material.clone();glass.userData.material=true;groups.lanternGlow=glass.material;
+  for(let i=0;i<5;i++){
+    const band=joint(tail,0,0,.06+i*.051),weight=1-Math.abs(i-2)*.13;
+    band.rotation.x=-.23-i*.09;
+    stitch(band,[[-.115*weight,-.036,0],[-.087*weight,.095,0],[0,.148*weight,0],
+      [.087*weight,.095,0],[.115*weight,-.036,0]],.012,"#ae6d70","glaze");
+  }
   const head=groups.head;head.position.set(0,.752,-.341);
   model(head,"lantern-moth-head",[[-.178,.074,.108],[-.127,.204,.181],[-.008,.278,.244],[.121,.242,.201],[.204,.129,.117],[.224,.032,.037]],
     [0,0,0],"#c88799","fur",{around:40});
   for(const side of [-1,1]) {
     const wing=joint(body,side*.135,.650,-.018);groups.wings.push(wing);
-    const lower=mothWing(wing,side,"lower",wingPaint);lower.position.y=-.05;
+    const lower=mothWing(wing,side,"lower",wingPaint);lower.position.y=-.067;
     const upper=mothWing(wing,side,"upper",wingPaint);if(side===-1)upper.userData.material=true;
-    const tip=joint(wing,1.32*side,.23,-.23);groups.lanternWings.push(tip);
+    const tip=joint(wing,0,0,0),anchor=wingPoint(side,"upper",.88,.38);
+    groups.lanternWings.push(tip);groups.mothPanels.push({side,wing,upper,lower,tip,anchor});
     const antenna=joint(head,side*.125,.143,-.075);groups.ears.push(antenna);
     stitch(antenna,[[0,0,0],[side*.089,.139,-.088],[side*.198,.308,-.139],[side*.269,.365,-.121]],.022,"#93656a","fur");
     const tuft=joint(antenna,side*.267,.356,-.123);tuft.rotation.z=-side*.95;
@@ -108,11 +158,11 @@ export function marketGuardian(body,groups) {
       [0,0,0],"#f2c88d","fur",{around:20});
     expression.eyes.push(eye(head,side*.152,.021,-.180,.41,"#764d71",{turn:-side*.51}));
     expression.brows.push(stitch(head,[[side*.099,.102,-.192],[side*.163,.125,-.181],[side*.204,.097,-.149]],.012,"#633b67","fur"));
-    for(let i=0;i<4;i++) {
-      const collar=joint(body,side*(.163+i*.035),.68-i*.033,-.20+i*.085);
-      collar.rotation.set(-.24+i*.15,side*.25,-side*(.28+i*.19));
+    for(let i=0;i<7;i++) {
+      const collar=joint(body,side*(.12+i*.025),.68-i*.021,-.252+i*.061);
+      collar.rotation.set(-.42+i*.12,side*.25,-side*(.25+i*.17));
       model(collar,"silky-moth-ruff",[[0,.022,.048],[.031,.083,.054],[.093,.086,.042],[.178,.059,.033],[.238,.005,.010]],
-        [0,0,0],i%2?"#dfb9a2":"#f0c9ae","fur",{around:20});
+        [0,0,0],i%3?"#edd3b0":"#be8a91","fur",{around:20,deform:(a,y)=>1+.095*Math.cos(a*6+y*18)});
     }
     for(let i=0;i<3;i++){
       const leg=joint(body,side*.161,.427,-.232+i*.258);groups.legs.push(leg);

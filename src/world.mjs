@@ -320,7 +320,7 @@ export function createScene(canvas, worldData) {
       environment=field.id==="forest"?buildDewForest(staticRoot,field):outdoor(staticRoot,field,art);
       arenaEnvironment=null;
       if(field.id==="observatory") starCourt=buildObservatory(staticRoot,(x,z)=>heightAt(field,x,COURT_Z+z)-COURT_FLOOR);
-      else if(field.id!=="forest") clouds=cloudBank(staticRoot,field.name.charCodeAt(0),art.horizon);
+      else if(field.id!=="forest"&&!art.marketSky) clouds=cloudBank(staticRoot,field.name.charCodeAt(0),art.horizon);
       for(const key of starterIds) {
         const starter=creature(key,species[key]);
         staticRoot.add(starter.root);
@@ -641,7 +641,7 @@ export function createScene(canvas, worldData) {
     const friendlyScale=blend(.78,forest?1.44:theater?1.46:observatory?1.42:1.25,settle);
     const enemyScale=blend(.84,theater?.size??(observatory?1.59:forest?1.59:f.castle?1.50:f.guardian?1.40:1.20),settle);
     const animation={time:frame.time,dt:frame.dt,still:frame.still};
-    const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element,
+    const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element,age:pose.age,
       firstCut:pose.firstCut,secondCut:pose.secondCut,landing:pose.landing,otterWater:pose.otterWater,
       forgePlant:pose.forgePlant,terrain:forge?fieldHeight:undefined};
     const receiving={hurt:pose.hurt,flinch:pose.flinch,counterweight:pose.counterweight,cutRecoil:pose.cutRecoil};
@@ -1007,6 +1007,7 @@ export function createScene(canvas, worldData) {
     for(const battler of fightActors)battler.contactShadow.visible=!floor;
     floor?.update(frame.time,frame.still,hero,duel?fightActors[0]:friend,duel?fightActors[1]:null,duel);
     environment.harbor?.wash(duel?spectacle.tideTrack:null,frame.time);
+    environment.marketWind?.(duel?spectacle.lanternTrack:null,frame);
     dewLightFrame(forest,clock,quality);
     finish.draw(scene,camera,quality,scaleFactor,forest,lens,clock,sunlight.shadow);
     paintedEncounter=frame.battle?.enemy??"";
@@ -1021,6 +1022,6 @@ export function createScene(canvas, worldData) {
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,sporeGust:spectacle.sporeGust,
       forgeImpact:spectacle.forgeImpact,pierWave:spectacle.pierWave,pierDeck:environment?.harbor?.deck,leafCuts:spectacle.leafCuts,
       springStep:spectacle.springStep,forestGround:environment?.floor?.report,forestCanopy:environment?.canopy?.report,gorge:environment?.gorge?.report,
-      market:environment?.market,frameTime:avgInterval};}
+      market:environment?.market,lanternGust:spectacle.lanternGust,frameTime:avgInterval};}
   };
 }

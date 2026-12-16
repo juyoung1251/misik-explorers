@@ -5,7 +5,7 @@ import { curvedTileRoof } from "./garden-pavilion.mjs";
 const cedar="#684748",iron="#493744",copper="#a47151";
 const streetWidth=z=>blend(3.64,4.92,smooth(-5,-12,z));
 
-function streetPaving(root,height,clock){
+function streetPaving(root,height,clock,wind){
   const positions=[],uv=[],indices=[],rows=79,columns=36;
   for(let row=0;row<=rows;row++)for(let col=0;col<=columns;col++){
     const z=5-row/rows*35.5,u=col/columns*2-1,x=u*streetWidth(z);
@@ -24,11 +24,13 @@ function streetPaving(root,height,clock){
   stone.customProgramCacheKey=()=>"market-rain-slate";
   stone.onBeforeCompile=shader=>{
     shader.uniforms.marketTime=clock;
+    shader.uniforms.marketWind=wind;
     shader.vertexShader="varying vec2 pavementUV;\n"+shader.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\npavementUV=uv;");
     shader.fragmentShader=`
       varying vec2 pavementUV;
       uniform float marketTime;
+      uniform vec4 marketWind;
       float pavingHash(vec2 p){return fract(sin(dot(p,vec2(129.1,284.3)))*43758.545);}
       float pavingNoise(vec2 p){
         vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -60,7 +62,9 @@ function streetPaving(root,height,clock){
       float spill=max(exp(-length((p-vec2(-2.3,-11.6))*vec2(.71,.35))*2.0)*.75,
         exp(-length((p-vec2(2.0,-16.9))*vec2(.91,.44))*2.1));
       float dapple=.55+.24*sin(p.x*25.-p.y*9.)+.18*sin(p.y*33.1-marketTime*1.9);
-      totalEmissiveRadiance+=vec3(.66,.29,.14)*puddle*spill*dapple*.31;
+      vec2 drift=(p-marketWind.xy)*vec2(.63,.86);
+      float glint=exp(-dot(drift,drift))*marketWind.z*(.39+.61*puddle);
+      totalEmissiveRadiance+=vec3(.66,.29,.14)*(puddle*spill*dapple*.31+glint*dapple*.13);
     `);
   };
   const pavement=new T.Mesh(geometry,stone);
@@ -174,7 +178,67 @@ function lanternHalos(root,lanterns){
   return {halo,heat};
 }
 
-function stall(root,height,x,z,yaw,random,[cloth,edge]){
+function awning(stand,cloth,braid,clock,wind) {
+  const position=[],uv=[],indices=[],across=45,down=18;
+  for(let i=0;i<=across;i++)for(let j=0;j<=down;j++){
+    const u=i/across,v=j/down,x=(u-.5)*3.82,roof=Math.min(v/.76,1);
+    const pleat=(.017*Math.cos(u*TAU*7)+.013*Math.sin(u*TAU*13))*Math.sin(roof*PI*.92);
+    const lip=smooth(.76,1.,v),scallop=.073*Math.sin(u*PI*8)**2;
+    position.push(x,2.55-.20*roof+Math.sin(roof*PI)*.32+pleat-lip*(.238+scallop),2.48*roof-1.186+lip*.126);
+    uv.push(u,v);
+    if(i<across&&j<down){
+      const a=i*(down+1)+j,b=a+down+1;
+      indices.push(a,a+1,b,b,a+1,b+1);
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.Float32BufferAttribute(position,3));
+  geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  const weave={value:new T.Color(braid)};
+  const bend=shader=>{
+    shader.uniforms.clock=clock;
+    shader.uniforms.marketWind=wind;
+    shader.vertexShader="uniform float clock;uniform vec4 marketWind;varying vec2 clothUV;\n"+
+      shader.vertexShader.replace("#include <begin_vertex>",`
+        #include <begin_vertex>
+        clothUV=uv;
+        vec2 world=(modelMatrix*vec4(position,1.)).xz,drift=(world-marketWind.xy)*vec2(.44,.58);
+        float force=marketWind.z*exp(-dot(drift,drift));
+        float lip=smoothstep(.51,1.,uv.y);
+        float flutter=sin(clock*1.81+position.x*2.56)*.029*marketWind.w;
+        float wave=sin(clock*9.3+position.x*4.6)*.11+.14;
+        transformed.y+=(flutter+force*wave)*lip;
+        transformed.z+=force*sin(clock*12.1+position.x*4.19)*.19*lip*lip;
+      `);
+  };
+  const fabric=new T.MeshStandardMaterial({color:cloth,side:T.DoubleSide,roughness:.83});
+  fabric.customProgramCacheKey=()=>"market-woven-awning";
+  fabric.onBeforeCompile=shader=>{
+    bend(shader);shader.uniforms.braid=weave;
+    shader.fragmentShader="uniform vec3 braid;varying vec2 clothUV;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+      #include <color_fragment>
+      vec2 uv=clothUV;
+      float grain=sin(uv.x*785.)*sin(uv.y*561.)*.068;
+      float panels=.7+.18*sin(uv.x*25.)+.12*sin(uv.x*51.+uv.y*.7);
+      float borders=smoothstep(.89,.922,uv.x)+1.-smoothstep(.078,.11,uv.x);
+      float hem=(smoothstep(.866,.872,uv.y)-smoothstep(.888,.896,uv.y))*.84+smoothstep(.974,.989,uv.y)*.86;
+      float stitches=(1.-smoothstep(.016,.038,abs(uv.y-.797)))*pow(max(0.,sin(uv.x*391.)),4.)*.51;
+      float seam=(1.-smoothstep(.008,.024,abs(sin(uv.x*25.1327))))*.37;
+      float diamond=1.-smoothstep(.035,.081,abs(abs(fract(uv.x*8.)-.5)+abs(uv.y-.934)*8.-.26));
+      diffuseColor.rgb*=panels+grain+.14;
+      diffuseColor.rgb=mix(diffuseColor.rgb,braid,clamp(borders*.72+hem+stitches+seam+diamond*.53,0.,1.));
+    `);
+  };
+  const shadow=new T.MeshDepthMaterial({side:T.DoubleSide,depthPacking:T.RGBADepthPacking});
+  shadow.customProgramCacheKey=()=>"market-woven-awning-depth";shadow.onBeforeCompile=bend;
+  const shade=new T.Mesh(geometry,fabric);
+  shade.customDepthMaterial=shadow;
+  shade.castShadow=shade.receiveShadow=true;
+  shade.userData={geometry:true,material:true};stand.add(shade);
+}
+
+function stall(root,height,x,z,yaw,random,[cloth,edge],clock,wind){
   const stand=joint(root,x,height(x,z),z);
   stand.rotation.y=yaw;
   const {add,flush}=batches(stand);
@@ -187,13 +251,10 @@ function stall(root,height,x,z,yaw,random,[cloth,edge]){
   add("box",0,.66,.56,3.20,1.06,.83,"#6a4a44",{finish:"wood"});
   add("box",0,1.234,.54,3.60,.155,1.00,"#9c6a56",{finish:"wood"});
   for(let i=0;i<11;i++){
-    const sx=(i-5)*.337,drop=(i%2?.071:.02)+.038*Math.cos(i*1.7);
     add("box",(i-5)*.29,.657,.998,.256,.978,.054,i%3?"#6a4b45":"#7d5448",{finish:"wood"});
     add("box",(i-5)*.29,.63,-1.04,.263,1.055,.084,i%2?"#6c4745":"#56384a",{finish:"wood"});
-    add("box",sx,2.446,0,.346,.088,2.56,i%3?cloth:edge,{pitch:-.16,finish:"fabric"});
-    add("box",sx,2.23-drop,1.27,.345,.26+drop,.087,i%3?cloth:edge,{tilt:.019*Math.sin(i),finish:"fabric"});
-    add("box",sx,2.11-drop,1.318,.344,.042,.024,edge,{finish:"fabric",shadow:false});
   }
+  awning(stand,cloth,edge,clock,wind);
   const foods=["#e6a560","#ae675e","#6e7760","#b98d60","#cb9369","#c2ae80"];
   for(let i=0;i<foods.length;i++){
     const sx=(i-2.5)*.52,depth=.42+random()*.30;
@@ -288,16 +349,16 @@ function marketMotes(root,clock){
 
 export function marketCourt(root,height,stalls){
   const court=joint(root,0,0,0),{add,flush}=batches(court),random=seeded(23719);
-  const clock={value:0},lights=[];
-  streetPaving(court,height,clock);
+  const clock={value:0},wind={value:new T.Vector4()},lights=[];
+  streetPaving(court,height,clock,wind);
   const mist=marketMotes(court,clock);
   const {lanterns,palettes,halos}=paperLamps(court,add,height,clock,random);
   for(const [i,[,x,z]] of stalls.entries()){
-    stall(court,height,x,z,-Math.sign(x)*.22,random,i%2?["#795d72","#bb8b7c"]:["#526e72","#b48564"]);
+    stall(court,height,x,z,-Math.sign(x)*.22,random,i%2?["#795d72","#bb8b7c"]:["#526e72","#b48564"],clock,wind);
   }
   for(const [x,z,yaw,a,b] of [[-5.57,-15.7,.17,"#8a606e","#a87988"],[5.69,-15.52,-.15,"#635978","#b3866b"],
     [-5.8,-21.4,.16,"#675f74","#ae8074"],[5.54,-22.7,-.13,"#7c586b","#bd8e77"]]){
-    stall(court,height,x,z,yaw,random,[a,b]);
+    stall(court,height,x,z,yaw,random,[a,b],clock,wind);
   }
   for(const [x,z,w] of [[-9.59,-18.9,4.74],[8.83,-18.9,4.81],[-9.4,-25.8,5.91],[8.35,-27.7,6.93],
     [-4.88,-30.9,5.22],[4.47,-31.8,5.51],[11.95,-26.7,5.42],[-12.02,-32.7,7.11]]){
@@ -319,22 +380,29 @@ export function marketCourt(root,height,stalls){
     const light=new T.PointLight(i%2?"#ffd1a0":"#ffad75",15,8.7,1.7);
     light.position.set(x,2.74,z);court.add(light);lights.push(light);
   }
-  let pulse=0;
-  return {time:clock,get report(){return {lanterns:lanterns.length,pulse};},update(quality,_scale,frame){
+  let pulse=0,breathe=false;
+  return {time:clock,dispose(){court.traverse(node=>node.customDepthMaterial?.dispose());},
+    get report(){return {lanterns:lanterns.length,pulse,wind:wind.value.z,awnings:stalls.length+4};},update(quality,_scale,frame){
     if(frame.still)clock.value=0;
     const effect=frame.fx?.effect==="lanternGust"&&!frame.still,age=effect?frame.time-frame.fx.time:0;
-    pulse=effect?smooth(.047,.26,age)*(1-smooth(.57,1.02,age)):0;
+    pulse=effect?smooth(.08,.32,age)*(1-smooth(.53,1.02,age)):0;
+    breathe=quality!=="light"&&!frame.still;
     mist.visible=quality!=="light"&&!frame.still;
     halos.halo.visible=quality!=="light";
     halos.heat.value=pulse;
     for(const paper of palettes)paper.uniforms.heat.value=pulse;
-    for(const {group,pull,phase} of lanterns){
-      const distance=Math.abs(group.position.z+13),gust=pulse*Math.exp(-distance*.23);
-      const flutter=quality!=="light"&&!frame.still?Math.sin(clock.value*.98+phase):0;
-      group.rotation.z=flutter*.044+gust*Math.cos(phase*.64)*.33;
-      group.rotation.x=gust*(.18+Math.sin(phase)*.11);
-      pull.rotation.x=flutter*.16+gust*.36;
-    }
     for(const [i,light] of lights.entries())light.intensity=14.5+1.17*Math.sin(clock.value*4.82+i)+.34*Math.cos(clock.value*11.2+i*2)+pulse*(i===1?5.7:2.3);
+  },react(track,frame){
+    const gust=track&&!frame.still?track:null;
+    wind.value.set(gust?.x??0,gust?.z??0,gust?.power??0,Number(breathe));
+    for(const {group,pull,phase} of lanterns){
+      const distance=gust?Math.hypot((group.position.x-gust.x)*.76,group.position.z-gust.z):0;
+      const push=gust?gust.power*Math.exp(-distance*distance*.14):0;
+      const flutter=breathe?Math.sin(clock.value*.98+phase):0;
+      const bob=Math.cos(clock.value*14+phase*.28);
+      group.rotation.z=flutter*.044-push*(gust?.dx??0)*.42+push*bob*.13;
+      group.rotation.x=push*((gust?.dz??0)*.53+bob*.08);
+      pull.rotation.x=flutter*.16+push*(.25+bob*.24);
+    }
   }};
 }

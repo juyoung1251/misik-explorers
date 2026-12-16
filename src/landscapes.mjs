@@ -13,7 +13,7 @@ export const ART = {
   forest:{sky:"#537b91",horizon:"#446d83",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#a7cfe4",fog:38,light:3.48,ambient:1.40},
   forge:{sky:"#855d67",horizon:"#e3ae93",ground:"#986957",stone:"#b59b82",sun:"#ffcf9b",shade:"#beb1ce",fog:56,light:2.85,ambient:1.52},
   pier:{sky:"#5ba3c9",horizon:"#bddce4",ground:"#8f9b77",stone:"#c2b794",sun:"#ffedcf",shade:"#a6cbe1",fog:73,light:2.87,ambient:1.72},
-  market:{sky:"#292a53",horizon:"#9e758e",ground:"#665977",stone:"#a38a86",sun:"#d3d2ff",shade:"#909acb",fog:64,light:1.63,ambient:1.58,night:true},
+  market:{sky:"#171f43",horizon:"#856b89",ground:"#665977",stone:"#a38a86",sun:"#d3d2ff",shade:"#909acb",fog:64,light:1.63,ambient:1.58,night:true,marketSky:true},
   valley:{sky:"#7193ad",horizon:"#6d8a98",ground:"#728773",stone:"#9faba7",sun:"#ffe7bb",shade:"#a9d0e0",fog:46,light:2.67,ambient:1.71},
   garden:{sky:"#8b83b7",horizon:"#f4c8b4",ground:"#8d9d60",stone:"#d5b18c",sun:"#fce2b7",shade:"#b9b7de",fog:68,light:2.47,ambient:1.94},
   castle:{sky:"#243f62",horizon:"#67749e",ground:"#39484e",stone:"#9f8c67",sun:"#e6d9bb",shade:"#97acda",fog:76,light:2.28,ambient:1.44},
@@ -56,19 +56,37 @@ function trailDistance(field,x,z) {
 export function dreamSky(art) {
   const g=new T.SphereGeometry(150,24,16);
   const m=new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,
+    side:T.BackSide,depthWrite:false,defines:art.marketSky?{MARKET_SKY:1}:{},
     uniforms:{ top:{value:new T.Color(art.sky)},low:{value:new T.Color(art.horizon)},sun:{value:new T.Color(art.sun)},night:{value:art.night?1:0}},
     vertexShader:"varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader:[
       "uniform vec3 top;uniform vec3 low;uniform vec3 sun;uniform float night;varying vec3 vDir;",
       "float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}",
+      `#ifdef MARKET_SKY
+       float vapor(vec2 p){
+         vec2 a=floor(p),v=fract(p);v=v*v*(3.-2.*v);
+         return mix(mix(hash(a),hash(a+vec2(1.,0.)),v.x),mix(hash(a+vec2(0.,1.)),hash(a+1.),v.x),v.y);
+       }
+       #endif`,
       "void main(){vec3 d=normalize(vDir);vec3 c=mix(low,top,smoothstep(-.14,.39,d.y));",
       "float s=max(0.,dot(d,normalize(vec3(-.63,.42,-.65))));",
       "c=mix(c,sun,pow(s,15.)*.24*(1.-night));c+=sun*pow(s,370.)*.65*(1.-night);",
       "if(night>0.){vec2 a=vec2(atan(d.x,-d.z),atan(d.y,length(d.xz)));vec2 grid=a*vec2(113.,95.);vec2 cell=floor(grid);",
       "float h=hash(cell);vec2 q=fract(grid)-(.18+.64*vec2(hash(cell+4.),hash(cell+17.)));",
       "float g=(1.-smoothstep(.018,.135,length(q)))*step(.924,h)*smoothstep(.035,.22,d.y);",
-      "float band=1.-smoothstep(.01,.22,abs(a.y-.46-a.x*.31)); c+=vec3(.014,.031,.067)*band+vec3(.66,.78,1.)*g;}",
+      "float band=1.-smoothstep(.01,.22,abs(a.y-.46-a.x*.31)); c+=vec3(.014,.031,.067)*band+vec3(.66,.78,1.)*g;",
+      `#ifdef MARKET_SKY
+       vec2 p=vec2(a.x*6.4,a.y*34.+sin(a.x*2.1)*1.68);
+       float cloud=vapor(p)*.53+vapor(p*2.07+8.)*.30+vapor(p*4.03+19.)*.17;
+       float wisp=smoothstep(.48,.74,cloud)*smoothstep(-.02,.10,a.y)*(1.-smoothstep(.25,.61,a.y));
+       vec2 moon=a-vec2(-.28,.245);
+       float radius=length(moon),shade=length(moon-vec2(.019,.012));
+       float crescent=(1.-smoothstep(.033,.035,radius))*smoothstep(.029,.031,shade);
+       c+=vec3(.113,.145,.218)*(exp(-radius*15.)*.88+exp(-radius*46.)*.93);
+       c+=crescent*vec3(1.42,1.27,.98);
+       c=mix(c,mix(low*.75,top*1.87,smoothstep(.08,.42,a.y)),wisp*.48);
+       #endif`,
+      "}",
       "gl_FragColor=vec4(c,1.);",
       "#include <tonemapping_fragment>",
       "#include <colorspace_fragment>",
@@ -431,9 +449,9 @@ export function outdoor(root,field,art) {
     for(const x of [-10.6,10.6]) lamp(add,field,art,x,-.39);
   }
   batch.flush();
-  return { waterClocks, obstacles, landmarks,gorge,harbor,dispose:gorge?.dispose,update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update??flowerCourt?.update,
+  return { waterClocks, obstacles, landmarks,gorge,harbor,dispose:gorge?.dispose??lanternMarket?.dispose,update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update??flowerCourt?.update,
     get gardenBlooms(){return flowerCourt?.blooms;},get gardenCourt(){return flowerCourt?.report;},
-    get market(){return lanternMarket?.report;} };
+    marketWind:lanternMarket?.react,get market(){return lanternMarket?.report;} };
 }
 
 export function palace(root,layout,art,arena) {
