@@ -1,5 +1,6 @@
 import * as T from "three";
 import { PI, TAU, batches, joint, mat, seeded, smooth } from "./visual.mjs";
+import { furnaceFire } from "./forge-materials.mjs";
 
 const slate=["#685754","#78615a","#816b61","#665659","#93796a"];
 const brick=["#644249","#79504a","#86594b","#936350"];
@@ -97,6 +98,7 @@ export function forgeCourt(root,height,center) {
   const court=joint(root,0,0,0),rand=seeded(17242);
   const {add,flush}=batches(court);
   const {x:cx,z:cz}=center;
+  const time={value:0},fireHeat={value:1};
   flagstones(court,height,cx,cz,rand,add);
 
   const shedX=cx-5.7,shedZ=cz-3.8,shedY=height(shedX,shedZ);
@@ -150,9 +152,13 @@ export function forgeCourt(root,height,center) {
       block(Math.cos(a)*1.05,1.16+Math.sin(a)*.95,.69,.33,.38,.72,brick[(i+2)%4],{tilt:a-PI/2,finish:"stone"});
     }
     block(0,.49,.62,1.44,.24,.68,"#3b2b30");
+    const flame=furnaceFire(time,fireHeat);
+    flame.position.set(x,y+.51*size,face-.16*size);
+    flame.scale.set(1.59*size,1.48*size,1);
+    court.add(flame);
     for(let i=0;i<10;i++) {
-      const px=(rand()-.5)*1.44,py=.58+rand()*.27,pz=.57+(rand()-.5)*.57;
-      add("pebble",x+px*size,y+py*size,z+pz*size,.23*size,.22*size,.23*size,i%3?"#e45f38":"#ffb552",{finish:"glow",shadow:false});
+      const px=(rand()-.5)*1.44,py=.56+rand()*.095,pz=.72+(rand()-.5)*.49;
+      add("pebble",x+px*size,y+py*size,z+pz*size,.16*size,.13*size,.18*size,i%3?"#624144":"#9f5235",{finish:"stone",shadow:false});
     }
     for(let i=0;i<4;i++) {
       const offset=(i-1.5)*.26;
@@ -175,10 +181,10 @@ export function forgeCourt(root,height,center) {
     add("disk",x,y+.11,z,.84,.24,.80,"#544249",{finish:"stone"});
     add("trunk",x,y+.62,z,.16,.99,.16,"#776052",{finish:"metal"});
     add("bowl",x,y+1.15,z,.68,.31,.68,"#8a594b",{finish:"metal"});
-    add("disk",x,y+1.31,z,.52,.081,.53,"#ed8e48",{finish:"glow",shadow:false});
+    add("disk",x,y+1.31,z,.52,.081,.53,"#692e27",{finish:"metal",shadow:false});
     for(let i=0;i<4;i++) {
       const a=i*TAU/4;
-      add("pebble",x+Math.sin(a)*.15,y+1.36,z+Math.cos(a)*.12,.16,.19,.16,"#ff9d46",{finish:"glow",shadow:false});
+      add("pebble",x+Math.sin(a)*.15,y+1.36,z+Math.cos(a)*.12,.14,.11,.14,"#9e543a",{finish:"stone",shadow:false});
     }
   }
   flush();
@@ -192,11 +198,10 @@ export function forgeCourt(root,height,center) {
     fragmentShader:`varying float intensity;
       void main(){float rim=1.-smoothstep(.12,.50,length(gl_PointCoord-.5));gl_FragColor=vec4(1.,.54,.22,rim*intensity*.67);}`});
   const motes=new T.Points(geometry,material);motes.frustumCulled=false;motes.userData={geometry:true,material:true};court.add(motes);
-  const time={value:0};
+  let flare=0;
   return {time,update(quality) {
     motes.visible=quality!=="light";
     const t=time.value;
-    for(const [i,fire] of origins.entries())fire.light.intensity=(14+2.5*Math.sin(t*6.7+i)+1.4*Math.sin(t*14.2+i*3))*fire.size;
     for(const [i,{plume,x,y,z,shift,size}] of smoke.entries()){
       const life=(t*.26+shift)%1;
       plume.visible=quality!=="light"||i%2===0;
@@ -212,5 +217,12 @@ export function forgeCourt(root,height,center) {
       heat.setX(i,Math.sin(life*PI)*(.36+(i%8)*.08));
     }
     position.needsUpdate=heat.needsUpdate=true;
-  }};
+  },react(pose,still) {
+    const t=time.value;
+    flare=!still&&pose?.element==="forgeSlam"?pose.contact:0;
+    fireHeat.value=.88+.20*Math.sin(t*5.21)**2+flare*1.09;
+    for(const [i,fire] of origins.entries()){
+      fire.light.intensity=(14+2.5*Math.sin(t*6.7+i)+1.4*Math.sin(t*14.2+i*3)+flare*23)*fire.size;
+    }
+  },get flare(){return flare;}};
 }

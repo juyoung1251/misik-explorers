@@ -127,7 +127,7 @@ export function tube(group, a,b,r,color, finish="paint") {
   return result;
 }
 
-export function batches(group) {
+export function batches(group,materialFor=(finish)=>mat("#ffffff",finish)) {
   const pool = new Map();
   const transform = new T.Object3D();
   function add(shape,x,y,z,w,h,d,color, { turn=0, pitch=0, tilt=0, finish="paint", shadow=true }={}) {
@@ -141,7 +141,7 @@ export function batches(group) {
   }
   function flush() {
     for (const {shape,finish,shadow,items} of pool.values()) {
-      const mesh = new T.InstancedMesh(shapes[shape],mat("#ffffff",finish),items.length);
+      const mesh = new T.InstancedMesh(shapes[shape],materialFor(finish),items.length);
       items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
       mesh.castShadow=shadow;
       mesh.receiveShadow=true;

@@ -1,9 +1,11 @@
 import * as T from "three";
-import { TAU, PI, smooth, blend, mat, put, joint, batches, seeded } from "./visual.mjs";
+import { TAU, PI, smooth, blend, mat, put, joint, batches, seeded, windClock } from "./visual.mjs";
 import { courtBlend, COURT_FLOOR } from "./observatory.mjs";
 import { forestHeight, forestTextures } from "./dew-forest.mjs";
 import { buildRiverGorge } from "./river-gorge.mjs";
 import { forgeCourt } from "./forge-court.mjs";
+import { forgeDistrict } from "./forge-district.mjs";
+import { forgeEarth } from "./forge-materials.mjs";
 import { dock, dockHeight, pierBed, pierCourt } from "./pier-court.mjs";
 import { marketCourt } from "./market-court.mjs";
 import { gardenCourt } from "./garden-court.mjs";
@@ -12,7 +14,8 @@ import { palaceMarble } from "./palace-marble.mjs";
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
   forest:{sky:"#537b91",horizon:"#446d83",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#a7cfe4",fog:38,light:3.48,ambient:1.40},
-  forge:{sky:"#855d67",horizon:"#e3ae93",ground:"#986957",stone:"#b59b82",sun:"#ffcf9b",shade:"#beb1ce",fog:56,light:2.85,ambient:1.52},
+  forge:{sky:"#73556f",horizon:"#bc8780",ground:"#857267",stone:"#b2a29b",sun:"#ffe0ae",shade:"#bbc0df",fog:64,light:2.56,ambient:1.49,forgeSky:true,
+    grass:["#726a49","#887854","#776661","#96876a"]},
   pier:{sky:"#5ba3c9",horizon:"#bddce4",ground:"#8f9b77",stone:"#c2b794",sun:"#ffedcf",shade:"#a6cbe1",fog:73,light:2.87,ambient:1.72},
   market:{sky:"#171f43",horizon:"#856b89",ground:"#665977",stone:"#a38a86",sun:"#d3d2ff",shade:"#909acb",fog:64,light:1.63,ambient:1.58,night:true,marketSky:true},
   valley:{sky:"#7193ad",horizon:"#6d8a98",ground:"#728773",stone:"#9faba7",sun:"#ffe7bb",shade:"#a9d0e0",fog:46,light:2.67,ambient:1.71},
@@ -57,13 +60,13 @@ function trailDistance(field,x,z) {
 export function dreamSky(art) {
   const g=new T.SphereGeometry(150,24,16);
   const m=new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,defines:art.marketSky?{MARKET_SKY:1}:{},
-    uniforms:{ top:{value:new T.Color(art.sky)},low:{value:new T.Color(art.horizon)},sun:{value:new T.Color(art.sun)},night:{value:art.night?1:0}},
+    side:T.BackSide,depthWrite:false,defines:art.marketSky?{MARKET_SKY:1}:art.forgeSky?{FORGE_SKY:1}:{},
+    uniforms:{ top:{value:new T.Color(art.sky)},low:{value:new T.Color(art.horizon)},sun:{value:new T.Color(art.sun)},night:{value:art.night?1:0},skyTime:windClock},
     vertexShader:"varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader:[
-      "uniform vec3 top;uniform vec3 low;uniform vec3 sun;uniform float night;varying vec3 vDir;",
+      "uniform vec3 top;uniform vec3 low;uniform vec3 sun;uniform float night,skyTime;varying vec3 vDir;",
       "float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}",
-      `#ifdef MARKET_SKY
+      `#if defined(MARKET_SKY) || defined(FORGE_SKY)
        float vapor(vec2 p){
          vec2 a=floor(p),v=fract(p);v=v*v*(3.-2.*v);
          return mix(mix(hash(a),hash(a+vec2(1.,0.)),v.x),mix(hash(a+vec2(0.,1.)),hash(a+1.),v.x),v.y);
@@ -72,6 +75,15 @@ export function dreamSky(art) {
       "void main(){vec3 d=normalize(vDir);vec3 c=mix(low,top,smoothstep(-.14,.39,d.y));",
       "float s=max(0.,dot(d,normalize(vec3(-.63,.42,-.65))));",
       "c=mix(c,sun,pow(s,15.)*.24*(1.-night));c+=sun*pow(s,370.)*.65*(1.-night);",
+      `#ifdef FORGE_SKY
+       vec2 arc=vec2(atan(d.x,-d.z),atan(d.y,length(d.xz)));
+       vec2 downwind=arc*vec2(6.3,25.)+vec2(-skyTime*.018,sin(arc.x*3.2)*.85);
+       float layers=vapor(downwind)*.58+vapor(downwind*2.16+7.)*.27+vapor(downwind*4.22+19.)*.15;
+       float sweep=smoothstep(.025,.126,arc.y)*(1.-smoothstep(.36,.70,arc.y));
+       float clouds=smoothstep(.405,.76,layers)*sweep;
+       vec3 glow=mix(vec3(.20,.13,.21),vec3(.58,.40,.40),smoothstep(.10,.50,s));
+       c=mix(c,glow,clouds*.68)+vec3(.40,.24,.15)*smoothstep(.63,.78,layers)*sweep*pow(s,6.)*.33;
+       #endif`,
       "if(night>0.){vec2 a=vec2(atan(d.x,-d.z),atan(d.y,length(d.xz)));vec2 grid=a*vec2(113.,95.);vec2 cell=floor(grid);",
       "float h=hash(cell);vec2 q=fract(grid)-(.18+.64*vec2(hash(cell+4.),hash(cell+17.)));",
       "float g=(1.-smoothstep(.018,.135,length(q)))*step(.924,h)*smoothstep(.035,.22,d.y);",
@@ -101,7 +113,7 @@ export function dreamSky(art) {
   return world;
 }
 
-function earth(group, field, art) {
+function earth(group, field, art,forgeHeat) {
   const mesh=new T.PlaneGeometry(160,150,100,96);
   mesh.rotateX(-PI/2);
   mesh.translate(0,0,-22);
@@ -126,8 +138,15 @@ function earth(group, field, art) {
   mesh.setAttribute("color",new T.Float32BufferAttribute(tint,3));
   mesh.setAttribute("pathTone",new T.Float32BufferAttribute(pathTone,1));
   mesh.computeVertexNormals();
+  if(forgeHeat){
+    const ground=new T.Mesh(mesh,forgeEarth(forgeHeat));
+    ground.receiveShadow=true;
+    ground.userData={geometry:true,material:true};
+    group.add(ground);
+    return;
+  }
   const {moss,soil,stone}=forestTextures();
-  const rockFloor=["forge","pier","market","jangyard","observatory"].includes(field.id);
+  const rockFloor=["pier","market","jangyard","observatory"].includes(field.id);
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:rockFloor?stone:soil,bumpScale:.043});
   material.customProgramCacheKey=()=>"layered-earth";
   material.onBeforeCompile=shader=>{
@@ -301,6 +320,7 @@ export function outdoor(root,field,art) {
   const landmarks=[];
   const gorge=field.id==="valley"?buildRiverGorge(root,(x,z)=>heightAt(field,x,z)):null;
   const kiln=field.id==="forge"?forgeCourt(root,(x,z)=>heightAt(field,x,z),field.boss):null;
+  const district=kiln?forgeDistrict(root,(x,z)=>heightAt(field,x,z),field):null;
   const harbor=field.id==="pier"?pierCourt(root,(x,z)=>groundAt(field,x,z)):null;
   const lanternMarket=field.id==="market"?marketCourt(root,(x,z)=>heightAt(field,x,z),field.props.filter(([kind])=>kind==="stall")):null;
   const flowerCourt=field.id==="garden"?gardenCourt(root,(x,z)=>heightAt(field,x,z),field.boss,field.sealCount,
@@ -310,11 +330,11 @@ export function outdoor(root,field,art) {
   if(harbor)waterClocks.push(harbor.time);
   if(lanternMarket)waterClocks.push(lanternMarket.time);
   if(flowerCourt)waterClocks.push(flowerCourt.time);
-  earth(root,field,art);
-  for(let i=0;i<32&&!art.night&&!harbor;i++) {
+  earth(root,field,art,district?.heat);
+  for(let i=0;i<32&&!art.night&&!harbor&&!district;i++) {
     const x=-72+i*4.8+rand()*3;
     const z=-40-rand()*27,h=6+rand()*16;
-    const tint=field.id==="forge"?"#8a5b5a":i%2?"#5d7a77":"#698c85";
+    const tint=i%2?"#5d7a77":"#698c85";
     add("orb",x,h*.09+heightAt(field,x,z)-2.4,z,14+rand()*18,h,13+rand()*9,tint,{turn:rand()*TAU,shadow:false});
   }
   for(let i=0;i<88&&!gorge;i++) {
@@ -347,7 +367,7 @@ export function outdoor(root,field,art) {
     const base=heightAt(field,x,z);
     switch (kind) {
       case "house":case "forge":case "stall":
-        if(!lanternMarket||kind!=="stall")architecture(add,field,art,x,z,kind);
+        if(!district&&(!lanternMarket||kind!=="stall"))architecture(add,field,art,x,z,kind);
         obstacles.push([x,base+.15,z,1.86,1.64,2.67]);
         break;
       case "tree":
@@ -466,16 +486,6 @@ export function outdoor(root,field,art) {
       for(let i=0;i<13;i++) add("box",(i-6)*.33,.129,vent.z,.118,.075,.50,"#a5927a",{finish:"metal"});
       landmarks.push({kind:"steam",x:vent.x,z:vent.z,y:heightAt(field,vent.x,vent.z)});
     }
-    for(const [x,z,scale] of [[-9.31,-19.0,1.20],[8.55,-21.6,1.19],[11.32,-24.11,.96]]) {
-      architecture(add,field,art,x,z,"forge",scale);
-      const y=heightAt(field,x,z);
-      for(let i=0;i<3;i++) {
-        const px=x+(i-1)*.67;
-        add("bowl",px,y+.22,z+2.36,.54,.47,.52,"#866050",{finish:"metal"});
-        add("disk",px,y+.45,z+2.36,.41,.038,.41,"#ef9d5e",{finish:"glow",shadow:false});
-      }
-      foreground.push(...lamp(add,field,art,x-1.62,z+2.21));
-    }
   } else if(field.id==="ridge") {
     for(let i=0;i<12;i++) {
       const x=(i-5.5)*1.62,z=-.7+Math.sin(i*.7)*.22;
@@ -484,7 +494,9 @@ export function outdoor(root,field,art) {
     for(const x of [-10.6,10.6]) foreground.push(...lamp(add,field,art,x,-.39));
   }
   batch.flush();
-  return { waterClocks, obstacles, duelObstacles:[...obstacles,...foreground],cameraProps,landmarks,gorge,harbor,dispose:gorge?.dispose??lanternMarket?.dispose,update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update??flowerCourt?.update,
+  const forgeUpdate=kiln?(quality,scale,frame)=>{kiln.update(quality);district.update(quality,scale,frame);}:null;
+  return { waterClocks, obstacles, duelObstacles:[...obstacles,...foreground],cameraProps,landmarks,gorge,harbor,forgeDistrict:district,forgeCourt:kiln,
+    dispose:gorge?.dispose??lanternMarket?.dispose,update:gorge?.update??forgeUpdate??harbor?.update??lanternMarket?.update??flowerCourt?.update,
     get gardenBlooms(){return flowerCourt?.blooms;},get gardenCourt(){return flowerCourt?.report;},
     marketWind:lanternMarket?.react,gardenWind:flowerCourt?.react,get market(){return lanternMarket?.report;} };
 }

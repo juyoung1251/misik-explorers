@@ -329,7 +329,7 @@ export function createScene(canvas, worldData) {
       environment=field.id==="forest"?buildDewForest(staticRoot,field):outdoor(staticRoot,field,art);
       arenaEnvironment=null;
       if(field.id==="observatory") starCourt=buildObservatory(staticRoot,(x,z)=>heightAt(field,x,COURT_Z+z)-COURT_FLOOR);
-      else if(field.id!=="forest"&&!art.marketSky) clouds=cloudBank(staticRoot,field.name.charCodeAt(0),art.horizon);
+      else if(field.id!=="forest"&&!art.marketSky&&!art.forgeSky) clouds=cloudBank(staticRoot,field.name.charCodeAt(0),art.horizon);
       for(const key of starterIds) {
         const starter=creature(key,species[key]);
         staticRoot.add(starter.root);
@@ -1122,6 +1122,8 @@ export function createScene(canvas, worldData) {
     environment.harbor?.wash(duel?spectacle.tideTrack:null,frame.time);
     environment.marketWind?.(duel?spectacle.lanternTrack:null,frame);
     environment.gardenWind?.(duel?spectacle.gardenWind:null,frame);
+    environment.forgeDistrict?.react(duel?.pose,frame.still);
+    environment.forgeCourt?.react(duel?.pose,frame.still);
     dewLightFrame(forest,clock,quality);
     finish.draw(scene,camera,quality,scaleFactor,forest,lens,clock,sunlight.shadow);
     paintedEncounter=frame.battle?.enemy??"";
@@ -1132,7 +1134,7 @@ export function createScene(canvas, worldData) {
     get hasRoseGlass(){return glass.ready;},
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,mossBlades:environment?.mossBlades??0,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
-      wildFraming:framingGuard.report,forgeScuff:forgeTrail.report,
+      wildFraming:framingGuard.report,forgeScuff:forgeTrail.report,forgeDistrict:environment?.forgeDistrict?.report,forgeCourtFlare:environment?.forgeCourt?.flare,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,woodlandRunoff:runoff.report,sporeGust:spectacle.sporeGust,
       forgeImpact:spectacle.forgeImpact,pierWave:spectacle.pierWave,pierDeck:environment?.harbor?.deck,leafCuts:spectacle.leafCuts,
