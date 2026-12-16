@@ -166,7 +166,7 @@ export function createScene(canvas, worldData) {
   const dust=new T.Group();
   const spectacle=battleSpectacle(ambientParticles);
   const moments=encounterVisuals(ambientParticles);
-  const moonCourt=moonArena(scene);
+  const moonCourt=moonArena(scene,glass.material.uniforms.map);
   const ward=guardWard(ambientParticles);
   scene.add(ambientParticles,dust);
   const dustMat=new T.MeshBasicMaterial({color:"#ffdab0",transparent:true,opacity:.64,depthWrite:false,toneMapped:false});
@@ -680,9 +680,10 @@ export function createScene(canvas, worldData) {
       guard:f.guard,yielding:victory?reveal:0,...(hostile?acting:receiving),jump:(hostile?pose.lift:0)+wildHop,
       entranceCrouch,entranceBounce,entranceLand
     });
-    hero.root.visible=!arena;
-    if(!arena) {
-      const homeX=x-(observatory?4.32:forest?3.16:theater?3.42:4.05),homeZ=z+(observatory?2.55:forest?1.32:theater?2.16:1.68);
+    hero.root.visible=true;
+    {
+      const homeX=x-(arena?3.86:observatory?4.32:forest?3.16:theater?3.42:4.05);
+      const homeZ=z+(arena?1.73:observatory?2.55:forest?1.32:theater?2.16:1.68);
       const approach=(frame.still?0:reveal)*(defeat?.94:.76);
       const meet=Math.max(approach,trust*.91);
       const greetX=accepted?blend(movedA-.85,movedA-.79,trust):movedA-.85;
@@ -697,7 +698,7 @@ export function createScene(canvas, worldData) {
       const lookUp=lookingAtWild?footB+(accepted?.87:1.31):footA+blend(.97,.50,tending)+curtain*.65;
       const sceneTurn=blend(forest||theater?-.96:-1.11,defeat?Math.atan2(hx-movedA,hz-arcA):-2.16-curtain*.49,approach);
       const offerTurn=Math.atan2(hx-movedB,hz-arcB);
-      hero.update({x:hx,y:observatory?feet:fieldHeight(hx,hz),z:hz,
+      hero.update({x:hx,y:arena?.037:observatory?feet:fieldHeight(hx,hz),z:hz,
         turn:blendTurn(blendTurn(arrivalRoots?.hero.turn??sceneTurn,sceneTurn,settle),offerTurn,Math.max(recruitPose,trust)*.86),
         ...animation,ready:intro===null&&(meet<.18||meet>.87),
         motion:frame.still?0:Math.max(arrivalHop*.68,meet*(1-meet)*2.86),
@@ -705,7 +706,7 @@ export function createScene(canvas, worldData) {
         brace:hostile?pose.hurt*.54:0,attention:Number(f.phase==="question"),comfort:Math.max(tending,trust*.43),offer:recruitPose,
         gesture,
         target:[glanceX,lookUp,glanceZ],
-        terrain:observatory?null:fieldHeight});
+        terrain:observatory||arena?null:fieldHeight});
     }
     const grade=quality==="light"?0:1;
     const highlight=hostile?pose.contact:pose.charge*.66+pose.strike*.44;
@@ -812,9 +813,10 @@ export function createScene(canvas, worldData) {
       const stage=isDuel?.castleStage??0,royal=isDuel?.stance;
       const wobble=frame.still?0:(isDuel?.pose.contact??0)*.087*Math.sin(frame.time*73);
       const ground=castle?0:fieldHeight(x,z);
-      const [ox,oz]=rotateView(-(forestWild?2.08:2.68)+stage*.39,(forestWild?8.08:royal?9.35:9.45)+(portrait?2.9:0),isDuel?.wildYaw??0);
-      desired.set(x+ox+wobble,ground+(forestWild?2.67:royal?4.03:3.68)-stage*.15+(portrait?1.04:0),z+oz);
-      focus.set(x+(royal?.24:forestWild?-.44:-.22)+wobble,ground+(forestWild?1.14:royal?1.74:1.22),z-.38);
+      const [ox,oz]=rotateView(-(forestWild?2.08:2.68)+stage*.41,(forestWild?8.08:royal?8.82:9.45)+(portrait?2.9:0),isDuel?.wildYaw??0);
+      const ritual=royal&&!frame.still?isDuel.pose.charge:0;
+      desired.set(x+ox+wobble-ritual*.15,ground+(forestWild?2.67:royal?3.55:3.68)-stage*.12+(portrait?1.04:0)+ritual*.22,z+oz);
+      focus.set(x+(royal?.08:forestWild?-.44:-.22)+wobble+ritual*.17,ground+(forestWild?1.14:royal?1.77:1.22)+ritual*.17,z-.51);
     } else if(frame.story&&castle) {
       if(frame.story==="welcome") {
         desired.set(-1.52,5.0+(portrait?1.8:0),13.75);
@@ -1019,6 +1021,7 @@ export function createScene(canvas, worldData) {
       lens={far:blend(Math.max(actorDepth,rivalDepth)+1.09,actorDepth+1.68,duel.reveal),
         blur:duel.pose.live&&!frame.still?.38:duel.forest?.47:.73,x:(projected.x+1)*.5,y:(projected.y+1)*.5,
         impact:frame.still||!frame.fx?.amount?0:duel.pose.contact};
+      if(duel.stance&&!light)lens.palace={...duel.origin,stage:duel.castleStage};
       const heat=spectacle.emberHeat;
       if(heat&&!light&&!frame.still){
         const depth=-projected.set(heat.x,heat.y+.17,heat.z).applyMatrix4(camera.matrixWorldInverse).z;

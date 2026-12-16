@@ -5,7 +5,7 @@ import { marketGuardian, poseMarketGuardian, hornGuardian } from "./guardian-cra
 import { gardenGuardian, poseGardenGuardian } from "./garden-guardian.mjs";
 import { forgeGuardian, plantForgeHammer } from "./forge-guardian.mjs";
 import { pierGuardian } from "./pier-guardian.mjs";
-import { moonRegent } from "./moon-regent.mjs";
+import { moonRegent, poseMoonRegent } from "./moon-regent.mjs";
 import { poseSpringGuardian, springGuardian, springScratch } from "./spring-guardian.mjs";
 
 function detail(root,shape,p,size,color,options) {
@@ -372,7 +372,6 @@ export function creature(key,spec) {
   const [firstGrowth,secondGrowth]=groups.partnerGrowth??[crest,crestAccent];
   const tailPitch=groups.tail.rotation.x;
   const faceOffset=key.charCodeAt(key.length-1)*.079;
-  const moonTint=groups.moonRegent?new T.Color():null;
   const springPose=groups.riverLegs?springScratch():null;
   const forgeScratch=groups.forge?{
     target:new T.Vector3(),axis:new T.Vector3(),bend:new T.Vector3(),
@@ -696,39 +695,7 @@ export function creature(key,spec) {
       groups.head.rotation.x+=charge*.10+landing*.17;
       if(forgePlant>.002&&terrain)for(const rig of hammers)plantForgeHammer(body,rig,terrain,forgePlant,forgeScratch);
     }
-    if(groups.moonRegent) {
-      const moon=groups.moonRegent;
-      const ease=still?1:1-Math.exp(-dt*6.8);
-      moon.seal=blend(moon.seal,stage,ease);
-      const spread=smooth(.12,1.21,moon.seal);
-      const radiant=smooth(1.13,1.96,moon.seal);
-      const ink=element==="inkWave",crescent=element==="ivoryArc",glass=element==="glassFall",shift=element==="stanceShift";
-      const uncoil=shift?charge*.66+strike*.41:0;
-      const brace=ink?charge*.76:0;
-      const rise=glass?charge*.87+strike*.17:0;
-      body.position.y+=rise*.112-brace*.13;
-      body.rotation.x+=brace*.18-rise*.14;
-      body.rotation.y+=(crescent?twist*.51:0)+uncoil*.15;
-      groups.head.rotation.x+=brace*.31-(crescent?charge*.20:0)-rise*.33;
-      groups.head.rotation.z+=(crescent?twist*.14:0)-flinch*.11;
-      moon.charm.rotation.x=brace*.19-(glass?charge*.20:0)-strike*.12;
-      moon.warmth.emissive.lerp(moonTint.set(stanceTint??"#c5a7ff"),ease);
-      moon.warmth.emissiveIntensity=.60+charge*.92+uncoil*.77+radiant*.37;
-      for(const {crown,side} of moon.prongs) {
-        crown.rotation.set(-.076-brace*.24+rise*.24+flinch*.12,side*(.11+spread*.24+(crescent?charge*.31-strike*.22:0)),
-          side*(-.21-spread*.24-radiant*.115+brace*.29-uncoil*.30));
-      }
-      for(const {mantle,side} of moon.mantle) {
-        const ripple=still?0:Math.sin(time*3.2+side*.69)*.024;
-        mantle.rotation.set(-.08+strike*.15+uncoil*.25+ripple,-side*(.14+spread*.27+radiant*.21),
-          -side*(.39-spread*.17-radiant*.25+brace*.31-uncoil*.28));
-      }
-      for(const {leg,knee,side,front} of moon.limbs) {
-        const step=front&&side===1?(crescent?charge*.46:rise*.84):rise*.16;
-        leg.rotation.x+=step*.68-brace*(front?.31:.12);
-        knee.rotation.x=step*.71+brace*.23+(front?strike*.08:0);
-      }
-    }
+    if(groups.moonRegent)poseMoonRegent(body,groups,{stage,still,dt,time,stanceTint,charge,strike,flinch,recover,hurt,age,twist,element});
     if(groups.gardenFeathers)poseGardenGuardian(body,groups,{time,age,stage,gait,phase,flinch,guardPose,recover,hurt,still,gale:galeForm});
     if(springPose)poseSpringGuardian(body,groups,{phase,gait,still,turn,age,spring:springForm,charge,landing,hurt,flinch,guardPose,terrain},springPose);
     if(groups.expression) {

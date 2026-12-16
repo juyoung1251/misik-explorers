@@ -1,5 +1,6 @@
 import * as T from "three";
 import { dewAirGLSL } from "./dew-air.mjs";
+import { moonAirGLSL } from "./moon-air.mjs";
 import { dewLightUniforms } from "./dew-light.mjs";
 
 export function sceneFinish(renderer) {
@@ -15,7 +16,7 @@ export function sceneFinish(renderer) {
       dewShadowMatrix:{value:new T.Matrix4()},dewShadowMap:{value:null},dewShadowReady:{value:0},dewShadowTexel:{value:new T.Vector2()},
       pixel:{value:new T.Vector2()},projectionScale:{value:new T.Vector2()},mode:{value:0},detail:{value:0},
       farFocus:{value:0},shockCenter:{value:new T.Vector2()},focusStrength:{value:0},shock:{value:0},
-      heatLens:{value:new T.Vector4()}
+      heatLens:{value:new T.Vector4()},palaceLight:{value:new T.Vector4()}
     },
     vertexShader:`varying vec2 screenUV;
       void main(){screenUV=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -28,6 +29,7 @@ export function sceneFinish(renderer) {
       uniform float mode,detail,farFocus,focusStrength,shock;
       varying vec2 screenUV;
       ${dewAirGLSL}
+      ${moonAirGLSL}
 
       vec3 eyePosition(vec2 uv,float depth){
         vec4 eye=inverseProjection*vec4(uv*2.-1.,depth*2.-1.,1.);
@@ -119,6 +121,7 @@ export function sceneFinish(renderer) {
           vec2 centered=(uv-.5)*vec2(1.02,.75);
           base*=1.-.129*smoothstep(.26,.65,length(centered));
         }
+        if(palaceLight.w>.5)base=palaceAir(base,eye);
         gl_FragColor=vec4(max(base,vec3(0.)),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -171,6 +174,8 @@ export function sceneFinish(renderer) {
     surface.uniforms.shock.value=lens?.impact??0;
     const heat=lens?.heat;
     surface.uniforms.heatLens.value.set(heat?.x??0,heat?.y??0,heat?.depth??0,heat?.weight??0);
+    const palace=lens?.palace;
+    surface.uniforms.palaceLight.value.set(palace?.x??0,palace?.z??0,palace?.stage??0,Number(Boolean(palace)));
     renderer.render(stage,screen);
     calls+=renderer.info.render.calls;triangles+=renderer.info.render.triangles;
   }

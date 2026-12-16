@@ -7,6 +7,7 @@ import { forgeCourt } from "./forge-court.mjs";
 import { dock, dockHeight, pierBed, pierCourt } from "./pier-court.mjs";
 import { marketCourt } from "./market-court.mjs";
 import { gardenCourt } from "./garden-court.mjs";
+import { palaceMarble } from "./palace-marble.mjs";
 
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
@@ -462,6 +463,7 @@ export function palace(root,layout,art,arena) {
   if (!arena) waterClocks.push(water(root,0,-1.57,0,89,85,["#294c63","#719baf"]));
   for (const x of [-1,1]) {
     if(arena) {
+      palaceMarble(root);
       lamp(add,{id:"castle"},art,x*5.75,-4.85,.22,1.19);
       add("box",x*13.05,3.8,-2.05,.62,7.62,13.65,"#495d68",{finish:"stone"});
       add("box",x*12.673,.30,-2.05,.25,.50,13.71,"#708a85",{finish:"stone"});
