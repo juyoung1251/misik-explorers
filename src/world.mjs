@@ -981,7 +981,7 @@ export function createScene(canvas, worldData) {
     get hasRoseGlass(){return glass.ready;},
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
-      gardenBlooms:environment?.gardenBlooms??0,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
+      gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
       waterGathering:spectacle.waterGathering,sporeGust:spectacle.sporeGust,leafCuts:spectacle.leafCuts,frameTime:avgInterval};}
   };
 }

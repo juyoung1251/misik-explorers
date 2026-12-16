@@ -432,7 +432,7 @@ export function outdoor(root,field,art) {
   }
   batch.flush();
   return { waterClocks, obstacles, landmarks, update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update??flowerCourt?.update,
-    get gardenBlooms(){return flowerCourt?.blooms;} };
+    get gardenBlooms(){return flowerCourt?.blooms;},get gardenCourt(){return flowerCourt?.report;} };
 }
 
 export function palace(root,layout,art,arena) {

@@ -234,6 +234,25 @@ export function hornGuardian(body,spec,groups,ridge=false) {
   plume.rotation.x=-.73;
 }
 
+const petalRose=new T.Color("#a65976"),petalDusk=new T.Color("#69425f"),
+  petalBlush=new T.Color("#cd8c9e"),petalCream=new T.Color("#f3be94"),petalPollen=new T.Color("#ecd194");
+
+function gardenCoatTint(out,a,y){
+  const front=.5+.5*Math.cos(a+.19);
+  const tiers=.51+.25*Math.sin(y*25+Math.sin(a*12)*1.82)+.12*Math.sin(y*45-a*31);
+  out.copy(petalDusk).lerp(petalRose,.50+front*.25+tiers*.19)
+    .lerp(petalBlush,smooth(.52,1.17,y)*(.23+tiers*.38)*front);
+}
+
+function fanFeatherTint(out,a,y){
+  const t=smooth(.08,1.31,y),face=.5+.5*Math.cos(a+.20);
+  const striation=.5+.5*Math.cos(y*115+Math.sin(a*8)*1.67);
+  const eyeSpot=Math.hypot((y-.897)/.134,(1-face)/.29);
+  const rim=1-smooth(.72,1.15,eyeSpot),heart=1-smooth(.35,.68,eyeSpot);
+  out.copy(petalDusk).lerp(petalRose,t*.82+.08).lerp(petalBlush,face*(.27+striation*.13)+t*.2)
+    .lerp(petalCream,rim*.95).lerp(petalDusk,heart*.89).lerp(petalPollen,smooth(1.12,1.25,y)*.49);
+}
+
 export function gardenGuardian(body,spec,groups) {
   const {color,pale,detail}=spec;
   const expression=groups.expression={eyes:[],brows:[]};
@@ -241,7 +260,7 @@ export function gardenGuardian(body,spec,groups) {
   groups.gardenWings=[];
   model(body,"garden-plumage-body",[[.22,.038,.125,0,.178],[.315,.267,.344,0,.098],[.533,.368,.548,0,.094],
     [.778,.366,.549,0,.10],[.991,.280,.407,0,-.098],[1.141,.18,.224,0,-.191],[1.239,.096,.119,0,-.237]],
-    [0,0,0],color,"fur",{around:43,deform:(a,y)=>1+.060*Math.cos(a*5+y*9)});
+    [0,0,0],"#ffffff","fur",{around:48,tint:gardenCoatTint,deform:(a,y)=>1+.060*Math.cos(a*5+y*9)});
   model(body,"garden-curved-bib",[[.363,.067,.082,0,.056],[.490,.196,.117],[.664,.259,.156,0,-.016],
     [.842,.224,.167,0,-.076],[.994,.172,.124,0,-.107],[1.117,.121,.076,0,-.130]],
     [0,0,-.29],pale,"fur",{around:34,deform:(a,y)=>1+.063*Math.cos(a*7+y*17)});
@@ -260,6 +279,10 @@ export function gardenGuardian(body,spec,groups) {
         [0,0,0],i%3===0?"#e4b18d":i%3===1?"#bc728d":"#95779c","fur",{around:25,deform:(a,y)=>1+.057*Math.sin(a*7+y*11)});
       stitch(quill,[[0,-.57,-.029],[.009,-.40,-.084],[.012,-.24,-.075],[0,-.078,-.060]],
         .008,i%3===0?"#f4caa3":"#e7a6ab","fur");
+      if(i<4)for(const [y,w] of [[-.355,.061],[-.261,.073],[-.164,.058]]){
+        stitch(quill,[[-w,y+.055,-.049],[.012,y,-.086],[w,y+.056,-.049]],.0049,
+          i%3===0?"#d4976d":"#c58091","fur");
+      }
     }
     for(let i=0;i<3;i++) {
       const barb=joint(body,side*(.116+i*.054),1.064-i*.055,-.299+i*.032);
@@ -277,6 +300,12 @@ export function gardenGuardian(body,spec,groups) {
   for(const side of [-1,1]) {
     expression.eyes.push(eye(head,side*.143,.034,-.171,.391,"#903955",{white:true,turn:-side*.40}));
     expression.brows.push(stitch(head,[[side*.094,.100,-.203],[side*.143,.111,-.197],[side*.195,.098,-.151]],.014,"#974e76","fur"));
+    for(let i=0;i<4;i++){
+      const patch=joint(head,side*(.174+i*.011),-.059-i*.017,-.145+i*.03);
+      patch.rotation.set(.38,side*-.38,side*(.80+i*.11));
+      model(patch,"garden-cheek-plumage",[[-.079,.009,.008],[-.062,.031,.015],[-.010,.041,.020],
+        [.045,.028,.018],[.060,.006,.005]],[0,0,0],i<2?"#f1bbac":"#d28c9f","fur",{around:18});
+    }
   }
   const beak=joint(head,0,-.063,-.192);beak.rotation.x=-1.67;
   model(beak,"garden-petal-beak",[[0,.126,.075],[.100,.103,.058],[.178,.060,.030],[.220,.007,.006]],
@@ -292,10 +321,9 @@ export function gardenGuardian(body,spec,groups) {
     const feather=joint(tail,(i-2.5)*.054,0,.11);feather.rotation.set(1.02,0,-(i-2.5)*.39);
     feathers.tail.push({pivot:feather,fan:feather.rotation.z});
     feather.scale.y=.80+.31*Math.sin(i/5*PI);
-    model(feather,"garden-splayed-tail",[[0,.048,.029],[.230,.091,.044],[.482,.114,.047,0,.033],[.717,.142,.059,0,.049],
-      [.968,.123,.065,0,.104],[1.159,.072,.034,0,.167],[1.275,.006,.005,0,.152]],
-      [0,0,0],i%2?"#d88d9a":"#9c729c","fur",{around:27});
-    swell(feather,[0,.938,-.012],[.123,.199,.029],i%2?"#e7ae8c":"#c89ab5","fur");
+    model(feather,"garden-splayed-tail",[[0,.041,.028],[.230,.082,.044],[.482,.114,.039,0,.033],[.717,.160,.043,0,.049],
+      [.968,.139,.049,0,.104],[1.159,.072,.029,0,.167],[1.275,.006,.005,0,.195]],
+      [0,0,0],"#ffffff","fur",{around:42,tint:fanFeatherTint,deform:(a,y)=>1+.051*Math.sin(a*11+y*49)*smooth(.13,.85,y)});
     stitch(feather,[[0,.207,-.040],[.010,.478,-.016],[.018,.718,-.012],[.015,.996,.043],[0,1.194,.128]],
       .010,i%2?"#f5c9a2":"#e7add2","fur");
   }
