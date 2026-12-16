@@ -384,15 +384,17 @@ export function creature(key,spec) {
     correction:new T.Quaternion(),identity:new T.Quaternion()
   }:null;
   const forestFeet=groups.otter||groups.elder?balanceForestDuel(body,groups.legs,groups.otter?-.117:-.242):null;
+  const acornFeet=groups.acorn?balanceForestDuel(body,groups.legs,-.183):null;
+  const acornToe=groups.acorn?new T.Vector3():null;
   const reefFeet=groups.reef?crabFooting(body,groups.reef.limbs):null;
   const pebbleFeet=groups.pebble?crabFooting(body,groups.pebble.limbs,.104):null;
   const sootFeet=groups.soot?sootGait(body,groups.soot):null;
-  let gait=0,guardPose=0,regard=0,forestPlanted=false,waveOtter=null,pebblePose=null;
+  let gait=0,guardPose=0,regard=0,forestPlanted=false,acornPlanted=false,waveOtter=null,pebblePose=null,acornPose=null;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
     arrival=null,cutRecoil=0,otterWater=null,otterReceive=null,emberForm=null,springForm=null,galeForm=null,leafForm=null,
-    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel}) {
+    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel,acornDuel}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -610,29 +612,49 @@ export function creature(key,spec) {
         }
       }
     }
-    if(groups.heat){
-      const {crouch=0,takeoff=0,dive=0,plant=0}=emberForm??{};
-      const {heat,acornFire,acornLeaf}=groups;
-      body.rotation.x+=crouch*.25-takeoff*.26-dive*.62+plant*.24;
-      body.position.y+=-.077*crouch-.079*plant;
-      body.scale.x+=crouch*.069+plant*.12;
-      body.scale.y+=-.11*crouch+takeoff*.09-plant*.19;
-      groups.head.rotation.x+=crouch*.15-dive*.10+plant*.31;
-      heat.rotation.set(.73*dive-crouch*.25,0,(still?0:Math.sin(time*6.2)*.11)+takeoff*.18-flinch*.21);
-      heat.scale.set(1+plant*.30,1+crouch*.34+takeoff*.39+dive*.60-plant*.27,1+dive*.25);
+    if(groups.acorn){
+      const {crouch=0,takeoff=0,tuck=0,dive=0,plant=0,rise=0}=emberForm??{};
+      const {heat,acornFire,acornLeaf,acorn:{cap,paws,eyes,mouth}}=groups;
+      body.rotation.x+=crouch*.18-takeoff*.23-dive*.66+plant*.32-rise*.11;
+      body.rotation.z+=takeoff*.11-tuck*.20+plant*.15;
+      body.position.y-=.142*crouch+.103*plant;
+      body.scale.x+=crouch*.081+tuck*.055+plant*.136;
+      body.scale.y+=-.17*crouch+takeoff*.082-tuck*.14-plant*.19;
+      const gaze=Math.sin((acornDuel?.direction??turn)-turn);
+      groups.head.rotation.x+=crouch*.18+tuck*.13-dive*.20+plant*.24-rise*.12;
+      groups.head.rotation.y+=gaze*(.26-crouch*.14-tuck*.16)-regard*.14-takeoff*.18;
+      groups.head.rotation.z=crouch*.049-tuck*.15+plant*.076;
+      cap.cup.rotation.z=crouch*.040-tuck*.055+plant*.10-(still?0:Math.sin(time*3.6)*.015);
+      cap.warmth.value=.075+crouch*.77+takeoff*.37+dive*.63+plant*.41;
+      heat.rotation.set(.96*dive-crouch*.11+rise*.15,0,(still?0:Math.sin(time*6.2)*.09)+takeoff*.18-flinch*.21+tuck*.12);
+      heat.scale.set(1+plant*.24-crouch*.21,1+crouch*.26+takeoff*.41+dive*.60-plant*.31,1+dive*.29);
       acornFire.uniforms.clock.value=still?0:time;
-      acornFire.uniforms.billow.value=dive;
-      acornFire.uniforms.heat.value=.57+crouch*.55+takeoff*.31+dive*.79+plant*.49+(still?0:Math.sin(time*8.4)*.08);
-      acornFire.wick.emissiveIntensity=.41+crouch*.92+dive*.79+plant*.57;
-      for(const [i,leg] of groups.legs.entries()) {
-        const side=i?1:-1,arm=groups.arms[i];
-        leg.rotation.x+=-crouch*.43+takeoff*(i?-.42:.49)+dive*(i?.23:.74)-plant*.49;
-        leg.rotation.z=side*(crouch*.13-takeoff*.10+dive*.18+plant*.26);
-        arm.rotation.x+=crouch*.55+takeoff*(i?.85:.38)-dive*.46+plant*.21;
-        arm.rotation.z+=side*(takeoff*.41+dive*.25+plant*.44);
+      acornFire.uniforms.billow.value=dive+tuck*.32;
+      acornFire.uniforms.heat.value=.58+crouch*.71+takeoff*.45+dive*.83+plant*.50+(still?0:Math.sin(time*8.4)*.073);
+      acornFire.wick.emissiveIntensity=.40+crouch*1.08+dive*.92+plant*.57;
+      const blink=still?0:1-smooth(.027,.093,Math.abs((time+faceOffset)%4.13-2.03));
+      const eyesOpen=Math.max(.039,(1-blink*.98)*(1-crouch*.31-tuck*.39-flinch*.81-collapse*.86+regard*.12+dive*.22-plant*.17));
+      const mouthOpen=.31+crouch*.12+tuck*.34+dive*.66+flinch*.43+celebrate*.44-guardPose*.14;
+      mouth.scale.set(1+.21*dive,.34+mouthOpen*.71,1);
+      mouth.position.y=.381-mouthOpen*.040;
+      for(const {lids,brow,side} of eyes){
+        lids.value.set(eyesOpen,.13*gaze-side*(.12*crouch+.19*tuck),.12*regard+.15*dive-.17*crouch,side*(.18+crouch*.72+tuck*.73-flinch*.31));
+        brow.rotation.z=side*(.09+crouch*.33+tuck*.28-dive*.11);
+        brow.position.y=.635+.018*dive-.031*crouch+.010*plant;
       }
-      acornLeaf.rotation.x=crouch*.46+dive*.78-plant*.49+(still?0:Math.sin(time*3.5)*.081);
-      acornLeaf.rotation.z=-.82-dive*.28-flinch*.29+celebrate*.43;
+      for(const [i,leg] of groups.legs.entries()) {
+        const side=i?1:-1,arm=groups.arms[i],paw=paws[i];
+        leg.rotation.x-=crouch*.43+plant*.49+tuck*(i?.52:.84);
+        leg.rotation.x+=takeoff*(i?-.46:.61)+dive*(i?.25:.59);
+        leg.rotation.z=side*(crouch*.13-takeoff*.096+tuck*.23+dive*.20+plant*.27);
+        arm.rotation.x+=crouch*.55+takeoff*(i?.84:.41)+tuck*.39-dive*.47+plant*.29+flinch*.21;
+        arm.rotation.y+=side*(tuck*.46+dive*.20-plant*.13);
+        arm.rotation.z+=side*(takeoff*.33-tuck*.66+dive*.24+plant*.43);
+        paw.rotation.set(crouch*.29+tuck*.83-dive*.41+plant*.12,side*(tuck*.34-dive*.20),side*(.18-crouch*.15+tuck*.35));
+      }
+      acornLeaf.rotation.x=crouch*.46+dive*.88-takeoff*.32-plant*.59+rise*.16+(still?0:Math.sin(time*3.5)*.082);
+      acornLeaf.rotation.z=-.82-dive*.32-tuck*.17-flinch*.29+celebrate*.43;
+      acornPose={scales:cap.scales,crouch,tuck,dive,plant,heat:acornFire.uniforms.heat.value,feet:0};
     }
     let forestOtter=null;
     if(groups.otter) {
@@ -874,6 +896,21 @@ export function creature(key,spec) {
     }
     if(firstGrowth)firstGrowth.visible=level>=3;
     if(secondGrowth)secondGrowth.visible=level>=6;
+    if(acornFeet){
+      const grounded=acornDuel&&terrain&&jump<.145&&!celebrate&&!collapse&&!yielding;
+      if(grounded){
+        const {crouch=0,plant=0,rise=0}=emberForm??{};
+        acornFeet.pose({ground:terrain,turn,lead:.017+plant*.13,spread:.017+crouch*.038+plant*.046,
+          lift:rise*.031,rootTravel:0});
+        for(const foot of groups.legs){
+          foot.localToWorld(acornToe.set(0,-.182,-.044));
+          const gap=Math.abs(acornToe.y-terrain(acornToe.x,acornToe.z));
+          if(gap<.090)acornPose.feet++;
+          acornPose.gap=Math.max(acornPose.gap??0,gap);
+        }
+      }else if(acornPlanted)acornFeet.reset();
+      acornPlanted=grounded;
+    }
     reefFeet?.plant(reefDuel?terrain:null,turn,1-smooth(.03,.23,jump));
     sootFeet?.({x,y,z,turn,dt,time,terrain,motion:Math.max(motion,strike*.58),still,arrival,hurt,charge,strike});
     shadow.material.opacity=Math.max(.13,.31-(jump+hover)*.25);
@@ -913,6 +950,7 @@ export function creature(key,spec) {
   return {root,body,cloak:groups.elder?.cloak,contactShadow:shadow,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors,
     get pierStance(){return reefFeet?.report;},get waveOtter(){return waveOtter;},
     get pebbleStance(){return pebblePose;},
+    get acornStance(){return acornPose;},
     get umbrellaElder(){return groups.elder?{...groups.elder.canopy.report,...groups.elder.cloak.report}:null;}};
 }
 

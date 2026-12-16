@@ -697,7 +697,9 @@ export function createScene(canvas, worldData) {
     const xAxis=(bx-ax)/length,zAxis=(bz-az)/length;
     const liquid=!frame.still&&pose.element==="water";
     const ember=pose.emberForm;
-    const step=pose.forward,recoil=pose.hurt*(liquid?.48:ember?.48:.35)-pose.counterweight*.068;
+    const acorn=frame.friend.key==="acorn";
+    const step=acorn&&ember&&pose.forward<0?pose.forward*.47:pose.forward;
+    const recoil=pose.hurt*(liquid?.48:ember?.48:.35)-pose.counterweight*.068;
     const spread=openingInDew?.distance??0;
     const deltaA=(hostile?-recoil:step-trust*.12)-spread*.66;
     const deltaB=(hostile?-step:recoil)-trust*(length-.99)*.66+flinchAway*.38+spread*.10;
@@ -727,10 +729,10 @@ export function createScene(canvas, worldData) {
       otterReceive:frame.fx?.amount>0?pose.otterReceive:null};
     const otter=frame.friend.key==="current";
     const pebble=frame.friend.key==="pebble";
-    const defaultTurn=forest?(otter?-2.39:pebble?-2.55:-1.88):theater&&(otter||pebble)?-1.60:-1.14;
+    const defaultTurn=forest?(otter?-2.39:pebble?-2.55:acorn?-2.61:-1.88):acorn?-2.62:theater&&(otter||pebble)?-1.60:-1.14;
     const attackTurn=Math.atan2(-xAxis,-zAxis);
     const {rear=0,reach=0,plant=0}=pose.springForm??{};
-    const facing=ember?ember.crouch*.21+ember.dive*.57+ember.plant*.19:
+    const facing=ember?ember.crouch*.16+ember.dive*.57+ember.tuck*.20+ember.plant*.19:
       pose.galeForm?pose.galeForm.sweep*.42+pose.galeForm.gather*.18:rear*.22+reach*.39+plant*.27;
     const clawPivot=pebble&&pose.leafForm?Math.max(pose.leafForm.throwA*.45,pose.leafForm.throwB*.62):0;
     const aimTurn=liquid&&otter?(pose.otterWater?.push??0)*.66:Math.max(facing,clawPivot);
@@ -757,6 +759,7 @@ export function createScene(canvas, worldData) {
       applause:victory?(.30+.61*celebrate):0,celebrate,collapse,jump:riseA,
       terrain:arena?null:fieldHeight,
       pebbleDuel:pebble?{direction:fightDirection}:null,
+      acornDuel:acorn?{direction:fightDirection}:null,
       forestStance:braceAt(movedA-ax,arcA-az,fightDirection,actingInDew?.otter)
     });
     fightActors[1].update({
@@ -868,7 +871,7 @@ export function createScene(canvas, worldData) {
     const wardRadius=theater?.ward??(forest?2.1:1.7);
     const breaking=!hostile&&!frame.still&&pose.element==="break"&&pose.age*1000<(frame.fx?.delay??0);
     ward.draw(f.guard||breaking,B,footB,wardRadius,theater?.light??"#dfe99a",frame);
-    return {origin:{x,z},wildYaw:duelOrigin.yaw??0,castleStage,stance,pose,hostile,observatory,forest,forge,pier,market,valley,theater,pebble,A,B,footA,footB,wardRadius,
+    return {origin:{x,z},wildYaw:duelOrigin.yaw??0,castleStage,stance,pose,hostile,observatory,forest,forge,pier,market,valley,theater,pebble,acorn,A,B,footA,footB,wardRadius,
       waterStart,waterEnd,sockets,strikeGround,reveal,defeat,liftFrame,arrival,attempt,refused,joined,elapsed,joinView,
       opening:openingInDew,
       treads:arrival&&f.enemy==="soot"?fightActors[1].groundAnchors(waterOrigin):null,
@@ -904,7 +907,7 @@ export function createScene(canvas, worldData) {
       const lens=portrait?.43:1;
       const low=Math.abs(preparation)*.23+Math.abs(impact)*.16;
       const wide=isDuel.opening?.camera??0;
-      const groundView=isDuel.pebble?(portrait?.14:.26):0;
+      const groundView=isDuel.pebble?(portrait?.14:.26):isDuel.acorn?(portrait?.07:.13):0;
       desired.set((portrait?-1.81:-2.61)+wobble+(preparation*.48+impact*.57-wide*.98)*lens,
         (portrait?4.07:2.64)+(wide*.55-low)*lens-groundView,
         DEW_ENCOUNTER_Z+(portrait?9.94:7.67)-Math.abs(preparation)*.56*lens+(impact*.16+wide*.91)*lens);
@@ -915,8 +918,9 @@ export function createScene(canvas, worldData) {
       const ground=(footA+footB)*.5;
       const {forge,pier,market,valley}=isDuel;
       const wobble=frame.still?0:pose.contact*(forge?.14:.08)*Math.sin(frame.time*59);
-      desired.set(x-(forge?2.44:pier?2.69:market?2.33:valley?1.61:2.06)+wobble,ground+theater.rise+(portrait?.86:0),z+theater.distance+(portrait?2.13:0));
-      focus.set(x+(forge?.10:valley?.16:.22)+wobble,ground+theater.aim,z-(valley?1.08:pier?1.07:.65));
+      const groundView=isDuel.acorn?(portrait?.11:.18):0;
+      desired.set(x-(forge?2.44:pier?2.69:market?2.33:valley?1.61:2.06)+wobble,ground+theater.rise+(portrait?.86:0)-groundView,z+theater.distance+(portrait?2.13:0));
+      focus.set(x+(forge?.10:valley?.16:.22)+wobble,ground+theater.aim-groundView*.80,z-(valley?1.08:pier?1.07:.65));
     } else if(frame.battle) {
       const stage=isDuel?.castleStage??0,royal=isDuel?.stance;
       const wobble=frame.still?0:(isDuel?.pose.contact??0)*.087*Math.sin(frame.time*73);
@@ -1197,6 +1201,7 @@ export function createScene(canvas, worldData) {
       dewPerformance:actingInDew,dewImpactLitter:dewLitter.report,waveOtter:fightActors[0]?.waveOtter,
       dewOpening:openingInDew,umbrellaElder:fightActors[1]?.umbrellaElder,
       pebbleStance:(fightActors[0]??friend)?.pebbleStance,
+      acornStance:(fightActors[0]??friend)?.acornStance,
       forgeImpact:spectacle.forgeImpact,pierWave:spectacle.pierWave,pierDeck:environment?.harbor?.deck,leafCuts:spectacle.leafCuts,
       pierStance:fightActors[1]?.pierStance,pierCoast:environment?.harbor?.coast,
       springStep:spectacle.springStep,forestGround:environment?.floor?.report,forestCanopy:environment?.canopy?.report,gorge:environment?.gorge?.report,

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { PI, blend, clamp, seeded, smooth } from "./visual.mjs";
 import { emberVolume } from "./ember-volume.mjs";
+import { emberTrails } from "./ember-trail.mjs";
 
 const LAUNCH=.185,SPARKS=83,WAKE_STEPS=26;
 
@@ -86,7 +87,7 @@ export function emberCharge(root){
     const fire=emberVolume(root);fire.uniforms.seed.value=seed*3.27;
     return fire;
   });
-  const wake=scorchedStreak(root),cinders=burningCinders(root);
+  const wake=scorchedStreak(root),cinders=burningCinders(root),trails=emberTrails(root);
   const random=seeded(273342),seeds=Array.from({length:SPARKS},()=>[random(),random(),random()]);
   const up=new T.Vector3(0,1,0),axis=new T.Vector3();
   let action,start,heel,stage="",count=0,fires=0,heat=null,wakeLength=0;
@@ -94,6 +95,7 @@ export function emberCharge(root){
   function clear(){
     for(const {mesh} of tongues)mesh.visible=false;
     wake.mesh.visible=cinders.mesh.visible=false;
+    trails.clear();
     stage="";count=fires=wakeLength=0;heat=null;
   }
 
@@ -113,6 +115,8 @@ export function emberCharge(root){
     else if(age>=LAUNCH&&age<contact)stage="rush";
     else if(elapsed>=0&&elapsed<.32)stage="impact";
     else if(elapsed>=.32&&elapsed<.63)stage="settling";
+    trails.air(age,drive,start,[ox,oy,oz],dx,dz,light);
+    trails.ground(elapsed,tx,tz,targetFoot,dx,dz,ground);
     if(drive>.03||impact>.04){
       const rush=smooth(.319,contact,age),front=smooth(.31,contact,age);
       for(const [index,{mesh,uniforms}] of tongues.entries()){
@@ -187,6 +191,6 @@ export function emberCharge(root){
     }
   }
 
-+  clear();
-  return {clear,draw,get heat(){return heat;},get report(){return {stage,cinders:count,flames:fires,trail:wakeLength};}};
+  clear();
+  return {clear,draw,get heat(){return heat;},get report(){return {stage,cinders:count,flames:fires,trail:wakeLength,...trails.report};}};
 }

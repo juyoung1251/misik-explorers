@@ -6,6 +6,7 @@ import { clothTies, springMotion } from "./explorer-cloth.mjs";
 import { buildElderCanopy } from "./elder-canopy.mjs";
 import { elderMantle } from "./elder-mantle.mjs";
 import { pebbleShell } from "./pebble-shell.mjs";
+import { acornCap } from "./acorn-cap.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
 import { wetWoodlandCoat } from "./dew-impact.mjs";
 import { emberVolume } from "./ember-volume.mjs";
@@ -2006,37 +2007,76 @@ export function sculptPouch(body,groups) {
 
 function seedTint(out,angle,y) {
   const face=smooth(.31,.98,Math.cos(angle));
-  const stripe=Math.cos(angle*9.+Math.sin(y*8.2)*.60)*.082;
-  out.copy(acornRed).lerp(acornAmber,clamp(smooth(.17,.87,y)+face*.14+stripe,0,1)).lerp(acornCream,face*.28);
+  const stripe=Math.cos(angle*9.+Math.sin(y*8.2)*.60)*.066;
+  const cream=smooth(.27,.63,y)*(1-smooth(.67,.86,y));
+  out.copy(acornRed).lerp(acornAmber,clamp(smooth(.18,.82,y)+face*.23+stripe,0,1));
+  out.lerp(acornCream,face*(.19+.32*cream));
+}
+
+const acornKernel=[[.055,.019,.016],[.096,.173,.170,0,.012],[.220,.313,.293,0,.007],[.385,.406,.354,0,-.013],
+  [.596,.433,.385,0,-.018],[.751,.413,.365,0,.007],[.866,.307,.277,-.013,.025],[.925,.019,.022,-.028,.029]];
+const acornFace=sampleLoft(acornKernel);
+const acornKernelShape=(a,y)=>1+.026*Math.cos(a*7+y*3)+.028*Math.sin(a*3-y*5);
+
+function acornEye(head,side){
+  const lids={value:new T.Vector4(1,0,0,0)};
+  const glaze=new T.MeshPhysicalMaterial({roughness:.32,clearcoat:.56,clearcoatRoughness:.37});
+  glaze.customProgramCacheKey=()=>"acorn-copper-iris";
+  glaze.onBeforeCompile=shader=>{
+    shader.uniforms.acornLids=lids;
+    shader.vertexShader="varying vec2 acornLidUV;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\nacornLidUV=uv;");
+    shader.fragmentShader="uniform vec4 acornLids;\nvarying vec2 acornLidUV;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+      #include <color_fragment>
+      vec2 q=acornLidUV;
+      float open=clamp(acornLids.x,.02,1.10);
+      float arc=sqrt(max(0.,1.-q.x*q.x/.91));
+      float cheek=-.081+acornLids.w*q.x*.17;
+      float upper=cheek+arc*(.89*open+.030);
+      float lower=cheek-arc*(.59*open+.023);
+      float rim=min(min(upper-q.y,q.y-lower),.93-abs(q.x));
+      if(rim<0.)discard;
+      vec2 glance=(q-acornLids.yz-vec2(.010,.015))*vec2(1.06,1.08);
+      float iris=length(glance),rays=atan(glance.y,glance.x);
+      float fibre=.5+.5*sin(rays*27.+iris*26.+sin(rays*8.)*.92);
+      float copper=smoothstep(.28,.38,iris)*(1.-smoothstep(.65,.80,iris));
+      vec3 walnut=vec3(.028,.016,.010),toffee=vec3(.51,.191,.047);
+      vec3 irisColor=mix(walnut,toffee,copper*(.50+fibre*.45+glance.y*.17));
+      float white=smoothstep(.69,1.04,iris)*(.72-.15*abs(q.y));
+      vec3 tint=mix(irisColor,vec3(.92,.77,.55),white);
+      diffuseColor.rgb=mix(vec3(.17,.065,.026),tint,smoothstep(0.,.092,rim));
+    `).replace("#include <opaque_fragment>",`
+      vec2 reflected=q-vec2(-.209,.285)-acornLids.yz*.49;
+      float point=1.-smoothstep(.094,.221,length(reflected*vec2(.77,.96)));
+      float tiny=1.-smoothstep(.019,.061,length(q-vec2(.23,-.207)-acornLids.yz*.41));
+      outgoingLight+=(vec3(1.03,.93,.71)*point+vec3(.28,.41,.49)*tiny)*smoothstep(.11,.58,open)*smoothstep(.02,.12,rim);
+      #include <opaque_fragment>
+    `);
+  };
+  dappledMaterial(glaze);
+  const face=new T.Mesh(facePatch("acorn-copper-eye",acornFace,side,[.445,.261,.530,.100,.019],acornKernelShape),glaze);
+  face.receiveShadow=true;face.userData.material=true;head.add(face);
+  return lids;
 }
 
 export function sculptAcorn(body,groups) {
-  const bark="#623c32",clay="#914b39",toffee="#bd7951",cream="#f6cd92";
+  const bark="#623c32",toffee="#bd7951",cream="#f6cd92";
   const head=groups.head;head.position.y=.11;
-  const expression=groups.expression={eyes:[],brows:[]};
-  model(head,"glowing-acorn-seed",[[.055,.019,.016],[.091,.181,.18],[.218,.312,.289],[.38,.415,.34],
-    [.605,.440,.375],[.741,.424,.37],[.865,.303,.277],[.925,.016,.018]],
-    [0,0,0],"#ffffff","acorn-seed",{around:64,tint:seedTint,deform:(a,y)=>1+.032*Math.cos(a*7+y*3)+.024*Math.sin(a*3-y*5)});
-  model(head,"carved-acorn-cup",[[.706,.374,.332],[.736,.455,.409],[.823,.473,.421],[.944,.385,.348],
-    [1.012,.246,.242],[1.038,.115,.114],[1.050,.024,.031]],
-    [0,0,.028],clay,"acorn-bark",{around:52,deform:(a,y)=>1+.059*Math.sin(a*13+y*9)+.026*Math.cos(a*5-y*10)});
-  for(let row=0;row<4;row++) {
-    const count=19-row*3;
-    for(let i=0;i<count;i++) {
-      const a=(i+(row%2)*.5)/count*TAU, r=.418-(row*.059),y=.779+row*.064+.009*Math.sin(i*2.7+row*2.1);
-      const scale=joint(head,Math.sin(a)*r,y,.026-Math.cos(a)*r*.901);
-      scale.rotation.set(.45+row*.14+.09*Math.sin(i*2.7),a,.12*Math.sin(i+row));
-      const rim=(.87+.13*Math.sin(i*5+row));
-      scale.scale.set(rim,1+.11*Math.cos(i*4),rim);
-      model(scale,"acorn-cup-carved-scale",[[-.052,.006,.009],[-.033,.049,.019],[-.004,.059,.031],
-        [.024,.047,.024],[.063,.018,.010],[.073,.004,.004]],
-        [0,0,-.019],(i+row)%3?toffee:clay,"acorn-bark",{around:21,deform:(a,y)=>1+.081*Math.sin(a*3+y*29)});
-    }
-  }
+  const acorn=groups.acorn={eyes:[],paws:[],cap:acornCap(head)};
+  model(head,"glowing-acorn-seed",acornKernel,[0,0,0],"#ffffff","acorn-seed",
+    {around:71,tint:seedTint,deform:acornKernelShape});
   for(const side of [-1,1]) {
-    expression.eyes.push(eye(head,side*.170,.527,-.325,.466,"#855338",{white:true,turn:side*.24}));
-    expression.brows.push(stitch(head,[[side*.107,.626,-.334],[side*.164,.648,-.346],[side*.222,.628,-.309]],.015,bark,"clay"));
-    swell(head,[side*.245,.414,-.288],[.13,.081,.055],"#e49262","clay");
+    const brow=joint(head,side*.164,.635,-.348);
+    stitch(brow,[[side*-.067,-.014,-.012],[side*-.022,.007,-.016],[side*.024,.006,.013],[side*.061,-.016,.050]],.013,bark,"acorn-bark");
+    acorn.eyes.push({lids:acornEye(head,side),brow,side});
+    const freckleAt=[[-.015,.443,.77],[.008,.417,.72],[.027,.449,.87],[.014,.396,.82]];
+    for(const [i,[offset,y,a]] of freckleAt.entries()){
+      const [,x,z,cx,cz]=loftAt(acornFace,y);
+      const radius=acornKernelShape(a,y);
+      const pin=swell(head,[cx+side*Math.sin(a)*x*radius,y+offset*.49,cz-Math.cos(a)*z*radius-.002],
+        [.022-i*.002,.016-i*.002,.010],"#b6683f","acorn-seed");
+      pin.rotation.y=-side*a;
+    }
     const leg=joint(body,side*.213,.186,-.085);groups.legs.push(leg);
     model(leg,"acorn-root-boot",[[-.186,.068,.10,0,-.037],[-.158,.136,.148,0,-.071],
       [-.102,.139,.142,0,-.061],[-.048,.112,.108,0,-.004],[.009,.083,.073]], [side*.013,0,0],bark,"acorn-bark",{around:32});
@@ -2047,12 +2087,18 @@ export function sculptAcorn(body,groups) {
     const arm=joint(body,side*.338,.532,.014);groups.arms.push(arm);
     model(arm,"acorn-twig-arm",[[-.246,.020,.016],[-.189,.075,.062],[-.108,.094,.087],[.019,.063,.057]],
       [0,0,0],toffee,"leather");
-    swell(arm,[0,-.181,-.012],[.117,.123,.13],cream,"clay");
+    const paw=joint(arm,0,-.181,-.019);
+    model(paw,"acorn-small-hand",[[-.112,.020,.018],[-.090,.054,.044],[-.048,.072,.061],[.019,.062,.056],[.061,.040,.041]],
+      [0,0,0],cream,"acorn-seed",{around:26});
+    for(let digit=-1;digit<=1;digit++){
+      swell(paw,[digit*.035,-.087,-.017-Math.abs(digit)*.009],[.044,.064,.059],"#deb181","acorn-seed");
+    }
+    acorn.paws.push(paw);
   }
   const mouth=joint(head,0,.384,-.324);
-  swell(mouth,[0,-.008,-.020],[.163,.108,.036],"#67392d","clay");
-  swell(mouth,[.012,-.024,-.039],[.091,.035,.012],"#ce8254","clay");
-  expression.mouth=mouth;
+  swell(mouth,[0,-.004,-.016],[.147,.099,.051],"#57342f","clay");
+  swell(mouth,[.014,-.025,-.038],[.081,.035,.026],"#dd8e70","glaze");
+  acorn.mouth=mouth;
   const flame=joint(head,0,1.004,.017);groups.heat=flame;
   const fire=groups.acornFire=emberVolume(flame);
   fire.mesh.position.y=.270;fire.mesh.scale.set(.479,.649,.45);
@@ -2064,7 +2110,9 @@ export function sculptAcorn(body,groups) {
   stitch(head,[[.103,1.01,.012],[.155,1.150,.070],[.252,1.208,.103]],.023,bark,"leather");
   const leaf=joint(head,.198,1.131,.083);leaf.rotation.z=-.82;
   model(leaf,"acorn-leaf-tip",[[0,.008,.008],[.060,.067,.019],[.137,.073,.022],[.190,.053,.016],[.251,.003,.005]],
-    [0,0,0],"#869254","clay",{around:20});
+    [0,0,0],"#91a35f","acorn-seed",{around:29,deform:(a,y)=>1+.076*Math.cos(a*4+y*21.)});
+  stitch(leaf,[[0,.012,-.010],[.009,.071,-.022],[.014,.151,-.025],[.007,.231,-.011]],
+    .006,"#c9bb7a","acorn-bark");
   const clips=joint(head),flameTips=joint(clips);
   for(const side of [-1,1]) {
     const band=joint(clips,side*.262,.769,-.315);band.rotation.set(.31,-side*.62,-side*.25);

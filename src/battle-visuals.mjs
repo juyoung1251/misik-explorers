@@ -103,10 +103,12 @@ export function combatPose(fx,time,still) {
   const lateral=(firstCut*.54-secondCut*.58)*power;
   const ember=element==="ember";
   const emberForm=ember?{
-    crouch:smooth(.036,.181,age)*(1-smooth(.227,.358,age)),
-    takeoff:beat(age,.168,.393),
-    dive:smooth(.274,.474,age)*(1-smooth(.548,.775,age)),
-    plant:smooth(.488,.564,age)*(1-smooth(.599,.811,age))
+    crouch:smooth(.029,.148,age)*(1-smooth(.189,.287,age)),
+    takeoff:beat(age,.151,.379),
+    tuck:smooth(.223,.329,age)*(1-smooth(.445,.520,age)),
+    dive:smooth(.283,.451,age)*(1-smooth(.559,.779,age)),
+    plant:smooth(.480,.558,age)*(1-smooth(.607,.776,age)),
+    rise:beat(age,.579,1.034)
   }:null;
   const springForm=spring?{
     rear:smooth(.047,.214,age)*(1-smooth(.260,.399,age)),
@@ -140,7 +142,7 @@ export function combatPose(fx,time,still) {
   const forward=self?0:(advance*motion.step-charge*motion.withdraw+secondCut*.19)*power;
   return {
     live:true,age,element,charge,forward,
-    lift:ember?beat(age,.167,style.contact+.033)*.69:
+    lift:ember?beat(age,.176,style.contact+.018)*.69:
       spring?beat(age,.115,SPRING_PLANT)*.42:
         galeForm ? .18*galeForm.gather+.48*galeForm.sweep : (self?.14:motion.rise)*surge,
     strike:self?0:strike,
