@@ -428,12 +428,8 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .duel-stage .battler .level,.duel-stage .battler small,.duel-stage .meter-line span{color:#583c36}
 .duel-stage .battler .level{font-size:.68rem;white-space:normal;text-align:right;line-height:1.12}
 .duel-stage .battler .meter{height:10px;border-color:#74694d;border-radius:5px;background:#213a3d;box-shadow:inset 0 1px 3px #0b202992}
-.duel-stage .battler .meter i{width:var(--health);border-radius:4px;background:linear-gradient(#d7f5a3 0%,#9ed683 43%,#51a479 100%)}
+.duel-stage .battler .meter i{width:var(--health);border-radius:4px;background:linear-gradient(#d7f5a3 0%,#9ed683 43%,#51a479 100%);transition:width .16s cubic-bezier(.17,.75,.22,1)}
 .duel-stage .battler .meter.low i{background:linear-gradient(#ffd195 0%,#e58b69 47%,#bc5653 100%)}
-.duel-stage .meter-hit i{animation:arena-hp .43s var(--hit-wait,.18s) cubic-bezier(.17,.75,.22,1) both}
-@keyframes arena-hp{from{width:var(--before)}to{width:var(--health)}}
-.duel-stage .meter-hit.meter-two i{animation:arena-hp-two .48s var(--hit-wait,.18s) linear both}
-@keyframes arena-hp-two{0%{width:var(--before)}31%,42.7%{width:var(--between)}100%{width:var(--health)}}
 .duel-stage .pixel-badge{background:#38636b;border-color:#916f51}
 .battle-dock,.castle-duel{
   display:grid;align-items:center;padding:clamp(9px,1.7dvh,18px) max(12px,4vw);
@@ -501,7 +497,7 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
   .battle-dock .battle-deck{padding-block:8px}
   .duel-stage .battler{padding:4px 7px}
 }
-@media(prefers-reduced-motion:reduce){.duel-stage .meter-hit i{animation:none}}
+@media(prefers-reduced-motion:reduce){.duel-stage .battler .meter i{transition:none}}
 
 #game[data-mode=battle][data-field=forest]{
   --arena-height:clamp(228px,62dvh,748px);

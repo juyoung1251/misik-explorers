@@ -116,7 +116,7 @@ const battle = createBattle(state, {
   impact: () => {
     if(!fx?.amount || time-fx.time>=1.18)return null;
     const elapsed=(time-fx.time)*1000;
-    return {...fx,wait:fx.delay-elapsed,pending:pendingImpact(fx,elapsed)};
+    return {...fx,pending:pendingImpact(fx,elapsed)};
   },
   sound: effect => music.play(effect)
 });
@@ -155,10 +155,9 @@ function cueEffect(side, effect, color, amount, element) {
   if (!amount || !animate) return;
   impactRoot.dataset.target = side === "enemy" ? "friend" : "enemy";
   impactRoot.style.setProperty("--impact", color);
-  showImpactNumber(amount-second,delay,follow?.36:.71);
 }
 
-function showImpactNumber(amount,delay,seconds) {
+function showImpactNumber(amount,seconds) {
   impactAnimation?.cancel();
   impactRoot.textContent = `−${amount}`;
   impactRoot.hidden = false;
@@ -167,7 +166,7 @@ function showImpactNumber(amount,delay,seconds) {
     { opacity: 1, transform: "translate(-50%, -5px) scale(1.16)", offset: .12 },
     { opacity: 1, transform: "translate(-50%, -22px)", offset: .60 },
     { opacity: 0, transform: "translate(-50%, -46px)", offset: 1 }
-  ], { duration: seconds*1000, delay, fill: "both" });
+  ], { duration: seconds*1000, fill: "both" });
   impactAnimation.onfinish = () => { impactRoot.hidden = true; };
 }
 
@@ -194,7 +193,7 @@ function finishImpactHealth() {
   if(!state.battle || !fx?.amount || fx.healthRemaining===0)return;
   const pending=pendingImpact(fx,(time-fx.time)*1000);
   if(pending===fx.healthRemaining)return;
-  if(fx.follow&&!pending&&!motionPreference.matches)showImpactNumber(fx.second,0,.61);
+  if(!motionPreference.matches)showImpactNumber(fx.healthRemaining-pending,pending?.36:.65);
   fx.healthRemaining=pending;
   const target=fx.side==="enemy"?"friend":"enemy";
   const health=gameRoot.querySelector(`.battler.${target} [data-health-at-impact]`);
@@ -203,6 +202,7 @@ function finishImpactHealth() {
     const max=Number(meter.getAttribute("aria-valuemax"));
     const displayed=Math.min(max,Number(health.dataset.healthAtImpact)+pending);
     meter.setAttribute("aria-valuenow",displayed);
+    meter.style.setProperty("--health",`${displayed/max*100}%`);
     meter.classList.toggle("low",displayed<=max*.25);
     health.textContent=`${displayed} / ${max}`;
     if(!pending)delete health.dataset.healthAtImpact;

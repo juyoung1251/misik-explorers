@@ -371,7 +371,7 @@ export function creature(key,spec) {
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,
-    entranceCrouch=0,entranceBounce=0,entranceLand=0}) {
+    entranceCrouch=0,entranceBounce=0,entranceLand=0,cutRecoil=0}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -392,6 +392,11 @@ export function creature(key,spec) {
     body.scale.set(1+breathing*.4+charge*.072,1+breathing-strike*.075-charge*technique.fold*.67,1+strike*technique.stretch);
     groups.head.rotation.x=-strike*.24+hurt*.15-charge*.10-guardPose*.21+applause*-.15+flinch*.23-counterweight*.15;
     groups.head.rotation.y=twist*.20;
+    if(cutRecoil){
+      body.rotation.z+=cutRecoil*(spec.guardian?.20:.36);
+      body.rotation.y-=cutRecoil*.16;
+      groups.head.rotation.y+=cutRecoil*.27;
+    }
     groups.tail.rotation.y=still?0:Math.sin(time*4.2)*(.12+gait*.20)+twist*.37;
     groups.tail.rotation.x=tailPitch+hurt*.36-strike*technique.tail+charge*technique.fold;
     for(let i=0;i<groups.legs.length;i++) {
@@ -575,7 +580,19 @@ export function creature(key,spec) {
       for(const [i,arm] of groups.arms.entries()) {
         arm.rotation.x+=press*(i?.73:.49)-launch*(i?.51:1.07)-celebrate*(i?1.01:.52);
         arm.rotation.z+=(i?1:-1)*(.21*press+flinch*.30+celebrate*.51-release*(i?.21:.12));
+        if(element==="double"){
+          const cut=i?secondCut:firstCut,other=i?firstCut:secondCut,side=i?1:-1;
+          arm.rotation.x-=cut*.88+charge*.37-other*.45;
+          arm.rotation.y-=side*(cut*.96-charge*.39);
+          arm.rotation.z+=side*(charge*.61-cut*.48+other*.27);
+        }
       }
+      if(element==="double"){
+        const cross=firstCut-secondCut;
+        body.rotation.z-=cross*.21;
+        groups.head.rotation.y-=cross*.18;
+        paddle.rotation.z=-cross*.37;
+      } else paddle.rotation.z=0;
       body.position.y+=celebrate*.23-inhale*.085;
       body.rotation.z+=celebrate*.16;
     }
@@ -699,6 +716,7 @@ export function creature(key,spec) {
       if(sockets)return sockets.map(socket=>socket.getWorldPosition(out).toArray());
     }
     if(element==="double"&&groups.pincers)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
+    if(element==="double"&&groups.otter)return groups.otter.pawTips.map(tip=>tip.getWorldPosition(out).toArray());
     if(element==="tideSweep"&&groups.tidalFins)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if(element==="lanternGust"&&groups.lanternWings)return groups.lanternWings.map(tip=>tip.getWorldPosition(out).toArray());
     if(element==="petalGale"&&groups.gardenWings)return groups.gardenWings.map(tip=>tip.getWorldPosition(out).toArray());

@@ -612,7 +612,8 @@ export function createScene(canvas, worldData) {
     const step=pose.forward,recoil=pose.hurt*(liquid?.48:.35)-pose.counterweight*.068;
     const deltaA=hostile?-recoil:step-trust*.12;
     const deltaB=(hostile?-step:recoil)-trust*(length-.99)*.66+flinchAway*.38;
-    const sideA=hostile?0:pose.lateral,sideB=hostile?-pose.lateral:0;
+    const cutStagger=pose.cutRecoil*.24;
+    const sideA=hostile?-cutStagger:pose.lateral,sideB=hostile?-pose.lateral:cutStagger;
     const movedA=blend(arrivalRoots?.friend.x??ax,ax+xAxis*deltaA+zAxis*sideA,settle);
     const movedB=blend(arrivalRoots?.wild.x??bx,bx+xAxis*deltaB+zAxis*sideB,settle);
     const arcA=blend(arrivalRoots?.friend.z??az,az+zAxis*deltaA-xAxis*sideA,settle);
@@ -629,7 +630,7 @@ export function createScene(canvas, worldData) {
     const animation={time:frame.time,dt:frame.dt,still:frame.still};
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element,
       firstCut:pose.firstCut,secondCut:pose.secondCut,landing:pose.landing};
-    const receiving={hurt:pose.hurt,flinch:pose.flinch,counterweight:pose.counterweight};
+    const receiving={hurt:pose.hurt,flinch:pose.flinch,counterweight:pose.counterweight,cutRecoil:pose.cutRecoil};
     const otter=frame.friend.key==="current";
     const defaultTurn=forest?(otter?-2.05:-1.88):-1.14;
     const focusTurn=liquid&&!hostile&&otter?
@@ -816,6 +817,10 @@ export function createScene(canvas, worldData) {
       desired.z-=movement;
       focus.x+=bias*pose.look*.68*screenScale;
       focus.y+=movement*.12;
+      if(pose.element==="double"){
+        desired.x+=bias*(pose.firstCut*.29-pose.secondCut*.37)*screenScale;
+        focus.y+=pose.secondCut*.13*screenScale;
+      }
     }
     if(isDuel?.intro!=null&&!frame.still){
       const drift=Math.sin(clamp(isDuel.intro/.84,0,1)*PI);
@@ -977,6 +982,6 @@ export function createScene(canvas, worldData) {
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       gardenBlooms:environment?.gardenBlooms??0,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
-      waterGathering:spectacle.waterGathering,sporeGust:spectacle.sporeGust,frameTime:avgInterval};}
+      waterGathering:spectacle.waterGathering,sporeGust:spectacle.sporeGust,leafCuts:spectacle.leafCuts,frameTime:avgInterval};}
   };
 }

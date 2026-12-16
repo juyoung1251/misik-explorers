@@ -531,7 +531,7 @@ export function sculptOtter(body,groups) {
     [.496,.319,.331,0,.006],[.673,.256,.281,0,-.045],[.813,.201,.201,0,-.098],[.879,.139,.149,0,-.121],[.898,.029,.044,0,-.128]];
   model(body,"otter-pear-body",shell,[0,0,0],"#ffffff","fur",{tint:bodyTint,around:54});
   const head=groups.head;head.position.set(0,.943,-.153);
-  const expression=groups.expression={eyes:[],brows:[]},whiskers=[];
+  const expression=groups.expression={eyes:[],brows:[]},whiskers=[],pawTips=[];
   head.scale.set(1.02,.94,1.04);
   model(head,"otter-cheek-head",[[-.263,.040,.072,0,-.045],[-.224,.199,.200,0,-.056],[-.152,.287,.274,0,-.068],
     [-.020,.314,.289,0,-.026],[.124,.294,.244,0,.027],[.230,.242,.206,0,.036],
@@ -568,6 +568,7 @@ export function sculptOtter(body,groups) {
     }
     const arm=joint(body,side*.253,.63,-.060);arm.rotation.z=side*.38;
     groups.arms.push(arm);
+    pawTips.push(joint(arm,0,-.32,-.141));
     model(arm,"otter-flipper",[[-.359,.022,.028,0,-.051],[-.337,.089,.087,0,-.054],[-.241,.104,.117,0,-.044],
       [-.114,.109,.123,0,-.007],[.016,.083,.096]],
       [0,0,0],blue,"fur",{around:30});
@@ -620,7 +621,7 @@ export function sculptOtter(body,groups) {
   const tail=groups.tail;tail.position.set(0,.228,.274);
   const paddle=joint(tail,0,.086,.305);
   paddle.rotation.x=.69;paddle.rotation.y=.23;
-  groups.otter={dew,paddle,jaw,mouth,whiskers};
+  groups.otter={dew,paddle,jaw,mouth,whiskers,pawTips};
   model(paddle,"otter-rounded-paddle",[[-.352,.006,.009],[-.302,.110,.052],[-.176,.200,.073],[.017,.216,.079],
     [.168,.170,.069],[.273,.083,.041],[.321,.005,.009]],
     [0,0,0],"#ffffff","fur",{around:44,tint:paddleTint,deform:(a,y)=>1+.049*Math.cos(a*6+y*9)});
