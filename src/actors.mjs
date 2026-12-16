@@ -5,7 +5,7 @@ import { marketGuardian, poseMarketGuardian, hornGuardian } from "./guardian-cra
 import { gardenGuardian, poseGardenGuardian } from "./garden-guardian.mjs";
 import { forgeGuardian, plantForgeHammer } from "./forge-guardian.mjs";
 import { pierGuardian } from "./pier-guardian.mjs";
-import { pierFooting } from "./pier-footing.mjs";
+import { crabFooting } from "./crab-footing.mjs";
 import { moonRegent, poseMoonRegent } from "./moon-regent.mjs";
 import { poseSpringGuardian, springGuardian, springScratch } from "./spring-guardian.mjs";
 import { balanceForestDuel, forestOtterStance } from "./dew-duel-motion.mjs";
@@ -384,13 +384,15 @@ export function creature(key,spec) {
     correction:new T.Quaternion(),identity:new T.Quaternion()
   }:null;
   const forestFeet=groups.otter||groups.elder?balanceForestDuel(body,groups.legs,groups.otter?-.117:-.242):null;
-  const reefFeet=groups.reef?pierFooting(body,groups.reef.limbs):null;
+  const reefFeet=groups.reef?crabFooting(body,groups.reef.limbs):null;
+  const pebbleFeet=groups.pebble?crabFooting(body,groups.pebble.limbs,.104):null;
   const sootFeet=groups.soot?sootGait(body,groups.soot):null;
-  let gait=0,guardPose=0,regard=0,forestPlanted=false,waveOtter=null;
+  let gait=0,guardPose=0,regard=0,forestPlanted=false,waveOtter=null,pebblePose=null;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
-    arrival=null,cutRecoil=0,otterWater=null,otterReceive=null,emberForm=null,springForm=null,galeForm=null,forgePlant=0,terrain,forestStance,reefDuel}) {
+    arrival=null,cutRecoil=0,otterWater=null,otterReceive=null,emberForm=null,springForm=null,galeForm=null,leafForm=null,
+    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -546,7 +548,7 @@ export function creature(key,spec) {
         leaf.rotation.z=roll+drag*.37+puff*.17;
       }
     }
-    if(groups.pincers) {
+    if(groups.pincers&&!groups.pebble) {
       const activeCut=firstCut+secondCut;
       body.rotation.y+=twist*.47;
       body.rotation.z+=twist*.23;
@@ -723,16 +725,45 @@ export function creature(key,spec) {
       }
       waveOtter={cup,fan,shield,replant,mouth:open,wrist:paws[0].wrist.rotation.x};
     }
-    if(key==="pebble") {
+    if(groups.pebble) {
+      const {windA=0,windB=0,throwA=0,throwB=0,rest=0}=leafForm??{};
+      const send=Math.max(throwA,throwB),ready=Math.max(windA,windB),pivot=throwA-throwB;
+      const cover=guardPose*.78+(otterReceive?.shield??0)*.33;
+      const stepTime=time*(run?17.2:13.6)+phase*.12;
+      const walk=still?0:gait;
+      body.position.y-=ready*.078+send*.055+flinch*.072;
+      body.position.z-=send*.091;
+      body.rotation.y+=pivot*.28;
+      body.rotation.z+=pivot*.23+celebrate*.062-cover*.083;
+      body.rotation.x+=ready*.18-send*.19+rest*.088+cover*.10;
       groups.head.rotation.x+=regard*.13+collapse*.25;
-      groups.head.rotation.y+=regard*.17;
-      body.position.y+=celebrate*.14;
-      body.rotation.z+=celebrate*.062;
-      for(const {arm,palm,thumb,side} of groups.pincers) {
-        arm.rotation.x-=celebrate*.75;
-        palm.rotation.x-=celebrate*.34;
-        thumb.rotation.z+=side*(celebrate*.59-collapse*.29);
+      groups.head.rotation.y+=regard*.17+Math.sin((pebbleDuel?.direction??turn)-turn)*.36+throwA*.13-throwB*.18;
+      groups.head.rotation.z=-pivot*.17+flinch*.10;
+      body.position.y+=celebrate*.14-(still?0:Math.abs(Math.sin(stepTime))*walk*.052);
+      for(const [i,{arm,palm,jab,thumb,side}] of groups.pincers.entries()) {
+        const gather=i?windB:windA,drive=i?throwB:throwA;
+        const trailing=i?throwA:throwB;
+        arm.rotation.x+=gather*.49-drive*.94+trailing*.38+cover*.36-celebrate*.75-strike*.23;
+        arm.rotation.y+=side*(gather*.55-drive*.99+trailing*.24+cover*.22);
+        arm.rotation.z+=side*(gather*.35-drive*.44+trailing*.19-cover*.26);
+        palm.rotation.set(-1.23-gather*.49+drive*.43+rest*.10-celebrate*.34,
+          side*(gather*.30-drive*.34),side*(.32+gather*.34-drive*.37));
+        jab.rotation.z=side*(.20+gather*.24-drive*.31);
+        thumb.rotation.z=side*(.38+gather*.68-drive*.83+celebrate*.59-collapse*.29+(still?0:Math.sin(time*4.7+i)*.048));
       }
+      for(const {hip,knee,toe,side,rank} of groups.pebble.limbs){
+        const stride=Math.cos(stepTime+((rank+(side>0?1:0))%2)*PI)*walk;
+        const recoil=rank===0?pivot*side*.14:rank===2?-pivot*side*.18:0;
+        hip.rotation.set(stride*.44+ready*.05-send*.09,side*(stride*.24+send*.15+recoil),side*(ready*.20+send*.19));
+        knee.rotation.set(-stride*.20+ready*.18+flinch*.11,0,side*(-send*.15-recoil));
+        toe.rotation.set(-hip.rotation.x-knee.rotation.x,side*.07,-hip.rotation.z-knee.rotation.z);
+      }
+      for(const {stalk,side} of groups.pebble.eyes){
+        const curiosity=Math.sin((pebbleDuel?.direction??turn)-turn)*.31;
+        stalk.rotation.set(-.09+ready*.18-send*.21+flinch*.67,side*.09+curiosity,side*(.13+ready*.22+flinch*.32));
+      }
+      pebbleFeet.plant(terrain??(()=>y),turn,1-smooth(.09,.25,jump),{phase:stepTime,gait:walk});
+      pebblePose={windA,windB,throwA,throwB,...pebbleFeet.report};
     }
     if(key==="acorn") {
       groups.head.rotation.x-=regard*.12+celebrate*.20;
@@ -881,6 +912,7 @@ export function creature(key,spec) {
   }
   return {root,body,cloak:groups.elder?.cloak,contactShadow:shadow,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors,
     get pierStance(){return reefFeet?.report;},get waveOtter(){return waveOtter;},
+    get pebbleStance(){return pebblePose;},
     get umbrellaElder(){return groups.elder?{...groups.elder.canopy.report,...groups.elder.cloak.report}:null;}};
 }
 

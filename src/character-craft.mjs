@@ -5,6 +5,7 @@ import { directExplorerArms } from "./explorer-arms.mjs";
 import { clothTies, springMotion } from "./explorer-cloth.mjs";
 import { buildElderCanopy } from "./elder-canopy.mjs";
 import { elderMantle } from "./elder-mantle.mjs";
+import { pebbleShell } from "./pebble-shell.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
 import { wetWoodlandCoat } from "./dew-impact.mjs";
 import { emberVolume } from "./ember-volume.mjs";
@@ -104,6 +105,7 @@ function paint(kind,color,vertexColors=false) {
   if(kind==="glaze") Object.assign(props,{roughness:.26,clearcoat:.58,clearcoatRoughness:.32});
   if(kind==="otter-dew") Object.assign(props,{roughness:.23,clearcoat:.86,clearcoatRoughness:.19,
     sheen:.22,sheenColor:new T.Color("#b3f1f1"),sheenRoughness:.44});
+  if(kind==="pebble-chitin") Object.assign(props,{roughness:.49,clearcoat:.29,clearcoatRoughness:.41});
   if(kind==="eye") Object.assign(props,{roughness:.18,clearcoat:.64});
   if(kind==="brass") Object.assign(props,{roughness:.39,metalness:.57});
   if(kind==="ember") Object.assign(props,{emissive:"#ff4e16",emissiveIntensity:.62,roughness:.31,clearcoat:.44});
@@ -121,8 +123,30 @@ function paint(kind,color,vertexColors=false) {
   if(wovenLeather)Object.assign(props,{bumpScale:.023,roughness:.78,clearcoat:.24,clearcoatRoughness:.61});
   if(braidedHair)Object.assign(props,{roughness:.52,anisotropy:.61,anisotropyRotation:PI*.5,clearcoat:.13,clearcoatRoughness:.53});
   if(humanSkin)Object.assign(props,{bumpScale:.004,roughness:.69,sheen:.27,sheenColor:new T.Color("#e8bdab"),sheenRoughness:.74});
-  const Material=otter||canvas||mantle||wovenLeather||braidedHair||humanSkin||["glaze","eye","ember","fur","velvet","leather","cap-skin","fur-lock","gill-beard","acorn-seed","otter-dew"].includes(kind)?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
+  const Material=otter||canvas||mantle||wovenLeather||braidedHair||humanSkin||["glaze","eye","ember","fur","velvet","leather","cap-skin","fur-lock","gill-beard","acorn-seed","otter-dew","pebble-chitin"].includes(kind)?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
   const material=new Material(props);
+  if(kind==="pebble-chitin"){
+    material.customProgramCacheKey=()=>"pebble-salted-chitin";
+    material.onBeforeCompile=shader=>{
+      shader.vertexShader="varying vec2 shellUV;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+        "#include <begin_vertex>\nshellUV=uv/vec2(1.55,1.65);");
+      shader.fragmentShader="varying vec2 shellUV;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+        #include <color_fragment>
+        vec2 st=shellUV;
+        float a=st.x*6.283185;
+        float ripple=.5+.5*sin(st.y*75.1+sin(a*3.1)*1.81+.78*cos(a*8.+st.y*18.1));
+        float flecks=pow(.5+.5*cos(a*82.+st.y*173.),8.)*pow(.5+.5*sin(a*144.-st.y*74.),6.);
+        float pores=pow(.5+.5*sin(a*147.+st.y*367.),11.)*pow(.5+.5*cos(a*196.-st.y*217.),7.);
+        float resolve=1.-smoothstep(.57,2.39,length(fwidth(st))*196.);
+        float amber=.5+.5*cos(a+sin(st.y*3.45)*.78);
+        diffuseColor.rgb*=.88+amber*.14+ripple*.097+flecks*.18*resolve-pores*.26*resolve;
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.14,.83,.72),.41*(1.-amber));
+      `).replace("#include <roughnessmap_fragment>",`
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor+ripple*.11+resolve*pores*.29-flecks*.13,.39,.89);
+      `);
+    };
+  }
   if(textile) {
     material.customProgramCacheKey=()=>`stitched-material-${kind}`;
     material.onBeforeCompile=shader=>{
@@ -1640,6 +1664,35 @@ function shellTint(out,a,y) {
   out.copy(shellGround).lerp(shellSlate,crest).lerp(shellClay,band*.18);
 }
 
+const clawShade=new T.Color("#95423b"),clawRust=new T.Color("#d38a5e"),clawIvory=new T.Color("#edc99b");
+function pebbleClawTint(out,a,y){
+  const groove=Math.sin(y*54.+a*2.1)*.050;
+  const ochre=smooth(-.10,.21,y)*(.79+.17*Math.cos(a-.37));
+  out.copy(clawShade).lerp(clawRust,.38+ochre*.50+groove);
+  out.lerp(clawIvory,smooth(.087,.315,y)*(.62+.24*Math.cos(a)));
+}
+
+function pebbleLeg(body,side,rank){
+  const z=-.064+rank*.235,x=side*(.47+rank*.017),rise=.299-rank*.012;
+  const hip=joint(body,x,rise,z);
+  const knee=joint(hip,side*(rank===1?.263:.212),.061,(rank-1)*.117);
+  const toe=joint(knee,side*(.113+rank*.012),-.257,(rank-1)*.076);
+  const align=(mesh,tip)=>{
+    mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),tip.position.clone().normalize());
+    mesh.scale.y=tip.position.length();
+  };
+  align(model(hip,"pebble-carved-thigh",[[-.080,.046,.048],[.023,.068,.071],[.309,.086,.080],
+    [.661,.072,.065],[.995,.045,.052],[1.06,.026,.028]],[0,0,0],"#b87058","pebble-chitin",{around:28}),knee);
+  swell(knee,[0,0,0],[.148,.133,.140],"#824b40","pebble-chitin");
+  align(model(knee,"pebble-carved-shin",[[-.093,.035,.047],[.018,.064,.065],[.216,.079,.074],
+    [.473,.066,.060],[.776,.046,.051],[1.03,.034,.037]],[0,0,0],"#ca805d","pebble-chitin",{around:27}),toe);
+  const foot=model(toe,"pebble-blunt-tarsus",[[-.107,.010,.018,0,-.046],[-.093,.069,.090,0,-.030],
+    [-.064,.074,.097,0,-.024],[-.021,.065,.084,0,-.003],[.027,.044,.059,0,.013]],
+    [0,0,0],"#ddb184","pebble-chitin",{around:27});
+  foot.rotation.y=side*.12;
+  return {hip,knee,toe,side,rank};
+}
+
 export function sculptPebble(body,groups,variant="pebble") {
   const pottery=variant==="gJangyard";
   const rust=pottery?"#593e65":"#a95146",bronze=pottery?"#896382":"#c8795b";
@@ -1647,22 +1700,10 @@ export function sculptPebble(body,groups,variant="pebble") {
   const shellRelief=(a,y)=>1+.084*Math.sin(3*a+y*8)+.054*Math.sin(7*a+y*11);
   model(body,"pebble-crustacean",[[.07,.03,.06],[.17,.40,.34],[.30,.52,.59],[.44,.58,.64],[.55,.54,.60],
     [.71,.43,.50],[.77,.25,.38],[.79,.035,.049]],[0,0,.062],rust,"leather",{around:38});
-  model(body,"pebble-weathered-shell",[[.35,.43,.54,0,.11],[.44,.65,.63,0,.12], [.57,.678,.649,0,.13],
-    [.70,.62,.58,0,.15],[.79,.52,.493,-.018,.12],[.90,.369,.411,-.035,.12], [.975,.16,.23,-.06,.116],[1.003,.014,.015,-.11,.108]],
-    [0,0,0],pottery?"#997aa8":"#fffaf0","stone",{around:51,tint:shellTint,deform:shellRelief});
-  if(!pottery)for(const side of [-1,1])for(const [h,x,z,center] of [[.57,.678,.649,.13],[.70,.62,.58,.15]]) {
-    const vein=[];
-    for(let i=0;i<=20;i++) {
-      const a=side*(.62+i*.116+h*.4);
-      const radius=shellRelief(a,h)+.006;
-      vein.push([Math.sin(a)*x*radius,h+Math.sin(a*7)*.009,center-Math.cos(a)*z*radius]);
-    }
-    stitch(body,vein,.009,h<.6?"#737968":"#b2ad89","stone");
-  }
-  if(!pottery)for(let i=0;i<9;i++) {
-    const a=i*2.399, r=.21+(i%4)*.109, x=Math.sin(a)*r,z=.09+Math.cos(a)*r;
-    swell(body,[x,.957-r*.45,z],[.14+i%3*.042,.089,.156],i%3?"#829576":"#a0a77c","stone");
-  }
+  if(pottery)model(body,"pebble-weathered-shell",[[.35,.43,.54,0,.11],[.44,.65,.63,0,.12],[.57,.678,.649,0,.13],
+    [.70,.62,.58,0,.15],[.79,.52,.493,-.018,.12],[.90,.369,.411,-.035,.12],[.975,.16,.23,-.06,.116],[1.003,.014,.015,-.11,.108]],
+    [0,0,0],"#997aa8","stone",{around:51,tint:shellTint,deform:shellRelief});
+  else pebbleShell(body);
   if(pottery) {
     const jar=joint(body,0,.64,.151);jar.rotation.z=-.16;
     model(jar,"moon-jar-guardian",[[.04,.19,.18],[.140,.426,.409],[.296,.541,.520],[.455,.473,.459],[.584,.329,.322],
@@ -1681,6 +1722,7 @@ export function sculptPebble(body,groups,variant="pebble") {
   }
   const head=groups.head;head.position.set(0,.425,-.484);
   const expression=groups.expression={eyes:[],brows:[]};
+  const pebble=pottery?null:groups.pebble={limbs:[],eyes:[]};
   model(head,"pebble-undershell-face",[[-.140,.12,.09],[-.104,.274,.168],[-.016,.328,.249], [.09,.277,.211], [.169,.154,.109]],
     [0,0,.029],bronze,"leather",{around:34});
   stitch(head,[[-.108,-.043,-.191],[-.02,-.072,-.213],[.054,-.063,-.201],[.095,-.032,-.194]],.010,"#553534","clay");
@@ -1701,12 +1743,26 @@ export function sculptPebble(body,groups,variant="pebble") {
   }
   for(const side of [-1,1]) {
     const eyeStalk=joint(head,side*.197,.131,-.051);
-    stitch(eyeStalk,[[0,-.075,.03],[side*.033,.065,-.012],[side*.025,.15,-.025]],.048,bronze,"leather");
-    swell(eyeStalk,[side*.025,.15,-.025],[.172,.177,.175],cream,"glaze");
-    expression.eyes.push(eye(eyeStalk,side*.029,.162,-.093,.34,"#855332",{turn:side*.13}));
+    if(pebble){
+      model(eyeStalk,"pebble-stalk-"+side,[[-.079,.042,.052],[-.006,.052,.055,side*.015,-.009],
+        [.074,.049,.053,side*.035,-.023],[.153,.047,.049,side*.035,-.037]],
+        [0,0,0],bronze,"pebble-chitin",{around:31});
+      swell(eyeStalk,[side*.035,.160,-.038],[.188,.189,.168],cream,"pebble-chitin");
+      const iris=eye(eyeStalk,side*.039,.161,-.109,.392,"#a26834",{turn:side*.26,white:true,round:true});
+      expression.eyes.push(iris);pebble.eyes.push({stalk:eyeStalk,iris,side});
+    }else{
+      stitch(eyeStalk,[[0,-.075,.03],[side*.033,.065,-.012],[side*.025,.15,-.025]],.048,bronze,"leather");
+      swell(eyeStalk,[side*.025,.15,-.025],[.172,.177,.175],cream,"glaze");
+      expression.eyes.push(eye(eyeStalk,side*.029,.162,-.093,.34,"#855332",{turn:side*.13}));
+    }
     expression.brows.push(stitch(eyeStalk,[[side*.000,.223,-.099],[side*.036,.233,-.104],[side*.071,.222,-.090]],.010,rust,"clay"));
     groups.ears.push(eyeStalk);
     for(let i=0;i<3;i++) {
+      if(pebble){
+        const leg=pebbleLeg(body,side,i);
+        groups.legs.push(leg.hip);pebble.limbs.push(leg);
+        continue;
+      }
       const leg=joint(body,side*.501,.316,.06+i*.21);groups.legs.push(leg);
       stitch(leg,[[0,.033,0],[side*.158,.043,.056],[side*.29,-.041,.099],[side*.34,-.225,.068]],.060,bronze,"leather");
       swell(leg,[side*.273,-.044,.094],[.159,.135,.149],rust,"clay");
@@ -1716,15 +1772,27 @@ export function sculptPebble(body,groups,variant="pebble") {
     stitch(arm,[[0,0,.03],[side*.207,-.032,-.122],[side*.291,.002,-.255]],.087,bronze,"clay");
     const palm=joint(arm,side*.341,.016,-.36);palm.rotation.x=-1.22;palm.rotation.z=side*.32;
     if(pottery)palm.scale.set(1.19,1.22,1.17);
-    model(palm,"pebble-claw-palm",[[-.164,.039,.038],[-.109,.147,.132],[.015,.212,.158],[.119,.213,.139],[.207,.119,.091]],
-      [0,0,0],bronze,"leather",{around:37,deform:(a,y)=>1+.044*Math.sin(a*5+y*22)});
+    if(pebble)palm.scale.set(side<0?1.20:1.02,side<0?1.17:1.09,1.12);
+    model(palm,pebble?"pebble-tinted-palm":"pottery-claw-palm",
+      [[-.164,.039,.038],[-.109,.147,.132],[.015,.212,.158],[.119,.213,.139],[.207,.119,.091]],
+      [0,0,0],pebble?"#ffffff":bronze,pebble?"pebble-chitin":"leather",
+      {around:43,tint:pebble?pebbleClawTint:null,deform:(a,y)=>1+.047*Math.sin(a*5+y*22)+.020*Math.sin(a*11-y*15)});
     const jab=joint(palm,side*.068,.103,-.023);jab.rotation.z=side*.20;
-    model(jab,`pebble-jaw-${side}`,[[0,.128,.087],[.124,.109,.071],[.213,.080,.060,-side*.037],[.284,.039,.039,-side*.100],[.293,.007,.011,-side*.145]],
-      [0,0,0],cream,"leather",{around:37});
+    const clasp=[[0,.128,.087],[.124,.109,.071],[.213,.080,.060,-side*.037],
+      [.284,.039,.039,-side*.100],[.307,.009,.013,-side*.145]];
+    model(jab,(pebble?"pebble-ivory-jaw-":"pottery-jaw-")+side,clasp,
+      [0,0,0],pebble?"#f6ddbd":cream,pebble?"pebble-chitin":"leather",
+      {around:39,tint:pebble?pebbleClawTint:null});
     stitch(jab,[[side*.075,.057,-.071],[side*.052,.144,-.062],[side*.011,.206,-.049],[-side*.087,.274,-.017]],.009,"#aa785b","clay");
     const thumb=joint(palm,-side*.126,.065,.011);
     model(thumb,`pebble-thumb-${side}`,[[0,.082,.074],[.093,.071,.060],[.185,.043,.039,side*.044],[.227,.008,.011,side*.100]],
-      [0,0,0],slate,"stone",{around:33});
+      [0,0,0],pebble?"#ca8764":slate,pebble?"pebble-chitin":"stone",{around:33});
+    if(pebble){
+      for(let tooth=0;tooth<3;tooth++){
+        const y=.094+tooth*.052,x=-side*(.106+tooth*.025);
+        swell(jab,[x,y,-.014],[.050-tooth*.004,.043,.046],"#edb88d","pebble-chitin");
+      }
+    }
     const tip=joint(jab,-side*.10,.258,-.013);
     groups.pincers.push({arm,palm,jab,thumb,tip,side});
   }

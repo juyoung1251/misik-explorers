@@ -1,9 +1,9 @@
 import * as T from "three";
 import { clamp } from "./visual.mjs";
 
-export function pierFooting(body,limbs){
-  const toes=limbs.map(({hip,knee,toe,side})=>({
-    hip,knee,toe,side,
+export function crabFooting(body,limbs,depth=.159){
+  const toes=limbs.map(({hip,knee,toe,side,rank})=>({
+    hip,knee,toe,side,rank,anchor:new T.Vector3(),held:false,
     thigh:knee.position.length(),shin:toe.position.length(),
     thighRest:knee.position.clone().normalize(),shinRest:toe.position.clone().normalize()
   }));
@@ -14,16 +14,25 @@ export function pierFooting(body,limbs){
   const pitch=new T.Euler();
   let planted=0,largest=.0;
   return {
-    plant(terrain,turn,weight){
+    plant(terrain,turn,weight,step=null){
       planted=0;largest=0;
       if(!terrain||weight<.02)return;
       body.updateWorldMatrix(true,true);
       body.getWorldQuaternion(bodyTurn);
       body.getWorldScale(wear);
-      for(const {hip,knee,toe,side,thigh,shin,thighRest,shinRest} of toes){
+      for(const leg of toes){
+        const {hip,knee,toe,side,rank,thigh,shin,thighRest,shinRest,anchor}=leg;
         toe.getWorldPosition(world);
+        const pace=step?.gait??0;
+        const swing=pace>.12?Math.max(0,Math.sin(step.phase+((rank+(side>0?1:0))%2)*Math.PI)):0;
+        const support=pace>.12&&swing<.06;
+        if(support&&leg.held&&world.distanceToSquared(anchor)<.24){
+          world.x=anchor.x;world.z=anchor.z;
+        }else if(support)anchor.copy(world);
+        leg.held=support;
         const floor=terrain(world.x,world.z)+.010;
-        world.y=floor+.159*wear.y;
+        const lift=step?swing*pace*.141:0;
+        world.y=floor+(depth+lift)*wear.y;
         aim.copy(world);
         body.worldToLocal(aim);
         axis.subVectors(aim,hip.position);
@@ -43,9 +52,9 @@ export function pierFooting(body,limbs){
         level.setFromEuler(pitch.set(0,turn+side*.095,0,"YXZ"));
         sole.multiplyQuaternions(face,level);
         toe.quaternion.slerp(sole,weight);
-        toe.localToWorld(flat.set(0,-.159,0));
+        toe.localToWorld(flat.set(0,-depth,0));
         largest=Math.max(largest,Math.abs(flat.y-floor));
-        if(Math.abs(flat.y-floor)<.12)planted++;
+        if(lift<.045&&Math.abs(flat.y-floor)<.12)planted++;
       }
     },
     get report(){return {feet:planted,largestGap:largest};}

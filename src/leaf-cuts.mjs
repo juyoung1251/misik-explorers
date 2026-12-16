@@ -49,7 +49,7 @@ function bladeMaterial(){
   return material;
 }
 
-function windStrip(root){
+function windStrip(root,tint="#b9f285"){
   const geometry=new T.BufferGeometry();
   const position=new T.Float32BufferAttribute(new Float32Array((segments+1)*6),3);
   const uv=[],indices=[];
@@ -61,7 +61,7 @@ function windStrip(root){
   geometry.setAttribute("position",position);geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
   geometry.setIndex(indices);
   const material=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    uniforms:{strength:{value:0},tint:{value:new T.Color("#b9f285")},stamp:{value:0}},
+    uniforms:{strength:{value:0},tint:{value:new T.Color(tint)},stamp:{value:0}},
     vertexShader:`varying vec2 tex;void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`uniform float strength;uniform float stamp;uniform vec3 tint;varying vec2 tex;
       void main(){
@@ -83,7 +83,8 @@ export function leafCuts(root){
   const strokes=Array.from({length:2},(_,i)=>{
     const blade=new T.Mesh(geometry,surface);
     root.add(blade);
-    return {blade,trail:windStrip(root),scar:windStrip(root),from:new T.Vector3(),impact:new T.Vector3(),
+    return {blade,trail:windStrip(root,i?"#91ed81":"#caed83"),scar:windStrip(root,i?"#a3ee87":"#ebed8b"),
+      coil:windStrip(root,i?"#75dca1":"#cee784"),from:new T.Vector3(),impact:new T.Vector3(),
       side:i?1:-1,cast:false,landed:false};
   });
   const amount=36;
@@ -97,11 +98,11 @@ export function leafCuts(root){
   const along=new T.Vector3(),across=new T.Vector3(),normal=new T.Vector3(),matrix=new T.Matrix4();
   const tip=new T.Vector3(),chest=new T.Vector3(),fragmentColor=new T.Color();
   const green=new T.Color("#72a650"),gold=new T.Color("#e9c578");
-  let activeEffect,flight=0,impact=0,particles=0;
+  let activeEffect,flight=0,impact=0,particles=0,gather=0;
 
   function clear(){
-    for(const {blade,trail,scar} of strokes)blade.visible=trail.mesh.visible=scar.mesh.visible=false;
-    foliage.visible=false;flight=impact=particles=0;
+    for(const {blade,trail,scar,coil} of strokes)blade.visible=trail.mesh.visible=scar.mesh.visible=coil.mesh.visible=false;
+    foliage.visible=false;flight=impact=particles=gather=0;
   }
 
   function curve(from,to,side,t,out){
@@ -120,7 +121,25 @@ export function leafCuts(root){
     sideways.set(-forward.z,0,forward.x);
     for(const [i,cut] of strokes.entries()){
       const hit=i?follow:first,launch=hit-(i?.176:.204),after=age-hit;
-      const {side,blade,trail,scar,from}=cut;
+      const {side,blade,trail,scar,coil,from}=cut;
+      const pull=smooth(launch-.115,launch-.033,age)*(1-smooth(launch+.009,launch+.060,age));
+      if(!light&&sockets?.[i]&&pull>.04){
+        const [x,y,z]=sockets[i];
+        for(let j=0;j<=segments;j++){
+          const u=j/segments,arc=u*TAU*1.11-age*12.*side+i*.91;
+          const reach=(.10+.29*u)*(1.04+pull*.16);
+          const span=Math.cos(arc)*reach,fore=Math.sin(arc)*reach*.57;
+          const rise=Math.sin(arc)*reach*.74+.12*u;
+          const width=(.025+.040*u)*Math.sin(u*PI)*pull;
+          point.set(x,y+rise,z).addScaledVector(sideways,span).addScaledVector(forward,fore);
+          coil.position.setXYZ(j*2,point.x-sideways.x*width*.45,point.y-width,point.z-sideways.z*width*.45);
+          coil.position.setXYZ(j*2+1,point.x+sideways.x*width*.45,point.y+width,point.z+sideways.z*width*.45);
+        }
+        coil.mesh.visible=true;coil.position.needsUpdate=true;
+        coil.mesh.material.uniforms.strength.value=pull*.88;
+        coil.mesh.material.uniforms.stamp.value=age;
+        gather|=1<<i;
+      }
       if(age>=launch&&!cut.cast){
         from.fromArray(sockets?.[i]??source);
         if(!sockets?.[i])from.addScaledVector(sideways,side*.29);
@@ -198,5 +217,5 @@ export function leafCuts(root){
     if(foliage.instanceColor)foliage.instanceColor.needsUpdate=true;
   }
 
-  return {draw,clear,get report(){return {flight,impact,particles};}};
+  return {draw,clear,get report(){return {flight,impact,particles,gather};}};
 }

@@ -16,6 +16,15 @@ function shownCastleSeals(b) {
   return b.seal - Number(pending);
 }
 
+function attackFlightText(effect,partner,pending) {
+  if (effect.effect === "double") {
+    if (effect.follow && pending < effect.amount) return "첫 타격 성공! 두 번째 잎날이 날아가요.";
+    if (partner === "pebble") return "자갈집게가 첫 잎날을 펼쳐요.";
+  }
+  if (effect.effect === "water" && partner === "current") return "물결해달이 앞발로 물을 모아요.";
+  return "공격이 날아가고 있어요.";
+}
+
 function shownGardenSeals(battle,opening) {
   return battle?.garden ? Math.max(0,battle.seal-Number(Boolean(opening))) : 0;
 }
@@ -382,7 +391,7 @@ function createBattle(state, io) {
         <span class="badge">${AREA_LABELS[question.stage]}</span>${questionTypeBadge(question)}${difficulty}</div>`;
       const context = questionContext(question);
       const attackLog = opening ? "봉인에 빛이 다가가요." :
-        casting ? b.move === "water" && state.active === "current" ? "물결해달이 앞발로 물을 모아요." : "공격이 날아가고 있어요." : html(b.log);
+        casting ? attackFlightText(impact,state.active,impact.pending) : html(b.log);
       content = b.phase === "question"
         ? `${heading}<h2 tabindex="-1" data-battle-focus>${html(question.prompt)}</h2>
           <div class="duel-question">${context}${optionsFor(question,"answer")}</div>`

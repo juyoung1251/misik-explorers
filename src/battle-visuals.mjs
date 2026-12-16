@@ -91,6 +91,13 @@ export function combatPose(fx,time,still) {
   const followThrough=smooth(style.contact-.025,style.contact+.09,age)*(1-smooth(style.contact+.15,style.duration-.07,age));
   const firstCut=element==="double"?beat(age,style.contact-.135,style.contact+.135):0;
   const secondCut=element==="double"?beat(age,style.follow-.125,style.follow+.155):0;
+  const leafForm=element==="double"?{
+    windA:smooth(.017,.104,age)*(1-smooth(.143,.233,age)),
+    windB:smooth(.231,.362,age)*(1-smooth(.396,.499,age)),
+    throwA:smooth(.139,.229,age)*(1-smooth(.283,.441,age)),
+    throwB:smooth(.377,.461,age)*(1-smooth(.515,.688,age)),
+    rest:beat(age,.588,1.04)
+  }:null;
   const cutRecoil=element==="double"?beat(age,style.contact,style.contact+.18)-
     beat(age,style.follow,style.follow+.23)*1.11:0;
   const lateral=(firstCut*.54-secondCut*.58)*power;
@@ -141,7 +148,8 @@ export function combatPose(fx,time,still) {
     recover:beat(age,style.contact+.12,style.duration),twist:element==="double"?firstCut*motion.twist-secondCut*.81:surge*motion.twist,
     camera:self?0:.19*aim+.44*followThrough+contact*.45*power,contact,
     orbit:self?0:motion.orbit*(aim-.67*followThrough),bank:self?0:(contact-second*.45)*motion.orbit,
-    look:self?0:followThrough*.61+contact*.26,firstCut,secondCut,cutRecoil,lateral,landing,otterWater,otterReceive,emberForm,springForm,galeForm,forgePlant
+    look:self?0:followThrough*.61+contact*.26,firstCut,secondCut,cutRecoil,lateral,landing,
+    otterWater,otterReceive,emberForm,springForm,galeForm,leafForm,forgePlant
   };
 }
 

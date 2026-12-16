@@ -218,6 +218,10 @@ function finishImpactHealth() {
       ],{duration:315,easing:"cubic-bezier(.21,.54,.27,1)"});
     }
   }
+  if(pending&&fx.side==="friend"&&fx.effect==="double"){
+    const attackResult=gameRoot.querySelector("[data-attack-result]");
+    if(attackResult)attackResult.textContent=attackFlightText(fx,state.active,pending);
+  }
   if(!pending) {
     const attackResult=gameRoot.querySelector("[data-attack-result]");
     if(attackResult) {
