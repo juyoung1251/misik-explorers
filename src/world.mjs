@@ -182,7 +182,7 @@ export function createScene(canvas, worldData) {
   const cameraProbe=vector(),safeView=vector(),cameraBox=new T.Box3();
   const portraitFriend=vector(),portraitHero=vector();
   const waterOrigin=vector(),waterContact=vector();
-  const offerPoint=vector(),otterOpponent=vector(),otterExplorer=vector();
+  const offerPoint=vector(),otterOpponent=vector(),otterExplorer=vector(),elderTarget=vector();
   const ambientParticles=new T.Group();
   const dust=new T.Group();
   const spectacle=battleSpectacle(ambientParticles);
@@ -676,7 +676,7 @@ export function createScene(canvas, worldData) {
       dewQuestion=forest&&f.phase==="question"?f.question:null;
       dewQuestionAt=frame.time;
     }
-    actingInDew=forest&&!frame.still?dewPerformance(pose,hostile,dewQuestion?frame.time-dewQuestionAt:Infinity):null;
+    actingInDew=forest&&!frame.still?dewPerformance(pose,hostile,dewQuestion?frame.time-dewQuestionAt:Infinity,frame.fx?.amount):null;
     const ending=["won","lost","joined"].includes(f.phase)?f.phase:"";
     if(ending!==closingPhase){closingPhase=ending;closingAt=frame.time;}
     const elapsed=frame.time-closingAt;
@@ -790,6 +790,7 @@ export function createScene(canvas, worldData) {
       guard:f.guard,yielding:victory?reveal:0,...(hostile?acting:receiving),jump:riseB,
       terrain:arena?null:actorSurface,
       reefDuel:pier&&!ending?{direction:fightDirection+PI}:null,
+      elderFocus:forest&&!ending?fightActors[0].faceAnchor(elderTarget):null,
       forestStance:braceAt(movedB-bx,arcB-bz,fightDirection+PI,actingInDew?.elder),
       arrival
     });

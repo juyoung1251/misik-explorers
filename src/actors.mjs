@@ -408,7 +408,7 @@ export function creature(key,spec) {
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
     arrival=null,cutRecoil=0,otterWater=null,otterReceive=null,emberForm=null,springForm=null,galeForm=null,leafForm=null,
-    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel,acornDuel,otterFocus}) {
+    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel,acornDuel,otterFocus,elderFocus}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -502,50 +502,55 @@ export function creature(key,spec) {
       }
     }
     if(groups.elder) {
-      const {beard,leaves,canopy,face,mouth,lower,hands,cloak}=groups.elder;
+      const {beard,leaves,canopy,face,mouth,lower,hands,cloak,sight}=groups.elder;
       const cues=forestStance?.acting;
       const opening=forestStance?.opening;
       const unfold=opening?.lift??0,watch=opening?.eyes??0,plant=opening?.touch??0;
       const puff=cues?.exhale??(element==="sporeGust"?strike:0);
       const inhale=cues?.inhale??(element==="sporeGust"?charge:0);
-      const surprise=cues?.surprise??0,regain=cues?.settle??0;
+      const surprise=cues?.surprise??0,regain=cues?.settle??0,brace=cues?.brace??0;
+      const near=cues?.near??0,far=cues?.far??0,hem=cues?.hem??0;
       const sway=still?0:Math.sin(time*2.9)*.026;
       const settling=still?0:Math.sin(recover*PI)*counterweight;
       const flare=still?0:inhale*.99+puff*.28+sway;
       const bending=still?0:flinch*1.05-counterweight*.45-puff*.41+settling*.17;
       cloak.pose(puff*.88+inhale*.31+unfold*.43+sway,
-        flinch*.80+surprise*.31+regain*.35+plant*.21-counterweight*.27);
-      canopy.pose(flare+surprise*.21+unfold*.79,bending+regain*.24+plant*.37,still?0:inhale*.91+puff*.39+unfold*.17);
+        flinch*.80+surprise*.31+regain*.35+plant*.21-counterweight*.27,hem);
+      canopy.pose(flare+surprise*.21+unfold*.79,bending+regain*.24+plant*.37,still?0:inhale*.91+puff*.39+unfold*.17,near,far);
       groups.crown.rotation.x+=.118+inhale*.17-puff*.19+flinch*.13-counterweight*.082;
       groups.crown.rotation.z=-.171+inhale*.14-puff*.070+flinch*.16+sway;
       groups.crown.rotation.x+=unfold*.21-plant*.11;
-      groups.crown.rotation.z+=unfold*.13-plant*.07;
+      groups.crown.rotation.z+=unfold*.13-plant*.07+near*.077-far*.097;
       groups.crown.scale.set(1.08+inhale*.039,1+inhale*.067-puff*.056,1.04+inhale*.046);
       groups.head.rotation.x+=inhale*.206-puff*.164-flinch*.11+counterweight*.085;
       groups.head.rotation.x-=surprise*.16-regain*.14;
       groups.head.rotation.y-=(cues?.read??0)*.071+surprise*.064+watch*.15;
+      const {yaw,pitch}=sight.track(groups.head,elderFocus,dt,still);
+      groups.head.rotation.y-=yaw*(.16-flinch*.10);
+      groups.head.rotation.x+=pitch*(.17-surprise*.053);
       body.rotation.x+=inhale*.091-puff*.238;
       body.rotation.x-=unfold*.13-plant*.18;
       body.scale.x+=inhale*.06-puff*.023;
-      body.position.y+=inhale*.079-puff*.073-regain*.081+unfold*.13-plant*.12;
+      body.position.y+=inhale*.079-puff*.073-regain*.081+unfold*.13-plant*.12-brace*.047;
       const cycle=(time+faceOffset+x*.11)%4.73;
       const blink=still?0:1-smooth(.021,.108,Math.abs(cycle-2.17));
       const openLids=Math.max(.029,(1-blink*.97)*(1.00-inhale*.59-puff*.38-flinch*.96-yielding*.45+hurt*.22+surprise*.27-watch*.17));
-      const speaking=.053+inhale*.13+puff*.87+flinch*.27+surprise*.19;
+      const speaking=.053+inhale*.13+puff*.87+flinch*.27+surprise*.19+brace*.062;
       mouth.scale.set(1+inhale*.23,.22+speaking*.96,1);
       mouth.position.y=-.188-speaking*.055;
       lower.position.y=-.258-speaking*.043;
       for(const {lids,brow,side} of face){
-        lids.value.set(openLids,-.11-twist*.20+side*inhale*.070-surprise*.15-watch*.13,-.07+inhale*.23-puff*.18-surprise*.11-watch*.095,side*(.31+inhale*.82+flinch*.31-surprise*.34+watch*.24));
+        lids.value.set(openLids,clamp(yaw*.258-.04-twist*.17+side*inhale*.052-surprise*.096,-.32,.32),
+          clamp(pitch*.28-.03+inhale*.17-puff*.15-surprise*.070,-.33,.32),side*(.22+inhale*.78+flinch*.34-surprise*.40+watch*.19));
         const lift=-inhale*.017+hurt*.018-counterweight*.009+surprise*.029+unfold*.011;
         brow.position.y=.094+lift;
         brow.position.z=-.197+lift*.47;
-        brow.rotation.z=side*(.10+inhale*.29+flinch*.17-hurt*.08);
+        brow.rotation.z=side*(.08+inhale*.33+flinch*.20-hurt*.08-brace*.14);
       }
       for(const [i,arm] of groups.arms.entries()) {
         const side=i?1:-1;
-        arm.rotation.x+=inhale*.51-puff*.79+surprise*.24+unfold*.28-plant*.19;
-        arm.rotation.z+=side*(puff*.61+inhale*.14+regain*.14+unfold*.57-plant*.12);
+        arm.rotation.x+=inhale*.51-puff*.79+surprise*.24+unfold*.28-plant*.19+brace*(i?.16:.60);
+        arm.rotation.z+=side*(puff*.61+inhale*.14+regain*.14+unfold*.57-plant*.12+brace*(i?.05:-.23));
         const {palm,fingers}=hands[i];
         palm.rotation.set(inhale*.19-puff*.35+regain*.16,-side*puff*.29,side*(surprise*.21+inhale*.13));
         for(const {digit,turn,index} of fingers){
@@ -561,7 +566,7 @@ export function creature(key,spec) {
       for(const [i,{leaf,roll,tilt}] of leaves.entries()) {
         const drag=still?0:Math.sin(time*3.9+i*.96)*.09;
         leaf.rotation.x=tilt+drag+inhale*.29-puff*.34+flinch*.22;
-        leaf.rotation.z=roll+drag*.37+puff*.17;
+        leaf.rotation.z=roll+drag*.37+puff*.17+far*.26-near*.16;
       }
     }
     if(groups.pincers&&!groups.pebble) {
@@ -974,7 +979,7 @@ export function creature(key,spec) {
     get pierStance(){return reefFeet?.report;},get forgeStance(){return forgeFeet?.report;},get waveOtter(){return waveOtter;},
     get pebbleStance(){return pebblePose;},
     get acornStance(){return acornPose;},
-    get umbrellaElder(){return groups.elder?{...groups.elder.canopy.report,...groups.elder.cloak.report}:null;}};
+    get umbrellaElder(){return groups.elder?{...groups.elder.canopy.report,...groups.elder.cloak.report,...groups.elder.sight.report}:null;}};
 }
 
 export function vanish(actor) {

@@ -16,7 +16,7 @@ export function dewChallenge(age){
 
 // These poses follow the windup, release, and contact of the existing attacks.
 // Wide expressions stay readable when the actors are seen in profile.
-export function dewPerformance(pose,hostile,ageOfQuestion){
+export function dewPerformance(pose,hostile,ageOfQuestion,damage){
   const read=cue(ageOfQuestion,.04,.34,.85,1.27);
   const exchange=cue(ageOfQuestion,.105,.285,.49,.825);
   const {age}=pose;
@@ -30,9 +30,16 @@ export function dewPerformance(pose,hostile,ageOfQuestion){
   const otterReplant=spores?cue(age,.574,.766,.917,1.25):0;
   const elderSurprise=water?cue(age,.291,.405,.458,.590):0;
   const elderSettle=water?cue(age,.508,.739,.878,1.19):0;
+  const brace=water?cue(age,.296,.405,.472,.622):0;
+  const touched=water&&damage>0;
+  const nearHit=touched?cue(age,.460,.514,.557,.702):0;
+  const farHit=touched?cue(age,.529,.649,.710,.928):0;
+  const nearBloom=spores?cue(age,.198,.350,.419,.603):0;
+  const farBloom=spores?cue(age,.304,.473,.535,.738):0;
+  const hem=spores?cue(age,.351,.514,.629,.862):touched?-cue(age,.520,.646,.773,1.02):0;
   return {
     otter:{read,exchange,focus:waterFocus,call:waterCall,shield:otterShield,settle:otterReplant},
-    elder:{read,inhale,exhale,surprise:elderSurprise,settle:elderSettle}
+    elder:{read,inhale,exhale,surprise:elderSurprise,settle:elderSettle,brace,near:nearBloom*.78-nearHit,far:farBloom*.73+farHit*.87,hem}
   };
 }
 

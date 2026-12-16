@@ -1410,6 +1410,21 @@ function elderSkinShape(a,y){
   return 1-.028*orbit+.052*cheek+.017*Math.cos(5*a-y*12);
 }
 
+function directElderGaze(){
+  const local=new T.Vector3();
+  let yaw=0,pitch=0,tracking=false;
+  return {track(head,target,dt,still){
+    tracking=Boolean(target);
+    if(target)head.worldToLocal(local.copy(target));
+    const nextYaw=target?clamp(Math.atan2(local.x,Math.max(.25,-local.z)),-.93,.93):0;
+    const nextPitch=target?clamp(Math.atan2(local.y,Math.hypot(local.x,local.z)),-.66,.48):0;
+    const slide=still?1:1-Math.exp(-dt*13.0);
+    yaw=blend(yaw,nextYaw,slide);
+    pitch=blend(pitch,nextPitch,slide);
+    return {yaw,pitch};
+  },get report(){return {gazeYaw:yaw,gazePitch:pitch,tracking};}};
+}
+
 function elderEye(head,side){
   const lids={value:new T.Vector4(1,0,0,0)};
   const material=new T.MeshPhysicalMaterial({roughness:.32,clearcoat:.66,clearcoatRoughness:.29});
@@ -1432,16 +1447,17 @@ function elderEye(head,side){
       float r=length(gaze),a=atan(gaze.y,gaze.x);
       float filaments=pow(.5+.5*sin(a*27.+r*38.+sin(a*9.)*1.3),3.);
       float grains=pow(.5+.5*cos(63.*a-r*31.1),7.);
-      float pupil=1.-smoothstep(.365,.447,r);
-      float limbus=smoothstep(.64,.794,r);
-      vec3 amber=mix(vec3(.22,.056,.023),vec3(.88,.53,.18),clamp(.40+filaments*.36+grains*.13-gaze.y*.25,0.,1.));
-      vec3 tone=mix(amber,vec3(.027,.010,.008),max(pupil,limbus*.86));
-      tone=mix(tone,vec3(.87,.69,.48),smoothstep(.76,1.03,r)*.61);
+      float pupil=1.-smoothstep(.400,.478,r);
+      float limbus=smoothstep(.61,.735,r);
+      vec3 amber=mix(vec3(.16,.044,.011),vec3(.76,.42,.092),clamp(.35+filaments*.41+grains*.11-gaze.y*.21,0.,1.));
+      vec3 tone=mix(amber,vec3(.013,.006,.005),max(pupil,limbus*.91));
+      float sclera=smoothstep(.86,1.06,r)*smoothstep(.072,.183,lid);
+      tone=mix(tone,vec3(.80,.63,.46),sclera*.49);
       float edge=smoothstep(0.,.12,lid);
       diffuseColor.rgb=mix(vec3(.071,.035,.023),tone,edge);
     `).replace("#include <opaque_fragment>",`
       vec2 window=eye-vec2(-.20,.28)-elderLids.yz*.63;
-      float lightA=1.-smoothstep(.095,.208,length(window*vec2(.88,1.13)));
+      float lightA=1.-smoothstep(.072,.170,length(window*vec2(.91,1.17)));
       float lightB=1.-smoothstep(.022,.081,length(eye-vec2(.31,-.24)-elderLids.yz*.34));
       outgoingLight+=(vec3(1.04,.92,.66)*lightA+vec3(.23,.42,.61)*lightB)*smoothstep(.12,.58,aperture)*smoothstep(.01,.10,lid)*(1.-woodlandPortrait.x*.43);
       #include <opaque_fragment>
@@ -1449,7 +1465,7 @@ function elderEye(head,side){
   };
   dappledMaterial(material);
   dewPortraitMaterial(material,"eye","aperture");
-  const surface=new T.Mesh(facePatch("elder-eye",elderFace,side,[.603,.280,.045,.095,.023],elderSkinShape),material);
+  const surface=new T.Mesh(facePatch("elder-eye",elderFace,side,[.598,.292,.044,.099,.025],elderSkinShape),material);
   surface.receiveShadow=true;surface.userData.material=true;
   head.add(surface);
   return lids;
@@ -1526,7 +1542,7 @@ export function sculptElder(body,groups) {
     const [,radius,depth,offset,center]=loftAt(coatSurface,y),fold=pleat(angle,y);
     return out.set(offset+Math.sin(angle)*radius*fold,y,center-Math.cos(angle)*depth*fold);
   };
-  const cloak=elderMantle(body,paint("elder-mantle","#ffffff",true),cloakPoint,mantleTint);
+  const cloak=elderMantle(body,paint("elder-mantle","#ffffff",true),cloakPoint,mantleTint,paint("travel-leather","#ffffff",true));
   for(const side of [-1,1]) {
     const foot=joint(body,side*.41,.256,.055);
     groups.legs.push(foot);
@@ -1667,7 +1683,7 @@ export function sculptElder(body,groups) {
   }
   const pores=[-1.07,.97].map(a=>canopy.anchor(.81,a,true));
   groups.crown=hat;
-  groups.elder={beard,leaves,pores,canopy,face,mouth,lower,hands,cloak};
+  groups.elder={beard,leaves,pores,canopy,face,mouth,lower,hands,cloak,sight:directElderGaze()};
 }
 
 const shellGround=new T.Color("#544d4f"),shellSlate=new T.Color("#8b9b90"),shellClay=new T.Color("#d0af88");

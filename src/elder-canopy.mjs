@@ -38,9 +38,14 @@ function capMotion(r,a){
   const front=.59+.41*Math.cos(a);
   const side=Math.sin(a);
   const swell=curl*(.38+front*.62),ripple=curl*(.32+.68*Math.sin(a+.43)**2);
+  const contact=Math.cos(a+.71);
+  const near=curl*smooth(-.25,.96,contact);
+  const far=curl*smooth(-.22,.92,-contact);
   return [
     [.040*side*swell,.192*swell+.022*curl*Math.sin(a*7),-.036*Math.cos(a)*swell],
-    [.046*side*ripple,-.156*ripple+.086*side*curl,.039*Math.cos(a)*ripple]
+    [.046*side*ripple,-.156*ripple+.086*side*curl,.039*Math.cos(a)*ripple],
+    [side*near*.071,near*(.23+.042*Math.sin(a*5-r*6)),-Math.cos(a)*near*.061],
+    [side*far*.058,far*(.215+.033*Math.sin(a*6+r*9)),-Math.cos(a)*far*.058]
   ];
 }
 
@@ -55,7 +60,7 @@ function closeSeam(normal,rows,sectors){
 
 function capSection(under){
   const rows=under?36:48,segments=capSegments,columns=segments+1;
-  const base=[],uv=[],colors=[],indices=[],bellow=[],bend=[];
+  const base=[],uv=[],colors=[],indices=[],poses=[[],[],[],[]];
   const plum=new T.Color("#573776"),purple=new T.Color("#884f9a"),lilac=new T.Color("#bc8cce"),
     blushed=new T.Color("#dcaeac"),brimShade=new T.Color("#8f5498"),wheat=new T.Color("#9b6748"),ivory=new T.Color("#cda684"),
     fern=new T.Color("#536a38"),moss=new T.Color("#adb060"),tone=new T.Color(),sprigs=new T.Color();
@@ -70,8 +75,9 @@ function capSection(under){
         point[0]*=turn;point[2]*=turn;
         point[1]=blend(point[1],lower[1],rim);
       }
-      const [flare,shock]=capMotion(r,a);
-      base.push(...point);bellow.push(...flare);bend.push(...shock);
+      const motion=capMotion(r,a);
+      base.push(...point);
+      for(const [i,delta] of motion.entries())poses[i].push(...delta);
       uv.push(column/segments,lip?r+rim*.12:r);
       if(under){
         const rib=gillFold(r,a);
@@ -108,7 +114,7 @@ function capSection(under){
   geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
   geometry.setIndex(indices);geometry.computeVertexNormals();
   closeSeam(geometry.attributes.normal,rows,segments);
-  coverMorph(geometry,base,[bellow,bend],normal=>closeSeam(normal,rows,segments));
+  coverMorph(geometry,base,poses,normal=>closeSeam(normal,rows,segments));
   return geometry;
 }
 
@@ -127,7 +133,7 @@ function coverMorph(geometry,base,poses,seam){
 }
 
 function fannedGills(){
-  const positions=[],uv=[],colors=[],indices=[],bellow=[],bend=[];
+  const positions=[],uv=[],colors=[],indices=[],poses=[[],[],[],[]];
   const randomized=seeded(151887),shade=new T.Color();
   const amber=new T.Color("#9e7455"),almond=new T.Color("#dfba91"),ivory=new T.Color("#ead3af");
   const rows=23,edges=10,columns=edges+1;
@@ -147,15 +153,16 @@ function fannedGills(){
         const wall=(1.001-Math.abs(braid)**1.3)**.55;
         const lip=.008*Math.sin(t*24+blade*.74)*size;
         const curl=startShape*wall*(.102+lip)*size*(.85+.15*Math.cos(r*5.));
-        const [open,shake]=capMotion(r,a);
+        const [open,shake,near,far]=capMotion(r,a);
         positions.push(x,y-curl-.008-.008*startShape,z);
         uv.push((a+TAU)/TAU,r);
         shade.copy(amber).lerp(almond,.27+wall*.55+startShape*.13);
         shade.lerp(ivory,smooth(.55,.98,wall)*(.36+.22*startShape));
         shade.multiplyScalar(.93+.086*Math.sin(blade*1.66+t*6.5)+lip*4.9);
         colors.push(shade.r,shade.g,shade.b);
-        bellow.push(open[0],open[1]-curl*.47,open[2]);
-        bend.push(shake[0],shake[1]+curl*.25,shake[2]);
+        poses[0].push(open[0],open[1]-curl*.47,open[2]);
+        poses[1].push(shake[0],shake[1]+curl*.25,shake[2]);
+        poses[2].push(...near);poses[3].push(...far);
         if(row<rows&&column<edges){
           const i=offset+row*columns+column;
           indices.push(i,i+columns,i+1,i+1,i+columns,i+columns+1);
@@ -168,19 +175,19 @@ function fannedGills(){
   geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
   geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
   geometry.setIndex(indices);geometry.computeVertexNormals();
-  coverMorph(geometry,positions,[bellow,bend]);
+  coverMorph(geometry,positions,poses);
   return geometry;
 }
 
 function mossTufts(){
   const random=seeded(682095);
-  const positions=[],colors=[],bellow=[],bend=[],indices=[],tone=new T.Color();
+  const positions=[],colors=[],poses=[[],[],[],[]],indices=[],tone=new T.Color();
   const pine=new T.Color("#354b31"),olive=new T.Color("#81944d"),newLeaf=new T.Color("#c4ba66");
   for(const [r,a,depth,width] of colonies)for(let i=0;i<59;i++){
     const phi=i*2.399,spread=Math.sqrt(random());
     const radius=Math.min(.995,r+Math.cos(phi)*depth*spread),angle=a+Math.sin(phi)*width*spread;
     const [x,y,z]=capProfile(radius,angle,false);
-    const [flare,shock]=capMotion(radius,angle);
+    const motion=capMotion(radius,angle);
     const light=random(),scale=.72+random()*.65;
     for(let j=0;j<6;j++){
       const at=(j+phi)*2.399963,dx=Math.cos(at),dz=Math.sin(at);
@@ -193,7 +200,7 @@ function mossTufts(){
         for(const s of [-1,1]){
           positions.push(x+dx*along-dz*span*s,y+.005+up*(s>0?.94:1.0),z+dz*along+dx*span*s);
           colors.push(tone.r,tone.g,tone.b);
-          bellow.push(...flare);bend.push(...shock);
+          for(const [i,delta] of motion.entries())poses[i].push(...delta);
         }
         if(k<4){
           const n=start+k*2;
@@ -205,7 +212,7 @@ function mossTufts(){
   for(const [r,a,height,bearing] of [[.81,-1.01,.22,-1.77],[.82,-1.36,.17,-2.45],[.89,.52,.19,.28],
     [.76,.68,.16,.62],[.61,1.32,.23,2.29],[.82,1.52,.15,2.01],[.52,-.96,.16,-.79],[.31,.28,.16,-.08],
     [.82,-.57,.18,-1.18],[.90,-.54,.16,-.94]]){
-    const [x,y,z]=capProfile(r,a,false),[flare,shock]=capMotion(r,a);
+    const [x,y,z]=capProfile(r,a,false),motion=capMotion(r,a);
     const forwardX=Math.cos(bearing),forwardZ=Math.sin(bearing);
     const frond=(t,lift,sideOffset,centerColor,wingColor)=>{
       const start=positions.length/3,arc=t*t*height*.72;
@@ -217,7 +224,7 @@ function mossTufts(){
         [sideOffset*.51,height*.14,lift*.35,wingColor]]){
         positions.push(cx+forwardZ*out+forwardX*along,cy+rise,cz-forwardX*out+forwardZ*along);
         colors.push(color.r,color.g,color.b);
-        bellow.push(...flare);bend.push(...shock);
+        for(const [i,delta] of motion.entries())poses[i].push(...delta);
       }
       indices.push(start,start+1,start+2,start,start+2,start+3);
     };
@@ -234,7 +241,7 @@ function mossTufts(){
       for(const side of [-1,1]){
         positions.push(x+forwardX*arc+forwardZ*width*side,y+Math.sin(t*1.38)*height,z+forwardZ*arc-forwardX*width*side);
         colors.push(olive.r,olive.g,olive.b);
-        bellow.push(...flare);bend.push(...shock);
+        for(const [i,delta] of motion.entries())poses[i].push(...delta);
       }
       if(j<10){
         const i=start+j*2;
@@ -247,7 +254,7 @@ function mossTufts(){
   geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
   geometry.setIndex(indices);geometry.computeVertexNormals();
   geometry.morphTargetsRelative=true;
-  geometry.morphAttributes.position=[bellow,bend].map(delta=>new T.Float32BufferAttribute(delta,3));
+  geometry.morphAttributes.position=poses.map(delta=>new T.Float32BufferAttribute(delta,3));
   return geometry;
 }
 
@@ -270,15 +277,16 @@ function capLining(glow,blade=false){
       float resolved=1.-smoothstep(.35,2.40,fwidth(h)*112.);
       float foot=smoothstep(.09,.31,r);
       float chain=sin(r*90.+a*16.+sin(a*23.)*.77);
-      diffuseColor.rgb*=.91+foot*.082+folds*.038+(fibers-.5)*.081*resolved+chain*.029;
+      diffuseColor.rgb*=.83+foot*.132+folds*.067+(fibers-.5)*.112*resolved+chain*.039;
+      diffuseColor.rgb*=mix(vec3(1.15,.989,.86),vec3(1.04,1.01,.97),smoothstep(.14,.83,r));
       float front=max(pow(.5+.5*cos(a-.97),22.),pow(.5+.5*cos(a+1.07),21.));
       float pulse=smoothstep(.29,.73,elderGlow);
-      float band=1.-smoothstep(.09,.27,abs(r-mix(.42,.81,pulse)));
+      float band=1.-smoothstep(.095,.25,abs(r-mix(.38,.88,pulse)));
       float spores=pow(.5+.5*sin(profile*2.+r*97.6),6.);
       float lightWells=front*band*(.21+.52*folds*folds+spores*.37);
     `).replace("#include <emissivemap_fragment>",`
       #include <emissivemap_fragment>
-      totalEmissiveRadiance+=vec3(.91,.56,.22)*elderGlow*lightWells*.87;
+      totalEmissiveRadiance+=vec3(1.,.53,.13)*elderGlow*lightWells*1.22;
     `);
   };
   return dappledMaterial(lining);
@@ -307,16 +315,23 @@ export function buildElderCanopy(hat,outer){
       points.push({node,base,motion:capMotion(r,a)});
       return node;
     },
-    pose(flare,bend,charge){
+    pose(flare,bend,charge,near,far){
       glow.value=charge;
+      const weights=[flare,bend,near,far];
       for(const surface of [dome,gills,blades,moss]){
-        surface.morphTargetInfluences[0]=flare;
-        surface.morphTargetInfluences[1]=bend;
+        for(const [i,weight] of weights.entries())surface.morphTargetInfluences[i]=weight;
       }
-      for(const {node,base,motion:[open,shake]} of points){
-        node.position.set(base[0]+open[0]*flare+shake[0]*bend,base[1]+open[1]*flare+shake[1]*bend,
-          base[2]+open[2]*flare+shake[2]*bend);
+      for(const {node,base,motion} of points){
+        node.position.set(...base);
+        for(const [i,[dx,dy,dz]] of motion.entries()){
+          node.position.x+=dx*weights[i];
+          node.position.y+=dy*weights[i];
+          node.position.z+=dz*weights[i];
+        }
       }
-    },get report(){return {gills:primaryGills*2,flare:dome.morphTargetInfluences[0],glow:glow.value};}
+    },get report(){
+      const [flare,,near,far]=dome.morphTargetInfluences;
+      return {gills:primaryGills*2,flare,glow:glow.value,nearRim:near,farRim:far};
+    }
   };
 }

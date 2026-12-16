@@ -3,7 +3,7 @@ import { TAU, blend, smooth } from "./visual.mjs";
 
 const hem=.183,collar=1.232;
 const rows=44,sectors=96,columns=sectors+1;
-let pattern;
+let pattern,bindingPattern;
 
 function clothPoint(profile,angle,height,out){
   profile(angle,height,out);
@@ -17,7 +17,7 @@ function clothPoint(profile,angle,height,out){
   return out;
 }
 
-function cloakMotion(angle,height,wind,recoil,out){
+function cloakMotion(angle,height,wind,recoil,hemSwing,out){
   const skirt=1-smooth(hem,1.06,height);
   const side=Math.sin(angle),front=Math.cos(angle);
   const frontSweep=.5+.5*front;
@@ -26,6 +26,11 @@ function cloakMotion(angle,height,wind,recoil,out){
   out.x+=side*(opening*.12+weight*.060)+weight*.078;
   out.y+=opening*(.105+.096*frontSweep)+weight*(.063-.118*frontSweep);
   out.z-=front*(opening*.083-weight*.080)+weight*.079;
+  const edge=(1-smooth(hem,.73,height))*hemSwing;
+  const fold=.71+.29*Math.sin(angle*3-.61);
+  out.x+=edge*(side*.11+.042)*fold;
+  out.y+=edge*(.09+.122*frontSweep)*fold;
+  out.z-=edge*front*.098;
   return out;
 }
 
@@ -41,7 +46,7 @@ function rebuildNormals(geometry){
 }
 
 function cloakGeometry(profile,tint){
-  const position=[],color=[],uv=[],index=[],wind=[],recoil=[];
+  const position=[],color=[],uv=[],index=[],wind=[],recoil=[],swing=[];
   const p=new T.Vector3(),d=new T.Vector3(),shade=new T.Color();
   for(let row=0;row<=rows;row++){
     const t=row/rows,height=blend(hem,collar,t);
@@ -49,8 +54,9 @@ function cloakGeometry(profile,tint){
       const u=column/sectors,angle=TAU*u;
       clothPoint(profile,angle,height,p);
       position.push(p.x,p.y,p.z);
-      cloakMotion(angle,height,1,0,d.set(0,0,0));wind.push(d.x,d.y,d.z);
-      cloakMotion(angle,height,0,1,d.set(0,0,0));recoil.push(d.x,d.y,d.z);
+      cloakMotion(angle,height,1,0,0,d.set(0,0,0));wind.push(d.x,d.y,d.z);
+      cloakMotion(angle,height,0,1,0,d.set(0,0,0));recoil.push(d.x,d.y,d.z);
+      cloakMotion(angle,height,0,0,1,d.set(0,0,0));swing.push(d.x,d.y,d.z);
       tint(shade,angle,height);
       color.push(shade.r,shade.g,shade.b);
       uv.push(u*1.55,t*1.65);
@@ -66,8 +72,8 @@ function cloakGeometry(profile,tint){
   geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
   geometry.setIndex(index);rebuildNormals(geometry);
   geometry.morphTargetsRelative=true;
-  geometry.morphAttributes.position=[wind,recoil].map(delta=>new T.Float32BufferAttribute(delta,3));
-  geometry.morphAttributes.normal=[wind,recoil].map(delta=>{
+  geometry.morphAttributes.position=[wind,recoil,swing].map(delta=>new T.Float32BufferAttribute(delta,3));
+  geometry.morphAttributes.normal=[wind,recoil,swing].map(delta=>{
     const shape=new T.BufferGeometry();
     shape.setAttribute("position",new T.Float32BufferAttribute(position.map((x,i)=>x+delta[i]),3));
     shape.setIndex(geometry.index);rebuildNormals(shape);
@@ -78,19 +84,62 @@ function cloakGeometry(profile,tint){
   return geometry;
 }
 
-export function elderMantle(parent,material,profile,tint){
+function rolledHem(profile){
+  const points=[],uv=[],colors=[],indices=[],morphs=[[],[],[]];
+  const base=new T.Vector3(),delta=new T.Vector3();
+  const darker=new T.Color("#756249"),lighter=new T.Color("#c8a675"),tone=new T.Color();
+  const sections=9,count=120,stride=count+1;
+  const elevation=hem+.015;
+  for(let row=0;row<sections;row++){
+    const round=row/sections*TAU,h=Math.sin(round),outer=Math.cos(round);
+    for(let i=0;i<=count;i++){
+      const t=i/count,a=t*TAU,pleat=.0065*(1+.30*Math.cos(a*13+.5));
+      clothPoint(profile,a,elevation,base);
+      const radius=.012+pleat*outer;
+      points.push(base.x+Math.sin(a)*radius,base.y+.019*h,base.z-Math.cos(a)*radius);
+      uv.push(t*1.55,row/sections);
+      const weave=.55+h*.21+.18*Math.cos(a*98+round*1.4);
+      tone.copy(darker).lerp(lighter,weave);
+      colors.push(tone.r,tone.g,tone.b);
+      for(let action=0;action<morphs.length;action++){
+        cloakMotion(a,elevation,+(action===0),+(action===1),+(action===2),delta.set(0,0,0));
+        morphs[action].push(delta.x,delta.y,delta.z);
+      }
+      if(i<count){
+        const first=row*stride+i,next=((row+1)%sections)*stride+i;
+        indices.push(first,next,first+1,first+1,next,next+1);
+      }
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.Float32BufferAttribute(points,3));
+  geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  geometry.morphTargetsRelative=true;
+  geometry.morphAttributes.position=morphs.map(delta=>new T.Float32BufferAttribute(delta,3));
+  return geometry;
+}
+
+export function elderMantle(parent,material,profile,tint,trim){
   pattern??=cloakGeometry(profile,tint);
   const mesh=new T.Mesh(pattern,material);
   mesh.name="Elder's lined leaf mantle";
-  mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);
+  mesh.castShadow=mesh.receiveShadow=true;
+  bindingPattern??=rolledHem(profile);
+  const binding=new T.Mesh(bindingPattern,trim);
+  binding.name="Elder mantle rolled hem";
+  binding.castShadow=binding.receiveShadow=true;
+  parent.add(mesh,binding);
   return {mesh,point(angle,height,out){
     clothPoint(profile,angle,height,out);
-    const [wind,recoil]=mesh.morphTargetInfluences;
-    return cloakMotion(angle,height,wind,recoil,out);
-  },pose(wind,recoil){
-    mesh.morphTargetInfluences[0]=wind;
-    mesh.morphTargetInfluences[1]=recoil;
+    const [wind,recoil,swing]=mesh.morphTargetInfluences;
+    return cloakMotion(angle,height,wind,recoil,swing,out);
+  },pose(wind,recoil,swing){
+    for(const influences of [mesh.morphTargetInfluences,binding.morphTargetInfluences]){
+      influences[0]=wind;influences[1]=recoil;influences[2]=swing;
+    }
   },get report(){
-    return {wind:mesh.morphTargetInfluences[0],recoil:mesh.morphTargetInfluences[1]};
+    return {wind:mesh.morphTargetInfluences[0],recoil:mesh.morphTargetInfluences[1],hem:mesh.morphTargetInfluences[2]};
   }};
 }
