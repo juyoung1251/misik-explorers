@@ -349,18 +349,18 @@ function groomedCoat(surface,around,seed,bands){
 
 function otterWhiskers(root,side){
   const position=[],colors=[],index=[];
-  const segments=12,sides=5;
-  const base=new T.Color("#766855"),tip=new T.Color("#f0d8ae"),tone=new T.Color();
+  const segments=16,sides=6;
+  const base=new T.Color("#8b6e59"),tip=new T.Color("#fff1d4"),tone=new T.Color();
   for(let i=0;i<4;i++){
-    const y=-.020*i;
-    const span=.229+i*.011;
-    const curve=new T.CatmullRomCurve3([[0,y,0],[side*.091,y+.009,-.022],
-      [side*.171,y+.021-i*.011,-.028],[side*span,y+.034-i*.030,.007+i*.011]].map(p=>new T.Vector3(...p)));
+    const y=-.014*i;
+    const span=.224+Math.sin(i*.94)*.034;
+    const curve=new T.CatmullRomCurve3([[side*(i%2)*.009,y,0],[side*.065,y+.008-i*.010,-.048],
+      [side*.159,y+.032-i*.022,-.060],[side*span,y+.056-i*.039,-.024+i*.009]].map(p=>new T.Vector3(...p)));
     const frame=curve.computeFrenetFrames(segments,false);
     const from=position.length/3;
     for(let row=0;row<=segments;row++){
-      const t=row/segments,center=curve.getPointAt(t),radius=(.0049-i*.00047)*(1-t*.94);
-      tone.copy(base).lerp(tip,smooth(.08,.86,t)*.80);
+      const t=row/segments,center=curve.getPointAt(t),radius=(.0052-i*.00044)*(1-t*.94);
+      tone.copy(base).lerp(tip,smooth(.03,.78,t));
       for(let j=0;j<sides;j++){
         const a=j/sides*TAU,point=center.clone().addScaledVector(frame.normals[row],Math.cos(a)*radius)
           .addScaledVector(frame.binormals[row],Math.sin(a)*radius);
@@ -774,8 +774,86 @@ function bodyTint(out,a,h) {
 function cheekTint(out,a,h) {
   const front=Math.cos(a),back=(1-front)*.5;
   const cap=smooth(-.06,.27,h)*(.28+front*.12)+.058*Math.sin(a*7+h*21);
-  const patch=smooth(.43,.74,front+.34*smooth(-.060,-.246,h))*(1-smooth(-.077,-.029,h));
+  const cheekHeight=-.050-.079*(1-front);
+  const patch=smooth(.36,.72,front+.30*smooth(-.060,-.246,h))*(1-smooth(cheekHeight-.038,cheekHeight+.012,h));
   out.copy(otterDark).lerp(otterBlue,.90-back*.25).lerp(otterLight,cap).lerp(otterCream,patch);
+}
+
+const otterHeadProfile=[[-.263,.056,.082,0,-.061],[-.224,.225,.212,0,-.056],[-.152,.304,.267,0,-.069],
+  [-.020,.324,.296,0,-.026],[.124,.299,.252,0,.027],[.230,.242,.206,0,.036],
+  [.299,.151,.138,0,.052],[.317,.034,.048,0,.057]];
+
+function otterEyeSurface(side) {
+  const name=side<0?"otter-eye-left":"otter-eye-right";
+  if(models.has(name))return models.get(name);
+  const steps=24,position=[],index=[],uv=[];
+  const rows=[];
+  for(let k=0;k<otterHeadProfile.length-1;k++){
+    const [a,b,c,d]=[-1,0,1,2].map(n=>otterHeadProfile[clamp(k+n,0,otterHeadProfile.length-1)]);
+    for(let i=0;i<3;i++)rows.push(b.map((value,j)=>coordinate(a[j],value,c[j],d[j],i/3)));
+  }
+  rows.push(otterHeadProfile.at(-1));
+  for(let iy=0;iy<=steps;iy++){
+    const v=iy/steps*2-1,y=.042+v*.080;
+    const row=rows.findIndex(values=>values[0]>y);
+    const [low,high]=[rows[row-1],rows[row]],t=(y-low[0])/(high[0]-low[0]);
+    const [,w,d,,z]=low.map((value,j)=>blend(value,high[j],t));
+    for(let ix=0;ix<=steps;ix++){
+      const u=ix/steps*2-1,angle=side*.655+u*.256;
+      const bulge=.017*Math.max(0,1-u*u-v*v)**1.45;
+      position.push((w+bulge)*Math.sin(angle),y,z-(d+bulge)*Math.cos(angle));
+      uv.push(u,v);
+      if(ix<steps&&iy<steps) {
+        const n=iy*(steps+1)+ix;
+        index.push(n,n+steps+1,n+1,n+1,n+steps+1,n+steps+2);
+      }
+    }
+  }
+  const mesh=new T.BufferGeometry();
+  mesh.setAttribute("position",new T.Float32BufferAttribute(position,3));
+  mesh.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  mesh.setIndex(index);mesh.computeVertexNormals();
+  models.set(name,mesh);
+  return mesh;
+}
+
+function otterEye(head,side) {
+  const expression={value:new T.Vector4(1,0,0,0)};
+  const material=new T.MeshPhysicalMaterial({roughness:.28,clearcoat:.50,clearcoatRoughness:.37});
+  material.customProgramCacheKey=()=>"otter-corneal-arc";
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.otterLook=expression;
+    shader.vertexShader="varying vec2 eyeCoord;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\neyeCoord=uv;");
+    shader.fragmentShader="uniform vec4 otterLook;\nvarying vec2 eyeCoord;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+      #include <color_fragment>
+      vec2 eye=eyeCoord;
+      float arc=sqrt(max(0.,1.-pow(eye.x/.89,2.)));
+      float open=clamp(otterLook.x,.035,1.08);
+      float meeting=-.15+.065*eye.x;
+      float upper=meeting+arc*(.85*open+.027+.09*otterLook.w*eye.x);
+      float lower=meeting-arc*(.47*open+.021);
+      float lid=min(min(upper-eye.y,eye.y-lower),.89-abs(eye.x));
+      if(lid<0.)discard;
+      vec2 look=(eye-otterLook.yz-vec2(0.,.10))*vec2(1.08,1.22);
+      float iris=length(look);
+      float fiber=.5+.5*sin(atan(look.y,look.x)*23.+iris*33.);
+      float amber=smoothstep(.31,.57,iris)*(1.-smoothstep(.57,.90,iris));
+      vec3 ink=mix(vec3(.009,.013,.024),vec3(.053,.026,.019),amber*(.29+fiber*.18));
+      ink+=vec3(.011,.037,.067)*(1.-smoothstep(-.54,.10,eye.y))*smoothstep(.32,.70,iris);
+      diffuseColor.rgb=mix(vec3(.020,.032,.052),ink,smoothstep(0.,.090,lid));
+    `).replace("#include <opaque_fragment>",`
+      vec2 glint=eye-vec2(-.208,.300)*vec2(1.,open)-otterLook.yz*.41;
+      float windowLight=(1.-smoothstep(.115,.243,length(glint*vec2(.91,.78))));
+      float skyLight=(1.-smoothstep(.023,.088,length((eye-vec2(.300,-.145)-otterLook.yz*.52)*vec2(1.,.88))));
+      outgoingLight+=(vec3(.96,1.03,1.06)*windowLight+vec3(.17,.34,.47)*skyLight)*smoothstep(.12,.63,open)*smoothstep(.012,.080,lid);
+      #include <opaque_fragment>
+    `);
+  };
+  dappledMaterial(material);
+  const mesh=new T.Mesh(otterEyeSurface(side),material);
+  mesh.userData.material=true;mesh.receiveShadow=true;
+  head.add(mesh);
+  return expression;
 }
 
 const muzzleShadow=new T.Color("#c8a17d");
@@ -868,28 +946,22 @@ export function sculptOtter(body,groups) {
   const head=groups.head;head.position.set(0,.943,-.153);
   const expression=groups.expression={eyes:[],brows:[]},whiskers=[],pawTips=[];
   head.scale.set(1.08,.98,1.05);
-  const cheeks=model(head,"otter-cheek-head",[[-.263,.056,.082,0,-.061],[-.224,.225,.212,0,-.056],[-.152,.304,.267,0,-.069],
-    [-.020,.324,.296,0,-.026],[.124,.299,.252,0,.027],[.230,.242,.206,0,.036],
-    [.299,.151,.138,0,.052],[.317,.034,.048,0,.057]], [0,0,0],"#ffffff","otter-fur",{tint:cheekTint,around:50});
-  groomedCoat(cheeks,50,787129,[[-.29,-.09,.20,.53,92,.059,-.87],[.09,.29,.20,.53,92,.059,.87],
-    [-.34,.39,.60,.88,95,.026,.24]]);
+  const cheeks=model(head,"otter-cheek-head",otterHeadProfile,[0,0,0],"#ffffff","otter-fur",{tint:cheekTint,around:50});
+  groomedCoat(cheeks,50,787129,[[-.29,-.11,.18,.37,62,.040,-.87],[.11,.29,.18,.37,62,.040,.87],
+    [-.34,.39,.59,.88,95,.030,.24],[-.39,-.23,.36,.69,36,.039,-.46],[.23,.39,.36,.69,36,.039,.46]]);
   for(const side of [-1,1]) {
-    const ear=joint(head,side*.273,.197,.068);
-    groups.ears.push(ear);ear.rotation.z=side*-.30;
-    swell(ear,[0,0,.017],[.191,.207,.151],blue,"fur");
-    swell(ear,[0,.010,-.043],[.124,.132,.050],"#274578","fur");
-    swell(ear,[0,-.001,-.059],[.092,.102,.029],"#7195ba","fur");
-    const eyeline=eye(head,side*.186,.033,-.248,.468,"#524254",{turn:-side*.59,round:true});
-    const lid=stitch(head,[[side*.133,.031,-.287],[side*.185,.019,-.305],[side*.232,.032,-.277]],.0088,"#273c59","fur");
-    lid.visible=false;
-    expression.eyes.push({...eyeline,lid});
-    expression.brows.push(stitch(head,[[side*.135,.106,-.278],[side*.188,.136,-.269],[side*.247,.111,-.229]],.014,deep,"fur"));
-    const fan=joint(head,side*.129,-.108,-.374);
+    const ear=joint(head,side*.278,.164,.055);
+    groups.ears.push(ear);
+    swell(ear,[0,0,.016],[.144,.152,.105],blue,"otter-fur");
+    swell(ear,[side*.018,.014,-.035],[.087,.099,.045],"#314f7d","otter-fur");
+    swell(ear,[side*.017,-.007,-.048],[.065,.065,.035],"#819ab7","otter-fur");
+    expression.eyes.push({cornea:otterEye(head,side)});
+    const brow=joint(head,side*.175,.127,-.207);
+    stitch(brow,[[side*-.041,-.003,-.020],[side*-.002,.006,-.002],[side*.030,-.006,.019]],.0095,deep,"otter-fur");
+    expression.brows.push(brow);
+    const fan=joint(head,side*.138,-.110,-.344);
     whiskers.push(fan);
     otterWhiskers(fan,side);
-    for(const [x,y,z] of [[.141,-.111,-.384],[.154,-.131,-.371],[.127,-.153,-.386],[.183,-.124,-.354]]){
-      swell(head,[side*x,y,z],[.012,.012,.009],"#956c55","fur");
-    }
     const arm=joint(body,side*.253,.63,-.060);arm.rotation.z=side*.38;
     groups.arms.push(arm);
     pawTips.push(joint(arm,0,-.348,-.147));
@@ -909,19 +981,21 @@ export function sculptOtter(body,groups) {
       stitch(foot,[[x*.79,-.060,-.221],[x,-.058,-.255],[x*1.05,-.072,-.269]],.006,"#6891bb","fur");
     }
   }
-  model(head,"otter-joined-muzzle",[[-.177,.072,.037,0,-.326],[-.165,.138,.067,0,-.353],[-.127,.193,.096,0,-.340],
-    [-.086,.181,.098,0,-.337],[-.055,.125,.070,0,-.319],[-.039,.047,.028,0,-.301]],
-    [0,0,0],"#ffffff","fur",{around:46,tint:muzzleTint,deform:(a,y)=>1+.051*Math.cos(a*3)*smooth(-.04,-.12,y)});
-  model(head,"otter-heart-nose",[[-.126,.016,.012,0,-.430],[-.108,.052,.032,0,-.435],[-.083,.076,.046,0,-.423],
-    [-.062,.059,.030,0,-.405],[-.054,.026,.015,0,-.409]],
-    [0,0,0],"#282334","eye",{around:34});
-  swell(head,[-.020,-.071,-.446],[.036,.009,.014],"#9399a7","glaze");
-  const jaw=joint(head,0,-.173,-.190);
-  swell(jaw,[0,-.018,-.151],[.237,.076,.168],"#e9caa3","fur");
-  const mouth=joint(head,0,-.166,-.357);
-  swell(mouth,[0,-.009,0],[.200,.166,.156],"#342432");
-  swell(jaw,[0,.001,-.203],[.109,.018,.074],"#d8838c","glaze");
-  for(const side of [-1,1])swell(head,[side*.057,-.163,-.391],[.031,.041,.025],"#fff0ce","glaze");
+  model(head,"otter-joined-muzzle",[[-.150,.072,.047,0,-.324],[-.135,.140,.074,0,-.323],[-.107,.194,.089,0,-.321],
+    [-.070,.183,.083,0,-.317],[-.037,.118,.061,0,-.300],[-.023,.055,.024,0,-.283]],
+    [0,0,0],"#ffffff","otter-fur",{around:48,tint:muzzleTint,deform:(a,y)=>1+.064*Math.cos(a*3)*smooth(-.04,-.113,y)});
+  model(head,"otter-heart-nose",[[-.097,.014,.014,0,-.400],[-.085,.039,.022,0,-.413],[-.064,.060,.031,0,-.407],
+    [-.045,.051,.022,0,-.386],[-.034,.021,.012,0,-.375]],
+    [0,0,0],"#252534","glaze",{around:38});
+  stitch(head,[[0,-.091,-.415],[0,-.111,-.407],[.001,-.131,-.398]],.0043,"#816254");
+  const jaw=joint(head,0,-.142,-.222);
+  swell(jaw,[0,-.035,-.139],[.180,.066,.126],"#e6c6a4","otter-fur");
+  swell(jaw,[0,-.010,-.170],[.075,.025,.067],"#703e41");
+  swell(jaw,[.005,-.001,-.181],[.055,.015,.046],"#d47e84","glaze");
+  const mouth=joint(head,0,-.152,-.359);
+  swell(mouth,[0,0,0],[.132,.126,.070],"#382330");
+  const teeth=joint(head,0,-.146,-.405);
+  for(const side of [-1,1])swell(teeth,[side*.025,0,.008],[.020,.019,.017],"#fff0ce","glaze");
   groups.waterContact=joint(body,0,.85,-.263);
   const ripple=joint(head,0,.262,.036);
   groups.crown=ripple;
@@ -935,7 +1009,7 @@ export function sculptOtter(body,groups) {
       [0,0,0],dx<0?"#3bbfe4":"#59cbe5","glaze",{around:32});
     swell(drop,[-.019,.050,-.051],[.038,.028,.013],"#c7f4fa","glaze");
   }
-  groups.otter={dew,tail:otterTail(groups.tail),jaw,mouth,whiskers,pawTips};
+  groups.otter={dew,tail:otterTail(groups.tail),jaw,mouth,teeth,whiskers,pawTips};
   const collar=joint(body,0,.714,-.061);
   model(collar,"otter-growth-neckcloth",[[0,.243,.256],[.048,.247,.259],[.099,.212,.209],[.112,.184,.188]],
     [0,0,0],"#245b62","cloth",{around:34});
