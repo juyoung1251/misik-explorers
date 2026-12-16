@@ -101,6 +101,8 @@ function paint(kind,color,vertexColors=false) {
     props.bumpScale=kind==="stone"?.062:kind==="cap"?.035:kind==="cloth"?.041:kind==="fur"?.043:kind==="leather"?.038:kind==="velvet"?.023:kind==="brass"?.024:.016;
   }
   if(kind==="glaze") Object.assign(props,{roughness:.26,clearcoat:.58,clearcoatRoughness:.32});
+  if(kind==="otter-dew") Object.assign(props,{roughness:.23,clearcoat:.86,clearcoatRoughness:.19,
+    sheen:.22,sheenColor:new T.Color("#b3f1f1"),sheenRoughness:.44});
   if(kind==="eye") Object.assign(props,{roughness:.18,clearcoat:.64});
   if(kind==="brass") Object.assign(props,{roughness:.39,metalness:.57});
   if(kind==="ember") Object.assign(props,{emissive:"#ff4e16",emissiveIntensity:.62,roughness:.31,clearcoat:.44});
@@ -117,7 +119,7 @@ function paint(kind,color,vertexColors=false) {
   if(wovenLeather)Object.assign(props,{bumpScale:.023,roughness:.78,clearcoat:.24,clearcoatRoughness:.61});
   if(braidedHair)Object.assign(props,{roughness:.52,anisotropy:.61,anisotropyRotation:PI*.5,clearcoat:.13,clearcoatRoughness:.53});
   if(humanSkin)Object.assign(props,{bumpScale:.004,roughness:.69,sheen:.27,sheenColor:new T.Color("#e8bdab"),sheenRoughness:.74});
-  const Material=otter||canvas||mantle||wovenLeather||braidedHair||humanSkin||["glaze","eye","ember","fur","velvet","leather","cap-skin","fur-lock","gill-beard","acorn-seed"].includes(kind)?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
+  const Material=otter||canvas||mantle||wovenLeather||braidedHair||humanSkin||["glaze","eye","ember","fur","velvet","leather","cap-skin","fur-lock","gill-beard","acorn-seed","otter-dew"].includes(kind)?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
   const material=new Material(props);
   if(textile) {
     material.customProgramCacheKey=()=>`stitched-material-${kind}`;
@@ -284,22 +286,24 @@ function otterFur(material,marked) {
       float locks=sin(pelt.x*71.+sin(pelt.y*19.+pelt.x*8.6)*1.58)*(1.-smoothstep(.38,1.7,peltWidth.x*.61));
       ${marked?`
       vec3 surface=otterPeltPoint;
-      vec2 curl=(vec2(surface.z,surface.y)-vec2(.014,.378))*vec2(1.,1.14);
-      float radius=length(curl),a=atan(curl.y,curl.x)+.44;
+      vec2 curl=(vec2(surface.z,surface.y)-vec2(.073,.375))*vec2(.96,1.06);
+      float radius=length(curl),a=atan(curl.y,curl.x)+.67;
       float mark=0.;
       for(int turn=-1;turn<2;turn++){
         float sweep=a+6.283185*float(turn);
-        float shape=clamp(sweep,0.,7.30);
-        float line=length(vec2(radius-(.029+shape*.021),(sweep-shape)*(.079+shape*.013)));
-        float width=mix(.016,.033,smoothstep(.2,6.8,shape));
+        float shape=clamp(sweep,-.42,6.94);
+        float line=length(vec2(radius-(.032+shape*.022),(sweep-shape)*(.075+shape*.013)));
+        float width=mix(.010,.037,smoothstep(-.37,6.7,shape));
         float nap=.0020*sin(curl.y*230.+sin(curl.x*231.)*.75);
         float scan=max(.002,fwidth(line));
         mark=max(mark,1.-smoothstep(width-scan,width+scan,line+nap));
       }
-      float connected=1.-smoothstep(.012,.038,abs(curl.y+.144+(curl.x+.077)*.49));
-      connected*=smoothstep(-.25,-.16,curl.x)*(1.-smoothstep(-.127,-.068,curl.x));
-      float flank=smoothstep(.155,.238,abs(surface.x));
-      vec3 milk=mix(vec3(.54,.37,.26),vec3(.93,.79,.61),.78+drifts*.09);
+      float sweepEnd=curl.x+.066;
+      float rooted=curl.y+.140+sweepEnd*.61+.91*sweepEnd*sweepEnd;
+      float connected=1.-smoothstep(.027,.042,abs(rooted));
+      connected*=smoothstep(-.39,-.26,curl.x)*(1.-smoothstep(.10,.151,curl.x));
+      float flank=smoothstep(.120,.229,abs(surface.x));
+      vec3 milk=mix(vec3(.54,.37,.26),vec3(.93,.79,.61),.85+drifts*.09);
       diffuseColor.rgb=mix(diffuseColor.rgb,milk,max(mark,connected*.82)*flank*.99);
       `:""}
       diffuseColor.rgb*=.95+drifts*.038+locks*.071+resolved*(groom*.23-.038);
@@ -957,7 +961,7 @@ export function tailoredExplorer() {
   }};
 }
 
-const otterBlue=new T.Color("#315e9a"),otterLight=new T.Color("#6497c8"),otterCream=new T.Color("#f5dfbb"),otterDark=new T.Color("#1f386b");
+const otterBlue=new T.Color("#396ba8"),otterLight=new T.Color("#769bc8"),otterCream=new T.Color("#f5dfbb"),otterDark=new T.Color("#223b72");
 function bodyTint(out,a,h) {
   const front=Math.cos(a), soft=.20+.16*Math.cos(a-h*7)+.075*Math.sin(a*6+h*19);
   const fringe=Math.sin(h*80+a*5)*.017+Math.sin(h*38-a*4)*.021;
@@ -969,7 +973,7 @@ function bodyTint(out,a,h) {
 function cheekTint(out,a,h) {
   const front=Math.cos(a),back=(1-front)*.5;
   const cap=smooth(-.06,.27,h)*(.28+front*.12)+.058*Math.sin(a*7+h*21);
-  const cheekHeight=-.050-.079*(1-front);
+  const cheekHeight=-.055-.065*(1-front)+.043*Math.sin(a)**2;
   const patch=smooth(.36,.72,front+.30*smooth(-.060,-.246,h))*(1-smooth(cheekHeight-.038,cheekHeight+.012,h));
   out.copy(otterDark).lerp(otterBlue,.90-back*.25).lerp(otterLight,cap).lerp(otterCream,patch);
 }
@@ -1038,21 +1042,23 @@ function otterEye(head,side) {
       float arc=sqrt(max(0.,1.-pow(eye.x/.89,2.)));
       float open=clamp(otterLook.x,.035,1.08);
       float meeting=-.15+.065*eye.x;
-      float upper=meeting+arc*(.85*open+.027+.09*otterLook.w*eye.x);
+      float upper=meeting+arc*(.94*open+.027+.10*otterLook.w*eye.x);
       float lower=meeting-arc*(.47*open+.021);
       float lid=min(min(upper-eye.y,eye.y-lower),.89-abs(eye.x));
       if(lid<0.)discard;
-      vec2 look=(eye-otterLook.yz-vec2(0.,.10))*vec2(1.08,1.22);
+      vec2 look=(eye-otterLook.yz-vec2(-.041,.104))*vec2(1.00,1.06);
       float iris=length(look),angle=atan(look.y,look.x);
       float fiber=.5+.5*sin(angle*27.+iris*39.+sin(angle*9.)*1.17);
-      float warm=smoothstep(.29,.56,iris)*(1.-smoothstep(.60,.78,iris));
+      float warm=smoothstep(.32,.45,iris)*(1.-smoothstep(.64,.78,iris));
       float rimming=(1.-smoothstep(.035,.10,abs(iris-.605)));
-      vec3 ink=mix(vec3(.006,.010,.020),vec3(.142,.062,.027),warm*(.39+fiber*.39));
+      vec3 ink=mix(vec3(.006,.010,.020),vec3(.245,.099,.032),warm*(.55+fiber*.45));
       ink+=vec3(.022,.052,.085)*(1.-smoothstep(-.57,.05,eye.y))*(warm+rimming*.37);
-      diffuseColor.rgb=mix(vec3(.020,.032,.052),ink,smoothstep(0.,.090,lid));
+      float corner=smoothstep(.76,1.13,iris)*smoothstep(.085,.20,lid)*(.34+.33*cos(angle+.9));
+      ink=mix(ink,vec3(.65,.57,.51),corner);
+      diffuseColor.rgb=mix(vec3(.030,.041,.055),ink,smoothstep(0.,.070,lid));
     `).replace("#include <opaque_fragment>",`
       vec2 glint=eye-vec2(-.208,.300)*vec2(1.,open)-otterLook.yz*.41;
-      float windowLight=(1.-smoothstep(.115,.243,length(glint*vec2(.91,.78))));
+      float windowLight=(1.-smoothstep(.127,.243,length(glint*vec2(.91,.84))));
       float skyLight=(1.-smoothstep(.023,.088,length((eye-vec2(.300,-.145)-otterLook.yz*.52)*vec2(1.,.88))));
       float reflectedPond=pow(max(0.,.5+.5*cos(eye.x*13.4)),4.)*(1.-smoothstep(.018,.077,abs(eye.y+.39+.043*cos(eye.x*6.))));
       outgoingLight+=(vec3(.96,1.03,1.06)*windowLight+vec3(.17,.34,.47)*skyLight+vec3(.14,.21,.23)*reflectedPond)
@@ -1061,10 +1067,49 @@ function otterEye(head,side) {
     `);
   };
   dappledMaterial(material);
-  const mesh=new T.Mesh(facePatch("otter-eye",otterFace,side,[.655,.256,.042,.080,.017]),material);
+  const mesh=new T.Mesh(facePatch("otter-eye",otterFace,side,[.712,.291,.054,.083,.023]),material);
   mesh.userData.material=true;mesh.receiveShadow=true;
   head.add(mesh);
   return expression;
+}
+
+function otterEar(ear){
+  const name="otter-sculpted-ear";
+  if(!models.has(name)){
+    const position=[],color=[],uv=[],indices=[];
+    const rim=new T.Color("#4978ac"),blue=new T.Color("#33558b"),inner=new T.Color("#c4a1a1"),tint=new T.Color();
+    const bands=26,sides=36;
+    for(let i=0;i<=bands;i++)for(let j=0;j<=sides;j++){
+      const t=i/bands*PI,a=j/sides*TAU,r=Math.sin(t),front=Math.cos(t);
+      const lobe=1+.088*Math.sin(a-.50)+.084*Math.cos(a*2.-.61);
+      const z=.016-.076*front+(front>0?.061*(1-smooth(.02,.81,r)):0);
+      position.push(.123*r*Math.cos(a)*lobe,.127*r*Math.sin(a)*lobe+.011+.018*r*Math.cos(a),z);
+      uv.push(j/sides,i/bands);
+      tint.copy(blue).lerp(rim,smooth(.55,1.,r)*(.83+.16*Math.sin(a)));
+      const well=(1-smooth(.63,.94,r))*smooth(.06,.55,front);
+      tint.lerp(inner,well*.78).multiplyScalar(1-.16*well+.12*r*Math.sin(a));
+      color.push(tint.r,tint.g,tint.b);
+      if(i<bands&&j<sides){
+        const k=i*(sides+1)+j;
+        indices.push(k,k+1,k+sides+1,k+1,k+sides+2,k+sides+1);
+      }
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute("position",new T.Float32BufferAttribute(position,3));
+    geometry.setAttribute("color",new T.Float32BufferAttribute(color,3));
+    geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+    geometry.setIndex(indices);geometry.computeVertexNormals();
+    models.set(name,geometry);
+  }
+  const mesh=new T.Mesh(models.get(name),paint("otter-fur","#ffffff",true));
+  mesh.castShadow=mesh.receiveShadow=true;ear.add(mesh);
+}
+
+const dewShade=new T.Color("#147eaf"),dewBlue=new T.Color("#40bbde"),dewClear=new T.Color("#a2edf4");
+function otterDewTint(out,a,h){
+  const crown=smooth(-.058,.147,h),lip=smooth(.24,.91,Math.cos(a-.7));
+  out.copy(dewShade).lerp(dewBlue,.29+crown*.59+lip*.15);
+  out.lerp(dewClear,lip*crown*.62);
 }
 
 const muzzleShadow=new T.Color("#c8a17d");
@@ -1158,7 +1203,7 @@ export function sculptOtter(body,groups) {
     [-.15,.15,.14,.79,101,.045,.15],[.31,.68,.39,.83,101,.042,.11],
     [-.19,-.11,.24,.69,37,.049,-.23],[.11,.19,.24,.69,37,.049,.23]]);
   const head=groups.head;head.position.set(0,.943,-.153);
-  const expression=groups.expression={eyes:[],brows:[]},whiskers=[],pawTips=[],feet=[];
+  const expression=groups.expression={eyes:[],brows:[]},whiskers=[],pawTips=[],paws=[],feet=[];
   head.scale.set(1.08,.98,1.05);
   const cheeks=model(head,"otter-cheek-head",otterHeadProfile,[0,0,0],"#ffffff","otter-fur",{tint:cheekTint,around:56});
   groomedCoat(cheeks,56,787129,[[-.29,-.10,.17,.42,85,.046,-.87],[.10,.29,.17,.42,85,.046,.87],
@@ -1166,9 +1211,8 @@ export function sculptOtter(body,groups) {
   for(const side of [-1,1]) {
     const ear=joint(head,side*.278,.164,.055);
     groups.ears.push(ear);
-    swell(ear,[0,0,.016],[.144,.152,.105],blue,"otter-fur");
-    swell(ear,[side*.018,.014,-.035],[.087,.099,.045],"#314f7d","otter-fur");
-    swell(ear,[side*.017,-.007,-.048],[.065,.065,.035],"#819ab7","otter-fur");
+    ear.rotation.y=side*-.53;
+    otterEar(ear);
     expression.eyes.push({cornea:otterEye(head,side)});
     const brow=joint(head,side*.175,.127,-.207);
     stitch(brow,[[side*-.041,-.003,-.020],[side*-.002,.006,-.002],[side*.030,-.006,.019]],.0095,deep,"otter-fur");
@@ -1178,15 +1222,30 @@ export function sculptOtter(body,groups) {
     otterWhiskers(fan,side);
     const arm=joint(body,side*.253,.63,-.060);arm.rotation.z=side*.38;
     groups.arms.push(arm);
-    pawTips.push(joint(arm,0,-.348,-.147));
-    model(arm,"otter-flipper",[[-.359,.022,.028,0,-.051],[-.337,.089,.087,0,-.054],[-.241,.104,.117,0,-.044],
-      [-.114,.109,.123,0,-.007],[.016,.083,.096]],
+    const wrist=joint(arm,0,-.247,-.078);
+    pawTips.push(joint(wrist,0,-.101,-.069));
+    model(arm,"otter-tapered-forearm",[[-.306,.032,.045,0,-.074],[-.286,.065,.068,0,-.072],[-.241,.091,.103,0,-.049],
+      [-.124,.107,.124,0,-.015],[.002,.090,.114],[.031,.072,.084]],
       [0,0,0],blue,"otter-fur",{around:30});
-    model(arm,"otter-soft-paw",[[-.379,.032,.031,0,-.106],[-.366,.064,.067,0,-.108],
-      [-.342,.089,.086,0,-.096],[-.303,.083,.077,0,-.086],[-.263,.045,.045,0,-.073]],
-      [0,0,0],white,"otter-fur",{around:36,deform:(a,y)=>1+.095*Math.cos(a*5)*smooth(-.28,-.375,y)});
-    swell(arm,[0,-.369,-.092],[.085,.020,.073],"#bd8c81","clay");
-    for(let toe=-1;toe<=1;toe++)swell(arm,[toe*.040,-.365,-.131+Math.abs(toe)*.013],[.030,.017,.033],"#d7a494","clay");
+    model(wrist,"otter-web-palm",[[-.101,.044,.039,0,-.022],[-.083,.078,.063,0,-.027],[-.047,.085,.073,0,-.018],
+      [-.012,.070,.059],[.030,.039,.038]], [0,0,0],white,"otter-fur",{around:36});
+    const pad=swell(wrist,[.003,-.067,-.071],[.094,.087,.018],"#ad7770","clay");
+    pad.rotation.x=.27;
+    const digits=[];
+    for(let i=0;i<3;i++){
+      const fan=i-1,knuckle=joint(wrist,fan*.048,-.073+Math.abs(fan)*.014,-.024);
+      model(knuckle,"otter-fore-web-digit",[[-.061,.012,.014,0,-.019],[-.054,.026,.024,0,-.024],
+        [-.033,.030,.028,0,-.023],[-.009,.031,.029,0,-.013],[.021,.023,.023]],
+        [0,0,0],white,"otter-fur",{around:23});
+      const cushion=swell(knuckle,[0,-.045,-.044],[.039,.033,.012],"#d29b90","clay");
+      cushion.rotation.x=.44;
+      digits.push({knuckle,fan});
+    }
+    const thumb=joint(wrist,-side*.060,-.033,-.028);
+    thumb.rotation.z=-side*.49;
+    model(thumb,"otter-web-thumb",[[-.057,.010,.012,0,-.023],[-.042,.022,.028,0,-.024],
+      [-.019,.033,.032,0,-.013],[.014,.025,.022]],[0,0,0],white,"otter-fur",{around:25});
+    paws.push({wrist,thumb,digits});
     const foot=joint(body,side*.154,.112,-.064);
     groups.legs.push(foot);
     const toes=[];
@@ -1234,16 +1293,16 @@ export function sculptOtter(body,groups) {
   const ripple=joint(head,0,.262,.036);
   groups.crown=ripple;
   const dew=[];
-  for(const [dx,y,z,radius,turn] of [[-.112,.19,.016,.103,.64],[.092,.123,.081,.083,-.94]]) {
+  for(const [dx,y,z,radius,turn] of [[-.125,.211,.019,.107,.78],[.092,.135,.068,.083,-1.11]]) {
     const drop=joint(ripple,dx,y,z);drop.rotation.z=turn;
     dew.push({drop,turn});
-    model(drop,`dew-drop-${radius}`,[[-.202,.005,.006,0,-.018],[-.119,radius*.30,radius*.28,.019,-.005],
-      [-.066,radius*.62,radius*.47,.021,.008],[.011,radius*.97,radius*.73,.010,-.002],
-      [.072,radius*.75,radius*.54,-.008,-.010],[.104,.013,.016,-.024,-.011]],
-      [0,0,0],dx<0?"#3bbfe4":"#59cbe5","glaze",{around:32});
-    swell(drop,[-.019,.050,-.051],[.038,.028,.013],"#c7f4fa","glaze");
+    model(drop,`otter-arc-of-dew-${radius}`,[[-.239,.006,.007,.076,.019],[-.172,radius*.23,radius*.24,.042,.011],
+      [-.103,radius*.45,radius*.44,.013,.012],[-.030,radius*.65,radius*.61,-.023,.014],
+      [.045,radius*.96,radius*.69,-.059,.003],[.113,radius*.75,radius*.58,-.080,-.012],
+      [.147,.013,.016,-.096,-.018]],
+      [0,0,0],"#ffffff","otter-dew",{around:45,tint:otterDewTint});
   }
-  groups.otter={dew,tail:otterTail(groups.tail),jaw,mouth,teeth,whiskers,pawTips,muzzle,snout,feet};
+  groups.otter={dew,tail:otterTail(groups.tail),jaw,mouth,teeth,whiskers,pawTips,paws,muzzle,snout,feet};
   const collar=joint(body,0,.714,-.061);
   model(collar,"otter-growth-neckcloth",[[0,.243,.256],[.048,.247,.259],[.099,.212,.209],[.112,.184,.188]],
     [0,0,0],"#245b62","cloth",{around:34});

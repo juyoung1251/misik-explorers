@@ -386,11 +386,11 @@ export function creature(key,spec) {
   const forestFeet=groups.otter||groups.elder?balanceForestDuel(body,groups.legs,groups.otter?-.117:-.242):null;
   const reefFeet=groups.reef?pierFooting(body,groups.reef.limbs):null;
   const sootFeet=groups.soot?sootGait(body,groups.soot):null;
-  let gait=0,guardPose=0,regard=0,forestPlanted=false;
+  let gait=0,guardPose=0,regard=0,forestPlanted=false,waveOtter=null;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
-    arrival=null,cutRecoil=0,otterWater=null,emberForm=null,springForm=null,galeForm=null,forgePlant=0,terrain,forestStance,reefDuel}) {
+    arrival=null,cutRecoil=0,otterWater=null,otterReceive=null,emberForm=null,springForm=null,galeForm=null,forgePlant=0,terrain,forestStance,reefDuel}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -632,13 +632,15 @@ export function creature(key,spec) {
     }
     let forestOtter=null;
     if(groups.otter) {
-      const {dew,tail,jaw,mouth,teeth,whiskers,muzzle,snout,feet}=groups.otter;
-      const {cup=0,push=0,brace=0}=otterWater??{};
+      const {dew,tail,jaw,mouth,teeth,whiskers,muzzle,snout,paws,feet}=groups.otter;
+      const {cup=0,push=0,brace=0,fan=0,release=0}=otterWater??{};
       const cues=forestStance?.acting;
-      const call=cues?.call??0,shield=cues?.shield??0;
+      const call=Math.max(cues?.call??0,release*.77);
+      const shield=Math.max(cues?.shield??0,otterReceive?.shield??0);
+      const replant=otterReceive?.set??0;
       const cut=element==="double"?firstCut-secondCut:0;
       const sway=still?0:Math.sin(phase-.70)*gait*.19+Math.sin(time*3.1)*.051;
-      const open=clamp(Math.max(.14+regard*.19+celebrate*.55-cup*.095,push*.65+call*.39)+hurt*.39-shield*.22,.063,1.08);
+      const open=clamp(Math.max(.12+regard*.22+celebrate*.61-cup*.093,push*.60+call*.42)+hurt*.43-shield*.23,.063,1.08);
       jaw.rotation.x=-.56*open-flinch*.12;
       mouth.scale.set(1+open*.12,.20+open*.96,1+open*.09);
       mouth.position.y=-.154-open*.058;
@@ -646,15 +648,17 @@ export function creature(key,spec) {
       teeth.visible=open>.24;
       muzzle.scale.set(1+call*.06-shield*.044,1-call*.11+shield*.083,1+cup*.047);
       snout.position.z=-call*.012+shield*.023;
-      groups.head.rotation.x+=regard*.11-cup*.18+celebrate*.12-call*.16;
-      groups.head.rotation.y+=regard*.21+cup*.23+push*.12;
+      groups.head.rotation.x+=regard*.11-cup*.18+celebrate*.12-call*.16-shield*.21+replant*.11;
+      groups.head.rotation.y+=regard*.21+cup*.23+push*.12-replant*.13;
+      groups.head.rotation.z=release*.063-shield*.13+replant*.052;
       groups.tail.rotation.x-=cup*.42+push*.13;
-      tail.flex.rotation.set(-cup*.29+push*.21+brace*.079-celebrate*.39, .044+sway+.31*cut-flinch*.14, -cut*.13);
-      tail.tip.rotation.set(-cup*.10+push*.30-brace*.14-celebrate*.17, sway*.83+.14*cut+flinch*.19-push*.24, -cut*.25);
+      tail.flex.rotation.set(-cup*.29+push*.21+brace*.079-celebrate*.39-shield*.41, .044+sway+.31*cut-flinch*.23, -cut*.13-fan*.16);
+      tail.tip.rotation.set(-cup*.10+push*.30-brace*.14-celebrate*.17+replant*.22,
+        sway*.83+.14*cut+flinch*.33-push*.24+replant*.17, -cut*.25+shield*.19);
       for(const [i,{drop,turn}] of dew.entries()) {
         drop.rotation.z=turn+(still?0:Math.sin(time*4.4+i*1.9)*.072)+((i?1:-1)*push*.40);
-        drop.rotation.x=push*.55-cup*.34+flinch*.46+shield*(i?.43:.56);
-        drop.scale.set(1-cup*.09,1+cup*.23-flinch*.24,1-cup*.06);
+        drop.rotation.x=push*.55-cup*.34+flinch*.56+shield*(i?.35:.52)-replant*.20;
+        drop.scale.set(1-cup*.07,1+cup*.19-flinch*.19+release*.10,1-cup*.06);
       }
       for(const [i,fan] of whiskers.entries()) {
         const side=i?1:-1;
@@ -662,9 +666,25 @@ export function creature(key,spec) {
       }
       for(const [i,arm] of groups.arms.entries()) {
         const side=i?1:-1;
+        const {wrist,thumb,digits}=paws[i];
         arm.scale.y=1+cup*.09+push*.14;
-        arm.rotation.x-=celebrate*(i?1.01:.52);
+        arm.rotation.x-=celebrate*(i?1.01:.52)+replant*.20;
         arm.rotation.z+=side*(flinch*.30+celebrate*.51);
+        if(shield>.001&&!forestStance?.acting?.shield){
+          arm.rotation.x=blend(arm.rotation.x,i?1.37:1.69,shield*.85);
+          arm.rotation.z-=side*shield*.42;
+          arm.rotation.y+=side*shield*.27;
+        }
+        const raise=Math.max(fan*.84,celebrate*.56),fold=Math.max(cup,shield*.85);
+        wrist.rotation.set(.41*cup-.44*fan+.26*shield+.13*replant,side*(.51*cup-.29*fan+.39*shield),
+          side*(.19-.35*cup+.27*fan-.28*shield));
+        thumb.rotation.x=.29*fold-.46*raise;
+        thumb.rotation.z=side*(-.49+.35*fold-.22*raise);
+        for(const {knuckle,fan:offset} of digits){
+          knuckle.rotation.x=(.49+.078*offset)*fold-.22*raise;
+          knuckle.rotation.y=offset*(.061+.31*raise-.037*fold);
+          knuckle.rotation.z=offset*(.13+.23*raise);
+        }
         if(otterWater){
           const lift=Math.max(cup,push);
           arm.rotation.x=blend(arm.rotation.x,1.53+push*.24+(i?.16:0),lift);
@@ -683,8 +703,8 @@ export function creature(key,spec) {
         body.rotation.z-=cut*.21;
         groups.head.rotation.y-=cut*.18;
       }
-      body.position.y+=celebrate*.23-cup*.12-brace*.055;
-      body.rotation.z+=celebrate*.16+(cup*.089-push*.12+brace*.055);
+      body.position.y+=celebrate*.23-cup*.12-brace*.055-shield*(cues?.shield ? .04 : .079)-replant*.037;
+      body.rotation.z+=celebrate*.16+(cup*.089-push*.12+brace*.055)-shield*.16+replant*.068;
       if(forestStance){
         forestOtter=forestOtterStance(body,groups,{...forestStance,turn,still,time,cup,push,hurt,flinch,brace});
         jaw.rotation.x+=forestStance.quiet*.089;
@@ -699,6 +719,7 @@ export function creature(key,spec) {
           knuckle.rotation.z=-digitIndex*plant*.051;
         }
       }
+      waveOtter={cup,fan,shield,replant,mouth:open,wrist:paws[0].wrist.rotation.x};
     }
     if(key==="pebble") {
       groups.head.rotation.x+=regard*.13+collapse*.25;
@@ -789,8 +810,8 @@ export function creature(key,spec) {
         const rise=hurt*.044+applause*.018-charge*.020-guardPose*.013-flinch*.021-collapse*.009;
         const tilt=charge*.28-collapse*.16+celebrate*.16;
         if(cornea){
-          const focus=Math.max(waterCup*.72,guardPose*.40,charge*.32,forestOtter?.focus??0);
-          cornea.value.set(openness*(1-focus*.34+waterPush*.081-(forestOtter?.shield??0)*.18),
+          const focus=Math.max(waterCup*.72,guardPose*.40,charge*.32,forestOtter?.focus??0),shield=waveOtter?.shield??0;
+          cornea.value.set(openness*(1-focus*.34+waterPush*.081-shield*.37),
             .105*regard-.10*twist-side*.12*focus+(forestOtter?.sight??0)*.17,
             .092*regard-.12*collapse-focus*.23+waterPush*.092+(forestOtter?.sight??0)*.07,
             side*(focus+flinch*.53-celebrate*.23));
@@ -857,7 +878,7 @@ export function creature(key,spec) {
     return null;
   }
   return {root,body,cloak:groups.elder?.cloak,contactShadow:shadow,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors,
-    get pierStance(){return reefFeet?.report;}};
+    get pierStance(){return reefFeet?.report;},get waveOtter(){return waveOtter;}};
 }
 
 export function vanish(actor) {

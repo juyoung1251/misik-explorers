@@ -722,7 +722,8 @@ export function createScene(canvas, worldData) {
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element,age:pose.age,
       firstCut:pose.firstCut,secondCut:pose.secondCut,landing:pose.landing,otterWater:pose.otterWater,emberForm:ember,
       springForm:pose.springForm,galeForm:pose.galeForm,forgePlant:pose.forgePlant,terrain:forge||valley?fieldHeight:undefined};
-    const receiving={hurt:pose.hurt,flinch:pose.flinch,counterweight:pose.counterweight,cutRecoil:pose.cutRecoil};
+    const receiving={hurt:pose.hurt,flinch:pose.flinch,counterweight:pose.counterweight,cutRecoil:pose.cutRecoil,
+      otterReceive:frame.fx?.amount>0?pose.otterReceive:null};
     const otter=frame.friend.key==="current";
     const defaultTurn=forest?(otter?-2.39:-1.88):otter&&theater?-1.60:-1.14;
     const attackTurn=Math.atan2(-xAxis,-zAxis);
@@ -1187,7 +1188,7 @@ export function createScene(canvas, worldData) {
       village:field.id==="village"?environment?.report:null,villageCare:villageRest?.report,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,woodlandRunoff:runoff.report,sporeGust:spectacle.sporeGust,
-      dewPerformance:actingInDew,dewImpactLitter:dewLitter.report,
+      dewPerformance:actingInDew,dewImpactLitter:dewLitter.report,waveOtter:fightActors[0]?.waveOtter,
       dewOpening:openingInDew,
       forgeImpact:spectacle.forgeImpact,pierWave:spectacle.pierWave,pierDeck:environment?.harbor?.deck,leafCuts:spectacle.leafCuts,
       pierStance:fightActors[1]?.pierStance,pierCoast:environment?.harbor?.coast,

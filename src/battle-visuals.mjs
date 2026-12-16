@@ -114,8 +114,14 @@ export function combatPose(fx,time,still) {
   const otterWater=element==="water"?{
     cup:smooth(.028,.156,age)*(1-smooth(.216,.336,age)),
     push:smooth(.176,.284,age)*(1-smooth(.412,.785,age)),
-    brace:beat(age,.41,.88)
+    brace:beat(age,.41,.88),
+    fan:smooth(WATER_RELEASE-.052,WATER_RELEASE+.027,age)*(1-smooth(.43,.66,age)),
+    release:beat(age,WATER_RELEASE-.047,WATER_RELEASE+.122)
   }:null;
+  const otterReceive=self?null:{
+    shield:smooth(style.contact-.28,style.contact-.068,age)*(1-smooth(style.contact+.008,style.contact+.154,age)),
+    set:beat(age,back+.11,back+.46)
+  };
   const landing=spring?beat(age,SPRING_PLANT-.012,.635):ember?emberForm.plant:forge?beat(age,style.contact-.028,style.contact+.22):0;
   const forgePlant=forge?smooth(.455,style.contact-.002,age)*(1-smooth(style.contact+.065,.783,age)):0;
   const advance=forge?smooth(.32,style.contact,age)*(1-smooth(.68,1.29,age)):
@@ -135,7 +141,7 @@ export function combatPose(fx,time,still) {
     recover:beat(age,style.contact+.12,style.duration),twist:element==="double"?firstCut*motion.twist-secondCut*.81:surge*motion.twist,
     camera:self?0:.19*aim+.44*followThrough+contact*.45*power,contact,
     orbit:self?0:motion.orbit*(aim-.67*followThrough),bank:self?0:(contact-second*.45)*motion.orbit,
-    look:self?0:followThrough*.61+contact*.26,firstCut,secondCut,cutRecoil,lateral,landing,otterWater,emberForm,springForm,galeForm,forgePlant
+    look:self?0:followThrough*.61+contact*.26,firstCut,secondCut,cutRecoil,lateral,landing,otterWater,otterReceive,emberForm,springForm,galeForm,forgePlant
   };
 }
 
@@ -562,8 +568,13 @@ function waterCharge(parent) {
     vertexShader:`varying vec3 vObject;
       varying vec3 vToEye;
       varying vec3 vNormal;
+      uniform float age;
       void main(){
-        vec4 at=modelViewMatrix*vec4(position,1.);
+        float azimuth=atan(position.z,position.x);
+        float turn=.067*sin(azimuth*3.0+position.y*4.9-age*27.)
+          +.021*sin(azimuth*7.-position.y*8.4+age*41.);
+        vec3 surface=position*(1.+turn*(1.-.68*abs(position.y)));
+        vec4 at=modelViewMatrix*vec4(surface,1.);
         vObject=position;vNormal=normalize(normalMatrix*normal);vToEye=-at.xyz;
         gl_Position=projectionMatrix*at;
       }`,
@@ -577,18 +588,22 @@ function waterCharge(parent) {
         float edge=pow(1.-max(0.,dot(n,v)),2.35);
         float shine=pow(max(0.,dot(reflect(-normalize(vec3(-.58,.79,.60)),n),v)),32.);
         float phi=atan(vObject.z,vObject.x);
-        float stream=sin(13.*vObject.y+phi*2.+1.9*cos(vObject.x*4.+vObject.z*3.)-age*38.);
-        float foam=pow(max(0.,stream),6.)*(.23+.77*sin(vObject.x*31.+phi*6.)*.5);
-        vec3 deep=mix(vec3(.015,.12,.30),vec3(.082,.47,.67),.5+.5*stream);
-        vec3 color=mix(deep,vec3(.61,.93,1.),edge*.68+foam*.29)+shine*vec3(1.,1.,.95);
-        gl_FragColor=vec4(color,opacity*clamp(.56+edge*.35+shine*.44,0.,1.));
+        float spiral=13.*vObject.y+phi*2.+.97*cos(vObject.x*6.+vObject.z*4.)-age*38.;
+        float stream=sin(spiral);
+        float foam=pow(max(0.,stream),9.)*(.72+.28*sin(vObject.x*31.+phi*6.));
+        float fine=pow(.5+.5*cos(spiral*4.+sin(phi*11.+vObject.y*9.+age*33.)),8.);
+        float reflection=pow(max(0.,dot(reflect(-normalize(vec3(.51,-.22,.83)),n),v)),46.);
+        vec3 deep=mix(vec3(.013,.091,.19),vec3(.075,.38,.59),.45+.45*stream);
+        vec3 color=mix(deep,vec3(.55,.92,.96),clamp(edge*.70+foam*.35+fine*.078,0.,1.))
+          +shine*vec3(.96,1.,.96)+reflection*vec3(.19,.47,.61);
+        gl_FragColor=vec4(color,opacity*clamp(.62+edge*.33+shine*.43,0.,1.));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   }));
   const drops=new T.InstancedMesh(new T.SphereGeometry(1,12,8),new T.MeshPhysicalMaterial({
     color:"#9cddf8",emissive:"#1673a4",emissiveIntensity:.28,roughness:.16,clearcoat:.8
-  }),12);
+  }),19);
   drops.instanceMatrix.setUsage(T.DynamicDrawUsage);
   drops.frustumCulled=false;
   const point=new T.Object3D();
@@ -600,18 +615,19 @@ function waterCharge(parent) {
     if(strength<.015)return;
     const radius=(.099+.143*press)*Math.sqrt(strength);
     vessel.position.set(source[0],source[1],source[2]);
-    lens.scale.set(radius*1.13,radius*.93,radius);
+    const flatten=smooth(WATER_RELEASE-.066,WATER_RELEASE+.042,age);
+    lens.scale.set(radius*(1.06+flatten*.37),radius*(.96-flatten*.32),radius*(1-flatten*.18));
     lens.material.uniforms.age.value=age;
     lens.material.uniforms.opacity.value=strength;
     for(let i=0;i<drops.count;i++) {
       const spin=i*2.39996+age*(i%2?7.2:10.1);
-      const orbit=radius+(.065+i%4*.035)*(1-press*.35);
+      const orbit=radius+(.065+i%4*.036)*(1-press*.39+flatten*.55);
       const side=Math.cos(spin)*orbit;
       const front=Math.sin(spin*1.3)*orbit*.53;
-      const size=(.014+i%3*.0045)*strength;
-      point.position.set(alongZ*side+alongX*front,Math.sin(spin)*orbit,alongZ*front-alongX*side);
+      const size=(.014+i%3*.006)*strength;
+      point.position.set(alongZ*side+alongX*front,Math.sin(spin*.88+i*.49)*orbit*(1-flatten*.34),alongZ*front-alongX*side);
       point.rotation.set(spin,0,spin-.20);
-      point.scale.set(size,size*1.92,size);
+      point.scale.set(size*.84,size*(1.72+flatten*.65),size*.77);
       point.updateMatrix();
       drops.setMatrixAt(i,point.matrix);
     }
@@ -857,7 +873,8 @@ export function battleSpectacle(parent) {
         aim.set(bloomSpot.x,bloomSpot.y,bloomSpot.z);
       }
       tower.position.copy(aim);
-      tower.intensity=liquid?peak*(light?3:6)+charge*7:tide||spring||spore||leaves?peak*(light?5:11)+charge*8:
+      const pawLight=gathering.visible?(pose.otterWater?.cup??0)*4.5:0;
+      tower.intensity=liquid?peak*(light?3:6)+charge*7+pawLight:tide||spring||spore||leaves?peak*(light?5:11)+charge*8:
         lantern?peak*(light?7:15)+charge*10+(lanternWind.track?.power??0)*8:
         fire?(fireRush.heat?.weight??0)*(light?13:27)+peak*(light?4:12):
         gale?(floralWind.track?.power??0)*(light?9:18)+peak*(light?5:16)+charge*8:
