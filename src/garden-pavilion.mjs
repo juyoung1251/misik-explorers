@@ -6,15 +6,15 @@ function roofLine(x,slope) {
   return 4.12-1.17*slope+.27*slope**5+corner*(.22+.36*slope*slope);
 }
 
-function glazedTiles(root) {
+function glazedTiles(root,tints=["#4c6673","#223b50","#76949a"],distant=false) {
   const points=[],uv=[],colors=[],index=[];
-  const rows=36,columns=224,signs=[1,-1];
-  const clay=new T.Color("#4c6673"),dark=new T.Color("#223b50"),edge=new T.Color("#76949a"),tone=new T.Color();
+  const rows=distant?17:36,columns=distant?88:224,flutes=distant?22:32,signs=[1,-1];
+  const [clay,dark,edge]=tints.map(tint=>new T.Color(tint)),tone=new T.Color();
   for(const sign of signs) {
     const start=points.length/3;
     for(let row=0;row<=rows;row++)for(let col=0;col<=columns;col++){
       const s=row/rows,u=col/columns,x=u*2-1;
-      const flute=(.5+.5*Math.cos(u*TAU*32))**5;
+      const flute=(.5+.5*Math.cos(u*TAU*flutes))**5;
       const tiles=(.5+.5*Math.cos(s*TAU*9))**13;
       const breakLine=.5+.5*Math.sin(u*132+s*29+.4*Math.sin(u*267+s*88));
       const y=roofLine(x,s)+flute*.125-tiles*.029;
@@ -43,9 +43,10 @@ function glazedTiles(root) {
   roof.userData={geometry:true,material:true};root.add(roof);
 }
 
-function lacqueredLines(root) {
-  for(const [side,slope,drop,radius,color] of [[-1,1,-.05,.074,"#4e5654"],[1,1,-.05,.074,"#4e5654"],
-    [-1,1,-.14,.048,"#a76f58"],[1,1,-.14,.048,"#a76f58"],[0,0,.095,.108,"#617679"]]){
+function lacqueredLines(root,tints=["#4e5654","#a76f58","#617679"]) {
+  const [edge,under,ridge]=tints;
+  for(const [side,slope,drop,radius,color] of [[-1,1,-.05,.074,edge],[1,1,-.05,.074,edge],
+    [-1,1,-.14,.048,under],[1,1,-.14,.048,under],[0,0,.095,.108,ridge]]){
     const points=Array.from({length:31},(_,i)=>{
       const u=i/30*2-1;
       return new T.Vector3(u*(3.58+slope*.25),roofLine(u,slope)+drop,side*2.11*slope);
@@ -53,6 +54,11 @@ function lacqueredLines(root) {
     const line=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),64,radius,9,false),mat(color,"wood"));
     line.castShadow=true;line.userData.geometry=true;root.add(line);
   }
+}
+
+export function curvedTileRoof(root,tileColors,trimColors,distant=false){
+  glazedTiles(root,tileColors,distant);
+  lacqueredLines(root,trimColors);
 }
 
 export function gardenPavilion(root,height,x,z) {
@@ -125,8 +131,7 @@ export function gardenPavilion(root,height,x,z) {
   }
   add("jewel",0,2.67,1.359,.044,.058,.023,"#e7d4a3",{shadow:false});
   flush();
-  glazedTiles(hall);
-  lacqueredLines(hall);
+  curvedTileRoof(hall);
   for(const side of [-1,1]){
     const shoulder=put(hall,"bowl",side*3.53,4.398,0,.47,.19,.24,"#a89270",{finish:"stone"});
     shoulder.rotation.z=side*.40;

@@ -432,9 +432,9 @@ export function creature(key,spec) {
       groups.wings[i].rotation.y=side*theater*(.048+guardPose*.25+recover*.32);
       if(key==="gMarket") {
         const wing=groups.wings[i];
-        wing.rotation.x=.29-charge*.39+strike*.49;
-        wing.rotation.z+=side*(charge*.48-strike*.33);
-        wing.rotation.y+=side*(charge*.24-strike*.34);
+        wing.rotation.x=.51-charge*.23+strike*.29;
+        wing.rotation.z+=side*(.13+charge*.39-strike*.28);
+        wing.rotation.y+=side*(.09+charge*.24-strike*.34);
       }
       if(groups.gardenFeathers) {
         const wing=groups.wings[i],gale=element==="petalGale";
@@ -456,7 +456,10 @@ export function creature(key,spec) {
         pivot.rotation.z=fan*(1+charge*.19-flinch*.24);
       }
     }
-    if(groups.lanternGlow)groups.lanternGlow.emissiveIntensity=.55+charge*.88+strike*.36+(still?0:Math.sin(time*4.1)*.07);
+    if(groups.lanternGlow){
+      groups.lanternGlow.emissiveIntensity=.55+charge*.88+strike*.36+(still?0:Math.sin(time*4.1)*.07);
+      groups.mothLumen.value=.15+charge*.74+strike*.92+(still?0:Math.sin(time*3.4)*.037);
+    }
     for(let i=0;i<groups.ears.length;i++) {
       groups.ears[i].rotation.x=still?0:Math.sin(time*3.9+i)*.09+gait*.16+recover*.21-hurt*.32;
     }

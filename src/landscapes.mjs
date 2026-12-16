@@ -255,7 +255,7 @@ export function outdoor(root,field,art) {
   const gorge=field.id==="valley"?buildRiverGorge(root,(x,z)=>heightAt(field,x,z)):null;
   const kiln=field.id==="forge"?forgeCourt(root,(x,z)=>heightAt(field,x,z),field.boss):null;
   const harbor=field.id==="pier"?pierCourt(root,(x,z)=>groundAt(field,x,z)):null;
-  const lanternMarket=field.id==="market"?marketCourt(root,(x,z)=>heightAt(field,x,z)):null;
+  const lanternMarket=field.id==="market"?marketCourt(root,(x,z)=>heightAt(field,x,z),field.props.filter(([kind])=>kind==="stall")):null;
   const flowerCourt=field.id==="garden"?gardenCourt(root,(x,z)=>heightAt(field,x,z),field.boss,field.sealCount):null;
   if(gorge)waterClocks.push(gorge.time);
   if(kiln)waterClocks.push(kiln.time);
@@ -299,7 +299,7 @@ export function outdoor(root,field,art) {
     const base=heightAt(field,x,z);
     switch (kind) {
       case "house":case "forge":case "stall":
-        architecture(add,field,art,x,z,kind);
+        if(!lanternMarket||kind!=="stall")architecture(add,field,art,x,z,kind);
         obstacles.push([x,base+.15,z,1.86,1.64,2.67]);
         break;
       case "tree":
@@ -432,7 +432,8 @@ export function outdoor(root,field,art) {
   }
   batch.flush();
   return { waterClocks, obstacles, landmarks,gorge,dispose:gorge?.dispose,update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update??flowerCourt?.update,
-    get gardenBlooms(){return flowerCourt?.blooms;},get gardenCourt(){return flowerCourt?.report;} };
+    get gardenBlooms(){return flowerCourt?.blooms;},get gardenCourt(){return flowerCourt?.report;},
+    get market(){return lanternMarket?.report;} };
 }
 
 export function palace(root,layout,art,arena) {
