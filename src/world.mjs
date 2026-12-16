@@ -757,7 +757,7 @@ export function createScene(canvas, worldData) {
     const mode=frame.battle?"battle":frame.story?frame.story:frame.intro?"intro":"field";
     const changed=mode!==currentMode;
     currentMode=mode;
-    const desiredFov=isDuel?.forest?(portrait?54:32.5):isDuel?.observatory?(portrait?53:40):
+    const desiredFov=isDuel?.forest?(portrait?54:33.4):isDuel?.observatory?(portrait?53:40):
       isDuel?.theater?(portrait?53:isDuel.theater.lens):forestWild?(portrait?58:36):portrait?58:mode==="battle"?43:mode==="field"?55:49;
     if(Math.abs(camera.fov-desiredFov)>.10) {
       camera.fov=blend(camera.fov,desiredFov,Math.min(1,frame.dt*5));

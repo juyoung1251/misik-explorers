@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { PI, TAU, batches, joint, mat, put, seeded, smooth, windClock } from "./visual.mjs";
 import { DEW_WATER_LEVEL, dewPond } from "./dew-pond.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
@@ -201,15 +202,40 @@ function branchMesh(state,material) {
 }
 
 function bunchedLeaves() {
-  const shape=new T.IcosahedronGeometry(1,2);
+  const facets=new T.IcosahedronGeometry(1,2);
+  facets.deleteAttribute("normal");facets.deleteAttribute("uv");
+  const shape=mergeVertices(facets);
+  facets.dispose();
   const pos=shape.attributes.position;
   for(let i=0;i<pos.count;i++) {
     const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-    const n=1+.13*Math.sin(x*13+y*19+z*11)+.10*Math.cos(x*17-z*13);
+    const n=1+.101*Math.sin(x*10+y*12+z*7.3)+.076*Math.cos(x*12-z*9.0);
     pos.setXYZ(i,x*n,y*n,z*n);
   }
   shape.computeVertexNormals();
   return shape;
+}
+
+function canopyLeaf(){
+  const geometry=new T.BufferGeometry(),position=[],uv=[],index=[];
+  const ribs=8;
+  for(let row=0;row<=ribs;row++){
+    const t=row/ribs;
+    const width=.433*Math.sin(PI*t**.84)**.81*(.96+.053*Math.cos(t*PI*6));
+    for(let column=-1;column<=1;column++){
+      const sweep=.062*Math.sin(t*PI*.70);
+      position.push(width*column+sweep,.104*Math.sin(t*PI*.64)+width*(1-column*column)*.132,t);
+      uv.push((column+1)*.5,t);
+      if(row<ribs&&column<1){
+        const i=row*3+column+1;
+        index.push(i,i+3,i+1,i+1,i+3,i+4);
+      }
+    }
+  }
+  geometry.setAttribute("position",new T.Float32BufferAttribute(position,3));
+  geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geometry.setIndex(index);geometry.computeVertexNormals();
+  return geometry;
 }
 
 function leafGeometry() {
@@ -331,9 +357,12 @@ function oldClearingTree(root,field,x,z,{bark,moss},obstacles) {
       ${closeFoliage}
       float stem=1.-smoothstep(.007,.031,abs(vUv.x-.5));
       float ribs=pow(.5+.5*cos((vUv.y-abs(vUv.x-.5)*.49)*69.),10.);
-      diffuseColor.rgb*=mix(vec3(.81,.91,.83),vec3(1.23,1.16,1.00),vUv.y)+vec3(.22,.20,.09)*stem+vec3(.12,.10,.045)*ribs;`);
+      float leafEdge=smoothstep(.17,.50,abs(vUv.x-.5));
+      float wax=.5+.5*sin(vUv.y*35.+vUv.x*13.);
+      diffuseColor.rgb*=mix(vec3(.81,.91,.83),vec3(1.23,1.16,1.00),vUv.y)+vec3(.19,.17,.08)*stem+
+        vec3(.10,.09,.045)*ribs+leafEdge*vec3(.124,.10,.038)*wax;`);
   };
-  instances(root,leafGeometry(),dappledMaterial(leafMaterial),leaves,{shadow:true});
+  instances(root,canopyLeaf(),dappledMaterial(leafMaterial),leaves,{shadow:true});
   instances(root,new T.IcosahedronGeometry(.72,1),dappledMaterial(new T.MeshStandardMaterial({roughness:.96})),tufts);
   shelfMushrooms(root,point);
 }

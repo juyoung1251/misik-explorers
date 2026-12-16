@@ -487,22 +487,28 @@ export function creature(key,spec) {
       groups.crown.scale.set(1+dip*.10,1+rise*.115-dip*.09,1);
     }
     if(groups.elder) {
-      const {beard,leaves}=groups.elder;
+      const {beard,leaves,canopy}=groups.elder;
       const puff=element==="sporeGust"?strike:0;
       const inhale=element==="sporeGust"?charge:0;
-      const sway=still?0:Math.sin(time*3.1)*.037;
-      groups.crown.rotation.x+=.19+inhale*.27-puff*.265;
-      groups.crown.rotation.z=-.19+inhale*.16-puff*.068+flinch*.14+sway;
-      groups.crown.scale.set(1.12+inhale*.074,1+inhale*.11-puff*.072,1.03+inhale*.056);
-      groups.head.rotation.x+=inhale*.13-puff*.11;
-      body.rotation.x+=inhale*.081-puff*.22;
+      const sway=still?0:Math.sin(time*2.9)*.026;
+      const flare=still?0:inhale*.91+puff*.36+sway;
+      const bending=still?0:flinch*.94-counterweight*.58-puff*.30;
+      canopy.pose(flare,bending,still?0:inhale*.91+puff*.39);
+      groups.crown.rotation.x+=.118+inhale*.17-puff*.19+flinch*.13-counterweight*.082;
+      groups.crown.rotation.z=-.171+inhale*.14-puff*.070+flinch*.16+sway;
+      groups.crown.scale.set(1.08+inhale*.039,1+inhale*.067-puff*.056,1.04+inhale*.046);
+      groups.head.rotation.x+=inhale*.175-puff*.12-flinch*.075+counterweight*.070;
+      body.rotation.x+=inhale*.091-puff*.238;
       for(const [i,arm] of groups.arms.entries()) {
         const side=i?1:-1;
         arm.rotation.x+=inhale*.54-puff*.59;
         arm.rotation.z+=side*(puff*.57+inhale*.14);
       }
-      for(const {leaf,pitch,roll,side,weight} of beard) {
-        leaf.rotation.set(pitch+weight*(inhale*.17-puff*.43+flinch*.30+sway),0,roll+side*puff*.21);
+      for(const {leaf,plume,pitch,roll,side,weight} of beard) {
+        const drag=still?0:Math.sin(time*4.4+side*.83+weight*4.4)*.023;
+        leaf.rotation.set(pitch+weight*(inhale*.074-puff*.25+flinch*.29-counterweight*.22+drag),
+          side*(puff*.11-flinch*.065),roll+side*(puff*.14+flinch*.092-counterweight*.067));
+        plume.morphTargetInfluences[0]=still?0:weight*(puff*.55-flinch*.57+counterweight*.32+drag);
       }
       for(const [i,{leaf,roll,tilt}] of leaves.entries()) {
         const drag=still?0:Math.sin(time*3.9+i*.96)*.09;
