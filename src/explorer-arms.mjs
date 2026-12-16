@@ -35,7 +35,7 @@ export function directExplorerArms(arms) {
     hand.quaternion.slerp(wrist,weight);
   }
 
-  return function direct(index,{ready=0,send=0,cover=0,impact=0,element,lookYaw,lookPitch}) {
+  return function direct(index,{ready=0,send=0,cover=0,impact=0,point=0,commit=0,element,lookYaw,lookPitch}) {
     const right=index===1,side=right?1:-1,rig=rigs[index];
     const guide=Math.max(ready*.91,send);
     const weight=Math.max(guide,cover);
@@ -44,10 +44,17 @@ export function directExplorerArms(arms) {
     const lead=right||healing||double;
     const advance=guide>0?send/guide:0;
     if(cover>guide){
-      goal.set(right?.148:.103,right?1.257:1.625-impact*.034,right?-.293:-.258+impact*.055);
+      goal.set(right?.153:-.105,right?1.265:1.678-impact*.047,right?-.273:-.253+impact*.037);
       bend.set(side*.94,right?-.67:-.43,.33);
-      fingers.set(right?-.84:.95,right?.20:.24,-.30);
+      fingers.set(right?-.79:.88,right?.13:.36,-.39);
       reach(rig,side*(right?.73:1.22),weight);
+      return;
+    }
+    if(right&&point>.06){
+      goal.set(.325-lookYaw*.32,blend(1.49,1.365,point)+lookPitch*.24,-.396-commit*.057);
+      bend.set(.65,-.82,.21);
+      fingers.set(-lookYaw*.97,blend(.24,lookPitch*.69,point),-.99);
+      reach(rig,blend(.63,.13,point),Math.max(guide,point));
       return;
     }
     const handHeight=fire?blend(1.48,1.53,advance):healing?blend(1.09,1.30,advance):blend(1.53,1.39,advance);

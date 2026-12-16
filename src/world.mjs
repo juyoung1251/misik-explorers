@@ -37,9 +37,15 @@ function explorerGesture(pose,hostile,amount) {
     const block=smooth(.043,hit*.58,age)*(1-smooth(hit+.06,hit+.59,age));
     return {cover:Math.max(block*.89,flinch),impact:flinch,returning:recover*.68};
   }
+  if(element==="water"&&pose.otterWater){
+    const {cup,push,brace}=pose.otterWater;
+    const release=smooth(.184,.273,age)*(1-smooth(.395,.603,age));
+    return {cue:cup*.94,send:Math.max(push,release*.89),point:release,commit:push*.84,element,
+      returning:Math.max(recover*.81,brace*.64)};
+  }
   const prepare=charge*(element==="double"?.51:1);
   const send=element==="heal"?smooth(.19,.42,age)*(1-smooth(.54,.94,age)):Math.min(1,strike*1.23);
-  return {cue:prepare,send,element,first:firstCut,second:secondCut,returning:recover};
+  return {cue:prepare,send,commit:element==="heal"?0:send*.42,element,first:firstCut,second:secondCut,returning:recover};
 }
 const guardianScenes={
   forge:{distance:7.76,rise:2.71,aim:1.40,lens:36.5,size:1.75,center:.76,ward:1.97,light:"#ffae68"},
@@ -774,13 +780,14 @@ export function createScene(canvas, worldData) {
       const gesture=frame.still||reveal||recruitPose>.1||accepted?null:
         startled?{cover:startled*.64,impact:startled*.22}:
         openingInDew?{cue:openingInDew.eyes*.51,send:openingInDew.touch*.53}:explorerGesture(pose,hostile,frame.fx?.amount);
-      const lookingAtWild=(hostile&&pose.flinch<.31&&!defeat)||(gesture?.send??0)>.32||recruitPose>.1||accepted||
+      const commandTarget=Math.max(gesture?.send??0,gesture?.point??0);
+      const lookingAtWild=(hostile&&pose.flinch<.31&&!defeat)||commandTarget>.26||recruitPose>.1||accepted||
         (forest&&f.phase==="question"&&!pose.live)||Boolean(arrival||openingInDew);
       const glanceX=lookingAtWild?movedB:blend(movedA,hx+.55,curtain);
       const glanceZ=lookingAtWild?arcB:blend(arcA,hz+4.30,curtain);
       const watchHeight=arrival?arrival.height+.99:1.31+(openingInDew?.lift??0)*.89;
       const lookUp=lookingAtWild?footB+(accepted?.87:watchHeight):footA+blend(.97,.50,tending)+curtain*.65;
-      const sceneTurn=blend(forest||theater?-.96:-1.11,defeat?Math.atan2(hx-movedA,hz-arcA):-2.16-curtain*.49,approach);
+      const sceneTurn=blend((forest||theater?-.96:-1.11)-commandTarget*.08,defeat?Math.atan2(hx-movedA,hz-arcA):-2.16-curtain*.49,approach);
       const offerTurn=Math.atan2(hx-movedB,hz-arcB);
       hero.update({x:hx,y:arena?.037:observatory?feet:fieldHeight(hx,hz),z:hz,
         turn:blendTurn(blendTurn(arrivalRoots?.hero.turn??sceneTurn,sceneTurn,settle),offerTurn,Math.max(recruitPose,trust,meetSnack)*.86),
