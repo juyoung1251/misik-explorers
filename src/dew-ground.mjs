@@ -1,6 +1,7 @@
 import * as T from "three";
 import { PI, TAU, clamp, seeded, smooth } from "./visual.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
+import { dewBattleBounce } from "./dew-portrait.mjs";
 
 const spreadDirection=new T.Vector2(.78,.62).normalize();
 const emptyContact=()=>new T.Vector4(0,0,1,1);
@@ -114,7 +115,7 @@ function clearingSurface(root,terrain,uniforms){
         roughnessFactor=mix(roughnessFactor,.32,soaked);
       `);
   };
-  const floor=new T.Mesh(geometry,dappledMaterial(paint,"groundPoint"));
+  const floor=new T.Mesh(geometry,dewBattleBounce(dappledMaterial(paint,"groundPoint")));
   floor.receiveShadow=true;
   floor.userData={geometry:true,material:true,groundContact:true};
   root.add(floor);

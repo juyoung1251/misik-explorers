@@ -9,6 +9,7 @@ import { elderMantle } from "./elder-mantle.mjs";
 import { pebbleShell } from "./pebble-shell.mjs";
 import { acornCap } from "./acorn-cap.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
+import { dewPortraitMaterial } from "./dew-portrait.mjs";
 import { wetWoodlandCoat } from "./dew-impact.mjs";
 import { emberVolume } from "./ember-volume.mjs";
 import textileAtlas from "../assets/character-materials.webp";
@@ -241,6 +242,7 @@ function paint(kind,color,vertexColors=false) {
     };
   }
   dappledMaterial(material);
+  dewPortraitMaterial(material,kind);
   if(otter||mantle||kind==="gill-beard"||kind==="cap-skin")wetWoodlandCoat(material);
   surfaces.set(key,material);return material;
 }
@@ -1124,11 +1126,12 @@ function otterEye(head,side) {
       float skyLight=(1.-smoothstep(.023,.088,length((eye-vec2(.300,-.145)-otterLook.yz*.52)*vec2(1.,.88))));
       float reflectedPond=pow(max(0.,.5+.5*cos(eye.x*13.4)),4.)*(1.-smoothstep(.018,.077,abs(eye.y+.39+.043*cos(eye.x*6.))));
       outgoingLight+=(vec3(.96,1.03,1.06)*windowLight+vec3(.17,.34,.47)*skyLight+vec3(.14,.21,.23)*reflectedPond)
-        *smoothstep(.12,.63,open)*smoothstep(.012,.080,lid);
+        *smoothstep(.12,.63,open)*smoothstep(.012,.080,lid)*(1.-woodlandPortrait.x*.41);
       #include <opaque_fragment>
     `);
   };
   dappledMaterial(material);
+  dewPortraitMaterial(material,"eye","open");
   const mesh=new T.Mesh(facePatch("otter-eye",otterFace,side,[.712,.291,.054,.083,.023]),material);
   mesh.userData.material=true;mesh.receiveShadow=true;
   head.add(mesh);
@@ -1434,11 +1437,12 @@ function elderEye(head,side){
       vec2 window=eye-vec2(-.20,.28)-elderLids.yz*.63;
       float lightA=1.-smoothstep(.095,.208,length(window*vec2(.88,1.13)));
       float lightB=1.-smoothstep(.022,.081,length(eye-vec2(.31,-.24)-elderLids.yz*.34));
-      outgoingLight+=(vec3(1.04,.92,.66)*lightA+vec3(.23,.42,.61)*lightB)*smoothstep(.12,.58,aperture)*smoothstep(.01,.10,lid);
+      outgoingLight+=(vec3(1.04,.92,.66)*lightA+vec3(.23,.42,.61)*lightB)*smoothstep(.12,.58,aperture)*smoothstep(.01,.10,lid)*(1.-woodlandPortrait.x*.43);
       #include <opaque_fragment>
     `);
   };
   dappledMaterial(material);
+  dewPortraitMaterial(material,"eye","aperture");
   const surface=new T.Mesh(facePatch("elder-eye",elderFace,side,[.603,.280,.045,.095,.023],elderSkinShape),material);
   surface.receiveShadow=true;surface.userData.material=true;
   head.add(surface);

@@ -10,6 +10,7 @@ import { encounterVisuals } from "./encounter-visuals.mjs";
 import { moonArena } from "./moon-arena.mjs";
 import { sceneFinish } from "./scene-finish.mjs";
 import { dewLightFrame } from "./dew-light.mjs";
+import { dewPortraitFrame,dewPortraitReport } from "./dew-portrait.mjs";
 import { dewCameraBeat, dewChallenge, dewPerformance } from "./dew-duel-motion.mjs";
 import { woodlandRunoff } from "./dew-impact.mjs";
 import { dewImpactLitter } from "./dew-impact-litter.mjs";
@@ -697,8 +698,8 @@ export function createScene(canvas, worldData) {
     const castleStage=f.castle?Math.min(2,Math.floor(frame.castleSeals/2)):0;
     const stance=f.castle?materialForStance(frame.castleSeals):null;
     const ground=arena?0:observatory?COURT_FLOOR:Math.max(.11,fieldHeight(x-2,z+.84),fieldHeight(x+2.66,z-1.27));
-    const ax=x-(observatory?2.43:forest?1.60:2.15),az=z+(observatory?.93:forest?.76:.78);
-    const bx=x+(observatory?2.81:forest?2.93:2.65),bz=z-(observatory?1.06:forest?1.19:1.37);
+    const ax=x-(observatory?2.43:forest?1.68:2.15),az=z+(observatory?.93:forest?.89:.78);
+    const bx=x+(observatory?2.81:forest?3.06:2.65),bz=z-(observatory?1.06:forest?1.45:1.37);
     const feet=ground+(observatory?.056:.136);
     const length=Math.hypot(bx-ax,bz-az);
     const xAxis=(bx-ax)/length,zAxis=(bz-az)/length;
@@ -725,8 +726,8 @@ export function createScene(canvas, worldData) {
     const footA=blend(feet,actorSurface(movedA,arcA)+.024,groundMix);
     const footB=blend(feet,actorSurface(movedB,arcB)+.024,groundMix);
     const trailFight=!f.guardian&&!arena;
-    const friendlyScale=blend(.78,forest?1.44:theater?1.46:observatory?1.42:trailFight?1.37:1.25,settle);
-    const enemyScale=blend(.84,theater?.size??(observatory?1.59:forest?1.59:f.castle?1.50:f.guardian?1.40:trailFight?1.43:1.25),wildSettle);
+    const friendlyScale=blend(.78,forest?1.34:theater?1.46:observatory?1.42:trailFight?1.37:1.25,settle);
+    const enemyScale=blend(.84,theater?.size??(observatory?1.59:forest?1.47:f.castle?1.50:f.guardian?1.40:trailFight?1.43:1.25),wildSettle);
     const animation={time:frame.time,dt:frame.dt,still:frame.still};
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element,age:pose.age,
       firstCut:pose.firstCut,secondCut:pose.secondCut,landing:pose.landing,otterWater:pose.otterWater,emberForm:ember,
@@ -782,8 +783,8 @@ export function createScene(canvas, worldData) {
     });
     hero.root.visible=true;
     {
-      const homeX=x-(arena?3.86:observatory?4.32:forest?3.34:theater?3.42:4.05);
-      const homeZ=z+(arena?1.73:observatory?2.55:forest?1.39:theater?2.16:1.68);
+      const homeX=x-(arena?3.86:observatory?4.32:forest?3.31:theater?3.42:4.05);
+      const homeZ=z+(arena?1.73:observatory?2.55:forest?1.79:theater?2.16:1.68);
       const approach=(frame.still?0:reveal)*(defeat?.94:.76);
       const meet=Math.max(approach,trust*.91);
       const greetX=accepted?blend(movedA-.85,movedA-.79,trust):movedA-.85;
@@ -819,10 +820,10 @@ export function createScene(canvas, worldData) {
     const highlight=hostile?pose.contact:pose.charge*.66+pose.strike*.44;
     portraitKey.position.set(movedA+(forest?-1.39:.65),footA+(forest?2.79:2.25),arcA+(forest?2.66:2.84));
     portraitKey.color.set(forest?"#ffdeb2":"#ffe0bb");
-    portraitKey.intensity=grade*((forest?11.5:5.3)+reveal*7.4+highlight*6);
+    portraitKey.intensity=grade*((forest?8.2:5.3)+reveal*7.4+highlight*6);
     portraitRim.position.set(movedA+(forest?1.27:.34),footA+(forest?2.54:1.74),arcA-(forest?2.44:1.95));
     portraitRim.color.set(forest?"#b4deef":"#91d6f4");
-    portraitRim.intensity=grade*(5.9+(forest?8.1:0)+reveal*6.3+highlight*3.8);
+    portraitRim.intensity=grade*(5.9+(forest?5.5:0)+reveal*6.3+highlight*3.8);
     for(let i=0;i<duelTokens.length;i++) {
       const a=i*TAU/6+.50;
       const activated=i<f.seal;
@@ -844,9 +845,9 @@ export function createScene(canvas, worldData) {
       hue.color.set(stance.ink);
       hue.intensity=25+f.seal*3+pose.contact*15;
     } else if(forest) {
-      hue.position.set(x-2.62,footA+4.03,z-.45);
-      hue.color.set("#ffd99c");
-      hue.intensity=39;
+      hue.position.set(x-2.97,footA+4.21,z-1.34);
+      hue.color.set("#ffdfa7");
+      hue.intensity=31;
     } else if(theater) {
       hue.position.set(bx-.58,footB+(forge?2.65:2.1),bz-.49);
       hue.color.set(theater.light);
@@ -915,11 +916,11 @@ export function createScene(canvas, worldData) {
       const low=Math.abs(preparation)*.23+Math.abs(impact)*.16;
       const wide=isDuel.opening?.camera??0;
       const groundView=isDuel.pebble?(portrait?.14:.26):isDuel.acorn?(portrait?.07:.13):0;
-      desired.set((portrait?-1.81:-2.61)+wobble+(preparation*.48+impact*.57-wide*.98)*lens,
-        (portrait?4.07:2.64)+(wide*.55-low)*lens-groundView,
+      desired.set((portrait?-1.81:-2.76)+wobble+(preparation*.48+impact*.57-wide*.98)*lens,
+        (portrait?4.07:2.48)+(wide*.55-low)*lens-groundView,
         DEW_ENCOUNTER_Z+(portrait?9.94:7.67)-Math.abs(preparation)*.56*lens+(impact*.16+wide*.91)*lens);
       focus.set((portrait?.02:.115)+wobble+(-preparation*.63+impact*.86+wide*.43)*lens,
-        (portrait?1.55:1.51)+(-preparation*.24+impact*.145+wide*.28)*lens-groundView*.79,DEW_ENCOUNTER_Z-.79);
+        (portrait?1.55:1.44)+(-preparation*.24+impact*.145+wide*.28)*lens-groundView*.79,DEW_ENCOUNTER_Z-.79);
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;
@@ -1196,6 +1197,7 @@ export function createScene(canvas, worldData) {
     environment.forgeCourt?.react(duel?.pose,frame.still);
     villageRest?.draw(frame,quality,fieldHeight);
     dewLightFrame(forest,clock,quality);
+    dewPortraitFrame({duel,quality,scale:scaleFactor,still:frame.still,time:clock,pond:field.pond,amount:frame.fx?.amount});
     finish.draw(scene,camera,quality,scaleFactor,forest,lens,clock,sunlight.shadow);
     paintedEncounter=frame.battle?.enemy??"";
   }
@@ -1210,7 +1212,7 @@ export function createScene(canvas, worldData) {
       village:field.id==="village"?environment?.report:null,villageCare:villageRest?.report,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,woodlandRunoff:runoff.report,sporeGust:spectacle.sporeGust,
-      dewPerformance:actingInDew,dewImpactLitter:dewLitter.report,waveOtter:fightActors[0]?.waveOtter,
+      dewPerformance:actingInDew,dewPortrait:dewPortraitReport(),dewImpactLitter:dewLitter.report,waveOtter:fightActors[0]?.waveOtter,
       dewOpening:openingInDew,umbrellaElder:fightActors[1]?.umbrellaElder,
       pebbleStance:(fightActors[0]??friend)?.pebbleStance,
       acornStance:(fightActors[0]??friend)?.acornStance,

@@ -2,9 +2,9 @@ import * as T from "three";
 import { TAU, seeded } from "./visual.mjs";
 
 const shafts=[
-  {x:-2.31,y:.04,z:-12.69,radius:1.50,height:9.1,phase:1,weight:.89},
-  {x:.58,y:.08,z:-15.88,radius:1.48,height:10.3,phase:2.1,weight:1.01},
-  {x:4.52,y:.07,z:-11.51,radius:1.58,height:9.67,phase:.48,weight:.77},
+  {x:-2.72,y:.04,z:-13.46,radius:1.28,height:9.6,phase:1,weight:.95},
+  {x:.84,y:.08,z:-16.14,radius:1.22,height:10.7,phase:2.1,weight:1.01},
+  {x:4.74,y:.07,z:-12.37,radius:1.31,height:10.2,phase:.48,weight:.92},
   {x:-7.12,y:.26,z:-21.39,radius:1.76,height:11.3,phase:1.7,weight:.62}
 ];
 

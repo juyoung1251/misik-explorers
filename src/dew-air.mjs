@@ -80,8 +80,11 @@ export const dewAirGLSL=`
     float shafts=0.;
     ${dewShaftsGLSL}
     float mist=groundHaze(origin,direction,distanceToSurface);
-    vec3 air=mix(current,vec3(.14,.27,.36),mist*.57);
-    float exposure=mix(.95,.61,smoothstep(.24,1.08,dot(current,vec3(.21,.71,.08))));
-    return air+vec3(1.0,.83,.59)*shafts*exposure;
+    float distanceFade=smoothstep(5.2,15.4,distanceToSurface);
+    vec3 air=mix(current,vec3(.113,.235,.354),mist*mix(.39,.63,distanceFade));
+    float exposure=mix(.96,.55,smoothstep(.19,1.08,dot(current,vec3(.21,.71,.08))));
+    float shaftsOnSubjects=mix(.62,1.0,distanceFade);
+    vec3 stream=mix(vec3(1.0,.77,.47),vec3(1.0,.88,.70),distanceFade);
+    return air+stream*shafts*exposure*shaftsOnSubjects;
   }
 `;
