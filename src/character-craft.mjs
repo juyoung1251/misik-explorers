@@ -502,7 +502,7 @@ function explorerHand(elbow,side) {
 
 export function tailoredExplorer() {
   const root=new T.Group(),body=joint(root),legs=[],arms=[];
-  contact(root,1.27,.87,.46);
+  const contactShadow=contact(root,1.27,.87,.46);
   model(body,"tailored-coat",coatProfile,[0,0,0],"#ffffff","canvas",{
     around:56,tint:coatDye,deform:(a,y)=>1+(.014+.075*smooth(1.01,.67,y))*Math.sin(a*7+y*3)+.024*Math.cos(a*4-y*13)
   });
@@ -685,7 +685,7 @@ export function tailoredExplorer() {
   const offering=joint(arms[1].hand,0,-.066,-.028);
   let stride=0,phase=0,regard=0,kneel=0,lookYaw=0,lookPitch=0,pouchSway=0,priorTurn;
   let cue=0,send=0,cover=0,returning=0;
-  return {root,handAnchor(out){return offering.getWorldPosition(out);},
+  return {root,contactShadow,handAnchor(out){return offering.getWorldPosition(out);},
     get gesture(){return {cue,send,cover};},
     update({x,y,z,turn,motion=0,run=false,time,dt,still=false,
     command=0,brace=0,ready=false,terrain,onPlant,attention=0,comfort=0,offer=0,target,gesture}) {

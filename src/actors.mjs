@@ -751,7 +751,7 @@ export function creature(key,spec) {
     if(element==="forgeSlam"&&groups.forge)return groups.forge.hammers.map(({tip})=>tip.getWorldPosition(out).toArray());
     return null;
   }
-  return {root,body,update,waterAnchor,attackAnchors};
+  return {root,body,contactShadow:shadow,update,waterAnchor,attackAnchors};
 }
 
 export function vanish(actor) {

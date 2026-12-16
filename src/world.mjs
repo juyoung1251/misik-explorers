@@ -943,7 +943,10 @@ export function createScene(canvas, worldData) {
       if(environment.pond&&!frame.still&&hit!==pondImpact&&duel.pose.element==="water"&&hit?.amount>0
         &&(frame.time-hit.time)*1000>=hit.delay){
         pondImpact=hit;
-        environment.pond.contact(waterEnd??(hostile?A:B),hit.time+hit.delay/1000,Math.min(1.2,.56+hit.amount*.017));
+        const target=waterEnd??(hostile?A:B),source=waterStart??(hostile?B:A);
+        const impactTime=hit.time+hit.delay/1000,force=Math.min(1.2,.56+hit.amount*.017);
+        environment.pond.contact(target,impactTime,force);
+        environment.floor?.soak(target,source,impactTime,force);
       }
       if(environment.gorge&&!frame.still&&hit!==pondImpact&&duel.pose.element==="springStep"&&hit?.amount>0
         &&duel.pose.age>=SPRING_PLANT){
@@ -979,6 +982,11 @@ export function createScene(canvas, worldData) {
     sunlight.target.position.set(x,0,z-3.5);
     if(quality==="auto"&&drawIndex%2===0)gl.shadowMap.needsUpdate=true;
     const forest=field.id==="forest",clock=frame.still?0:frame.time;
+    const floor=environment.floor;
+    hero.contactShadow.visible=!floor;
+    if(friend)friend.contactShadow.visible=!floor;
+    for(const battler of fightActors)battler.contactShadow.visible=!floor;
+    floor?.update(frame.time,frame.still,hero,duel?fightActors[0]:friend,duel?fightActors[1]:null,duel);
     dewLightFrame(forest,clock,quality);
     finish.draw(scene,camera,quality,scaleFactor,forest,lens,clock,sunlight.shadow);
     paintedEncounter=frame.battle?.enemy??"";
@@ -991,6 +999,7 @@ export function createScene(canvas, worldData) {
       woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,sporeGust:spectacle.sporeGust,leafCuts:spectacle.leafCuts,
-      springStep:spectacle.springStep,gorge:environment?.gorge?.report,market:environment?.market,frameTime:avgInterval};}
+      springStep:spectacle.springStep,forestGround:environment?.floor?.report,gorge:environment?.gorge?.report,
+      market:environment?.market,frameTime:avgInterval};}
   };
 }

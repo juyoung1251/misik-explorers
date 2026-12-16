@@ -31,7 +31,7 @@ function capMotion(r,a){
   const curl=smooth(.28,1,r);
   const front=.59+.41*Math.cos(a);
   const side=Math.sin(a);
-  const swell=curl*(.38+front*.62),ripple=curl*(.32+.68*Math.sin(a*1.2+.43)**2);
+  const swell=curl*(.38+front*.62),ripple=curl*(.32+.68*Math.sin(a+.43)**2);
   return [
     [.040*side*swell,.192*swell+.022*curl*Math.sin(a*7),-.036*Math.cos(a)*swell],
     [.046*side*ripple,-.156*ripple+.086*side*curl,.039*Math.cos(a)*ripple]
