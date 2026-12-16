@@ -1,6 +1,6 @@
 import * as T from "three";
 import { PI, blend, clamp, put, joint, tube, contact, smooth } from "./visual.mjs";
-import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn } from "./character-craft.mjs";
+import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn, sculptSprig, sculptSpore } from "./character-craft.mjs";
 import { forgeGuardian, marketGuardian, hornGuardian, gardenGuardian } from "./guardian-craft.mjs";
 import { moonRegent } from "./moon-regent.mjs";
 
@@ -348,6 +348,8 @@ export function creature(key,spec) {
   else if(key==="current") sculptOtter(body,groups);
   else if(["pebble","gPier","gJangyard"].includes(key)) sculptPebble(body,groups,key);
   else if(key==="acorn") sculptAcorn(body,groups);
+  else if(key==="sprig") sculptSprig(body,groups);
+  else if(key==="spore") sculptSpore(body,groups);
   else if(key==="gForge") forgeGuardian(body,groups);
   else if(key==="gMarket") marketGuardian(body,groups);
   else if(["gValley","gRidge"].includes(key)) hornGuardian(body,spec,groups,key==="gRidge");
@@ -368,7 +370,8 @@ export function creature(key,spec) {
   let gait=0,guardPose=0,regard=0;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
-    firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint}) {
+    firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,
+    entranceCrouch=0,entranceBounce=0,entranceLand=0}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -451,6 +454,23 @@ export function creature(key,spec) {
         side*(twist*.48+guardPose*.25),side*(.33+strike*(i?.56:.32)+applause*.62+hurt*.26-charge*.19-guardPose*.32));
     }
     if(groups.crown)groups.crown.rotation.x=strike*.051-hurt*.084+recover*.042-flinch*.19+counterweight*.12+(still?0:breathing*.72);
+    if(key==="sprig"){
+      const gather=Math.max(entranceCrouch,charge*.54),bounce=Math.max(entranceBounce,strike*.73);
+      body.scale.y-=gather*.22+entranceLand*.13;
+      body.scale.z+=gather*.17+bounce*.13;
+      body.position.y-=gather*.063+entranceLand*.033;
+      body.rotation.x+=gather*.20-bounce*.14+entranceLand*.22;
+      for(const ear of groups.ears)ear.rotation.x-=gather*.39+bounce*.49-entranceLand*.38;
+      for(const leg of groups.legs)leg.rotation.x-=bounce*.47;
+    }
+    if(key==="spore"){
+      const dip=Math.max(entranceCrouch,charge*.56),rise=Math.max(entranceBounce,strike*.71);
+      body.scale.y+=rise*.19-dip*.27-entranceLand*.13;
+      body.scale.x+=dip*.16-rise*.06;
+      groups.crown.rotation.x+=dip*.23-rise*.25;
+      groups.crown.rotation.z=rise*.25-entranceLand*.13+(still?0:Math.sin(time*3)*.037);
+      groups.crown.scale.set(1+dip*.10,1+rise*.115-dip*.09,1);
+    }
     if(groups.elder) {
       const {beard,leaves}=groups.elder;
       const puff=element==="sporeGust"?strike:0;

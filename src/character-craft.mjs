@@ -1004,6 +1004,119 @@ export function sculptPebble(body,groups,variant="pebble") {
 }
 
 const acornAmber=new T.Color("#e9a958"),acornRed=new T.Color("#9d4835"),acornCream=new T.Color("#f5d495");
+
+const sprigShade=new T.Color("#375c46"),sprigMoss=new T.Color("#86a463"),sprigCream=new T.Color("#e4d9a4");
+function sprigTint(out,a,y) {
+  const light=.5+.5*Math.sin(a*3+y*8);
+  const chest=smooth(.50,.95,Math.cos(a));
+  out.copy(sprigShade).lerp(sprigMoss,.45+light*.34).lerp(sprigCream,chest*.90);
+}
+
+export function sculptSprig(body,groups) {
+  const moss="#78995a",fern="#4f754b",ivory="#e5d9ae",bark="#50423b";
+  model(body,"sprig-pear",[[.07,.035,.030],[.15,.283,.271,0,.085],[.31,.371,.299,0,.092],
+    [.50,.334,.274,0,.076],[.67,.268,.233,0,.012],[.83,.201,.183,0,-.083],[.88,.035,.030,0,-.096]],
+    [0,0,0],"#fff","fur",{tint:sprigTint});
+  const head=groups.head;
+  head.position.set(0,.72,-.15);
+  model(head,"sprig-face",[[-.06,.024,.026,0,-.105],[.025,.237,.203,0,-.068],[.16,.315,.283,0,-.041],
+    [.32,.316,.263],[.43,.218,.209,0,.041],[.482,.042,.048,0,.055]],
+    [0,0,0],"#fff","fur",{tint:sprigTint});
+  const expression=groups.expression={eyes:[],brows:[]};
+  for(const side of [-1,1]){
+    const ear=joint(head,side*.162,.375,.092);groups.ears.push(ear);
+    const blade=joint(ear);
+    blade.rotation.set(-.18,side*-.19,side*-.26);
+    blade.scale.setScalar(side>0?.89:1);
+    model(blade,"sprig-living-ear",[[0,.04,.032],[.11,.108,.041],[.30,.152,.051,0,.028],
+      [.49,.122,.044,0,.064],[.65,.067,.031,0,.089],[.785,.005,.006,0,.131]],
+      [0,0,0],moss,"clay",{around:26,deform:(a,y)=>1+.047*Math.cos(a*3+y*12)});
+    model(blade,"sprig-ear-lining",[[.067,.016,.008],[.16,.079,.017],[.32,.117,.020,0,.026],
+      [.49,.086,.017,0,.058],[.61,.038,.011,0,.093],[.68,.004,.004,0,.105]],
+      [0,0,-.040],"#cbd496","clay",{around:22});
+    stitch(blade,[[0,.121,-.065],[0,.29,-.041],[.011,.44,-.012],[.007,.612,.039]],.008,fern,"clay");
+    for(const [i,y] of [.24,.36,.47].entries()){
+      const z=[-.051,-.036,-.010][i];
+      stitch(blade,[[-.083,y+.065,z+.035],[.010,y,z],[.083,y+.07,z+.031]],.006,moss,"clay");
+    }
+    swell(blade,[side*.052,.46,.014],[.056,.072,.038],"#bbebd4","glaze");
+    expression.eyes.push(eye(head,side*.173,.235,-.267,.338,"#9b6834",{turn:side*-.25}));
+    expression.brows.push(stitch(head,[[side*.115,.360,-.265],[side*.172,.376,-.251],
+      [side*.228,.353,-.209]],.016,fern,"fur"));
+    swell(head,[side*.097,.101,-.281],[.222,.141,.118],ivory,"fur");
+    for(let i=0;i<3;i++){
+      swell(head,[side*(.165+i*.023),.141+(i%2)*.021,-.311+i*.013],[.018,.016,.015],"#a78357","clay");
+    }
+    const leg=joint(body,side*.245,.23,.108);groups.legs.push(leg);
+    swell(leg,[side*.024,.054,.035],[.390,.407,.440],moss,"fur");
+    swell(leg,[side*.033,-.141,-.119],[.281,.132,.499],ivory,"fur");
+    const arm=joint(body,side*.161,.521,-.170);groups.arms.push(arm);
+    swell(arm,[0,-.174,-.031],[.143,.345,.166],fern,"fur");
+    swell(arm,[0,-.292,-.068],[.169,.164,.194],ivory,"fur");
+  }
+  swell(head,[0,.124,-.351],[.079,.053,.044],bark,"glaze");
+  const mouth=joint(head,0,.049,-.325);
+  swell(mouth,[0,-.012,-.015],[.115,.083,.044],bark,"clay");
+  expression.mouth=mouth;
+  groups.tail.position.set(0,.365,.37);
+  swell(groups.tail,[0,.024,.092],[.283,.273,.245],ivory,"fur");
+  const braid=joint(head,0,.407,-.069);
+  braid.rotation.z=-.48;
+  model(braid,"sprig-forelock",[[0,.042,.061],[.078,.073,.063],[.164,.055,.035,.021],
+    [.236,.004,.006,.052]],[0,0,0],fern,"fur",{around:21});
+}
+
+const sporeBurgundy=new T.Color("#68384c"),sporeRose=new T.Color("#b35e6c"),sporeEdge=new T.Color("#e59b80");
+function berryCapTint(out,a,y) {
+  const grain=.5+.5*Math.sin(a*15+.6*Math.sin(a*29)+y*25);
+  const warm=.5+.5*Math.cos(a*3-.7+y*14);
+  out.copy(sporeBurgundy).lerp(sporeRose,.32+warm*.37+smooth(.13,.53,y)*.21)
+    .lerp(sporeEdge,(1-smooth(.061,.16,y))*(.39+grain*.21)+grain*warm*.12);
+}
+
+export function sculptSpore(body,groups) {
+  const reed="#997257",cream="#ead3a3",trim="#c1a577",velvet="#854356";
+  model(body,"spore-stem",[ [.05,.039,.058],[.084,.236,.197],[.23,.345,.291],[.42,.360,.322],
+    [.57,.286,.259,0,-.031],[.72,.239,.221],[.88,.202,.176] ],
+    [0,0,0],cream,"clay",{deform:(a,y)=>1+.052*Math.sin(a*12+y*9)});
+  const head=groups.head;
+  head.position.set(0,.08,-.031);
+  const cap=groups.crown=joint(head,.02,.68,.009);
+  const scallop=(a,y)=>1+(.047*Math.sin(a*7-y*8)+.026*Math.cos(a*3+.8))*(1-smooth(.17,.51,y));
+  model(cap,"spore-cap",[[.013,.140,.117],[.023,.428,.344],[.041,.595,.457],
+    [.094,.654,.503],[.171,.612,.493],[.287,.535,.433,.015,.019],[.394,.421,.350,.042,.028],
+    [.478,.262,.244,.065,.04],[.503,.039,.057,.087,.074]],
+    [0,0,0],"#fff","cap",{tint:berryCapTint,deform:scallop,around:80});
+  model(cap,"spore-fan",[[-.058,.06,.06],[-.057,.267,.213],[-.049,.434,.34],
+    [-.018,.545,.426],[.055,.624,.476]],
+    [0,0,0],trim,"clay",{deform:scallop,around:56});
+  for(let i=0;i<28;i++){
+    const a=i/28*TAU, s=Math.sin(a),c=Math.cos(a);
+    stitch(cap,[[s*.221,-.068,-c*.171],[s*.337,-.064,-c*.269],[s*.47,-.042,-c*.376],
+      [s*.551,.009,-c*.416]],.012,i%3===0?reed:cream,"clay");
+  }
+  for(const [i,[x,y,z,r]] of [[-.38,.246,-.287,.075],[-.29,.359,-.212,.052],[-.097,.289,-.428,.064],
+    [.215,.253,-.382,.097],[.428,.251,-.258,.062],[.348,.400,-.167,.051],[.071,.482,-.096,.071],
+    [.152,.457,.202,.091],[-.318,.313,.298,.071],[.441,.253,.286,.078],[-.515,.181,.203,.059]].entries()){
+    const mark=swell(cap,[x,y,z],[r*1.43,.026+r*.15,r*1.16],i%3===0?trim:"#f1cda4","cap");
+    mark.rotation.set(-z*3.7,0,-x*2.8);
+  }
+  const expression=groups.expression={eyes:[],brows:[]};
+  for(const side of [-1,1]){
+    expression.eyes.push(eye(head,side*.144,.451,-.281,.294,"#8d5353",{turn:side*-.21}));
+    expression.brows.push(stitch(head,[[side*.09,.550,-.271],[side*.146,.566,-.259],
+      [side*.195,.544,-.235]],.017,reed,"clay"));
+    swell(head,[side*.21,.351,-.253],[.148,.084,.051],"#d79f82","cap");
+    const leg=joint(body,side*.206,.159,0);groups.legs.push(leg);
+    swell(leg,[side*.023,-.078,-.105],[.253,.161,.326],reed,"clay");
+    const arm=joint(body,side*.303,.393,.023);groups.arms.push(arm);
+    swell(arm,[side*.021,-.099,-.028],[.206,.287,.160],cream,"clay");
+    swell(arm,[side*.018,-.182,-.029],[.146,.128,.129],trim,"clay");
+  }
+  const mouth=joint(head,0,.319,-.296);
+  swell(mouth,[0,-.008,-.002],[.134,.099,.033],velvet,"clay");
+  expression.mouth=mouth;
+}
 function seedTint(out,angle,y) {
   const face=smooth(.31,.98,Math.cos(angle));
   out.copy(acornRed).lerp(acornAmber,smooth(.2,.87,y)+face*.16).lerp(acornCream,face*.29);

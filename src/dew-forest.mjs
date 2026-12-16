@@ -468,7 +468,7 @@ function undergrowth(root,field) {
   blades.receiveShadow=true;blades.userData={geometry:true,material:true};root.add(blades);
 }
 
-function patches(root,field,{stone,moss},rand,leaves) {
+function patches(root,field,{stone,moss},rand,leaves,duelCover) {
   const {add,flush}=batches(root);
   const grass=[];
   for(let i=0;i<2840;i++) {
@@ -507,6 +507,8 @@ function patches(root,field,{stone,moss},rand,leaves) {
     [7.98,-22.21,1.72,1.63,1.98],[9.18,-19.61,1.33,1.53,1.71],[2.99,-22.23,1.26,.98,1.57]]) {
     const y=forestHeight(field,x,z)+h*.27;
     stoneRows.push([x,y,z,w,h,d,rand()*TAU,.19,.18,"#879389"]);
+    const radius=Math.max(w,d)*.69;
+    duelCover.push([x,y-h*.31,z,radius,radius,h*.99]);
   }
   const rock=new T.IcosahedronGeometry(.70,3);
   const rockPos=rock.attributes.position,rockColors=[];
@@ -581,7 +583,7 @@ function patches(root,field,{stone,moss},rand,leaves) {
   undergrowth(root,field);
 }
 
-function thickets(root,field,leaves) {
+function thickets(root,field,leaves,duelCover) {
   const rand=seeded(21409),lumps=[];
   const sites=[[-8.4,-11.3],[-6.92,-13.1],[-5.84,-16.68],[-4.52,-17.38],[-3.29,-18.71],[-8.5,-19.5],
     [-7.62,-23.8],[-2.38,-23.10],[-.6,-21.38],[1.73,-20.9],[4.50,-20.4],[5.51,-19.70],
@@ -589,6 +591,7 @@ function thickets(root,field,leaves) {
   const shades=["#304536","#3f5834","#526c3e","#647943","#5f744f","#3f6447"];
   for(const [x,z] of sites) {
     const size=.64+rand()*.60;
+    const start=lumps.length;
     for(let i=0;i<13;i++) {
       const a=i*2.399,r=Math.sqrt(rand())*size*1.48;
       const px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r,py=forestHeight(field,px,pz);
@@ -600,6 +603,16 @@ function thickets(root,field,leaves) {
         leaves.push([px+Math.cos(theta)*spread,py+h*(.58+rand()*.54),pz+Math.sin(theta)*spread,
           leaf,leaf,leaf*1.53,theta,rand()*.98-.39,(rand()-.50)*.89,shades[(j+i)%shades.length]]);
       }
+    }
+    const cluster=lumps.slice(start);
+    if(cluster.length){
+      const left=Math.min(...cluster.map(([x,,,w])=>x-w*.72));
+      const right=Math.max(...cluster.map(([x,,,w])=>x+w*.72));
+      const back=Math.min(...cluster.map(([, ,z,,,d])=>z-d*.78));
+      const front=Math.max(...cluster.map(([, ,z,,,d])=>z+d*.78));
+      const bottom=Math.min(...cluster.map(([,y,,,h])=>y-h*.47));
+      const top=Math.max(...cluster.map(([,y,,,h])=>y+h*.83));
+      duelCover.push([(left+right)*.5,bottom,(back+front)*.5,(right-left)*.5,(front-back)*.5,top-bottom]);
     }
     for(let i=0;i<3;i++){
       const px=x+(rand()-.5)*1.46,pz=z+(rand()-.5)*1.46;
@@ -658,13 +671,13 @@ function oldArch(root,field,{stone,moss},obstacles,leaves) {
 }
 
 export function buildDewForest(root,field) {
-  const rand=seeded(145330),obstacles=[],leaves=[];
+  const rand=seeded(145330),obstacles=[],duelCover=[],leaves=[];
   const textures=forestTextures();
   makeGround(root,field,textures);
   const crowns=["#3a583e","#4a6646","#658350","#849653","#a5a356","#738452","#34594d"];
   trees(root,field,textures,rand,obstacles,leaves,crowns);
-  patches(root,field,textures,rand,leaves);
-  thickets(root,field,leaves);
+  patches(root,field,textures,rand,leaves,duelCover);
+  thickets(root,field,leaves,duelCover);
   oldArch(root,field,textures,obstacles,leaves);
   const foliage=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.81});
   foliage.onBeforeCompile=shader=>{
@@ -680,7 +693,7 @@ export function buildDewForest(root,field) {
   instances(root,leafGeometry(),dappledMaterial(foliage),leaves);
   const pond=dewPond(root,field.pond,(x,z)=>forestHeight(field,x,z));
   return {
-    waterClocks:[pond.time],obstacles,landmarks:[],pond,
+    waterClocks:[pond.time],obstacles,duelObstacles:[...obstacles,...duelCover],landmarks:[],pond,
     get hasWoodlandAtlas(){return textures.ready;},
     update(quality,scale,frame) {pond.update(quality,scale,frame);},
     dispose() {pond.dispose();}

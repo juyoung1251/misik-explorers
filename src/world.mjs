@@ -489,7 +489,8 @@ export function createScene(canvas, worldData) {
   function forestDuelSite(origin) {
     const eye=vector();
     const {pond}=field;
-    const stagePoints=[[-2.15,.78,1.0],[2.65,-1.37,.89],[-4.05,1.68,1.43],[.13,-.21,1.01]];
+    const obstacles=environment.duelObstacles??environment.obstacles;
+    const stagePoints=[[-2.15,.78,.65],[2.65,-1.37,.53],[-4.05,1.68,1.43],[.13,-.21,1.01]];
     const samples=stagePoints.map(()=>vector());
     let choice=origin,best=-Infinity;
     for(const [dx,dz] of [[0,0],[-2.1,0],[2.1,0],[0,-2.1],[0,2.1],[-2.8,-2.0],[-2.8,2.0],[2.8,-2.0],[2.8,2.0],
@@ -499,19 +500,19 @@ export function createScene(canvas, worldData) {
       for(const [i,[px,pz,head]] of stagePoints.entries()){
         const rx=x+px,rz=z+pz,y=fieldHeight(rx,rz);
         const shore=Math.hypot((rx-pond.x)/pond.rx,(rz-pond.z)/pond.rz);
-        const tooNear=environment.obstacles.some(([ox,base,oz,sx,sz,h])=>
+        const tooNear=obstacles.some(([ox,base,oz,sx,sz,h])=>
           base<y+head&&base+h>y+.09&&Math.abs(ox-rx)<sx+.37&&Math.abs(oz-rz)<sz+.37);
         score-=(shore<1.12||tooNear?5.6:0)+Math.abs(y-ground)*.42;
         samples[i].set(rx,y+head,rz);
       }
-      if(accessibleView(samples[0],samples[1],.30,.25)<samples[0].distanceTo(samples[1])-.13)score-=4.2;
+      if(accessibleView(samples[0],samples[1],.30,.25,obstacles)<samples[0].distanceTo(samples[1])-.13)score-=4.2;
       for(const yaw of [0,-.22,.31,.58,.91,1.18,1.47]){
         const [ox,oz]=rotateView(-2.08,8.08,yaw);
         eye.set(x+ox,ground+2.67,z+oz);
         const separation=Math.abs(4.80*oz+2.15*ox)/Math.hypot(ox,oz);
         let angleScore=score-Math.abs(yaw)*.28+separation*.72;
         for(const sample of samples){
-          const fraction=accessibleView(sample,eye,.24,.21)/sample.distanceTo(eye);
+          const fraction=accessibleView(sample,eye,.24,.21,obstacles)/sample.distanceTo(eye);
           angleScore+=fraction>.975?2.42:1.66*fraction-1.46;
         }
         if(angleScore>best){best=angleScore;choice={x,z,yaw};}
@@ -592,6 +593,7 @@ export function createScene(canvas, worldData) {
     const recruitPose=invitation?.58:accepted?blend(.80,.22,joinView):flinchAway*.39;
     const sinceArrival=arrivalRoots?frame.time-arrivalAt:1.0;
     const intro=sinceArrival<.84&&!frame.still?sinceArrival:null;
+    const entrance=field.id==="forest"&&intro!==null&&["sprig","spore"].includes(f.enemy)?f.enemy:null;
     const settle=intro===null?1:smooth(.03,.63,intro);
     const reveal=victory?smooth(.17,.99,elapsed):defeat?smooth(.76,1.51,elapsed):0;
     const pulse=(start,end)=>Math.sin(clamp((elapsed-start)/(end-start),0,1)*PI);
@@ -634,6 +636,11 @@ export function createScene(canvas, worldData) {
       blend(defaultTurn,Math.atan2(-xAxis,-zAxis),Math.max(pose.charge*.28,pose.strike*.76)):defaultTurn;
     const enemyTurn=observatory?2.02:forest?2.14:forge?1.99:pier?2.04:market?2.22:valley?2.08:1.95;
     const arrivalHop=intro===null?0:Math.sin(clamp((intro-.07)/.49,0,1)*PI);
+    const arrivalPulse=(start,end)=>Math.sin(clamp((intro-start)/(end-start),0,1)*PI);
+    const entranceCrouch=entrance?arrivalPulse(.005,entrance==="sprig"?.28:.34):0;
+    const entranceBounce=entrance?arrivalPulse(entrance==="sprig"?.19:.245,entrance==="sprig"?.60:.57):0;
+    const entranceLand=entrance?arrivalPulse(.55,.78):0;
+    const wildHop=entrance?entranceBounce*(entrance==="sprig"?.47:.27):arrivalHop*.24;
     const stepTrust=frame.still?0:trust*(1-trust)*2.13;
     const closeTurn=victory?reveal:joined?joinView*.94:0;
     fightActors[0].update({
@@ -647,9 +654,10 @@ export function createScene(canvas, worldData) {
     fightActors[1].update({
       ...animation,x:movedB,y:footB,z:arcB,turn:blendTurn(blendTurn(arrivalRoots?.wild.turn??enemyTurn,enemyTurn,settle),2.97,joinView*.91),
       scale:enemyScale,stage:garden?frame.gardenSeals:castleStage,stanceTint:stance?.ink,
-      motion:Math.max(arrivalHop*.83,stepTrust),alert:Math.max(arrivalHop*.91,flinchAway*.87),
+      motion:Math.max((entrance?entranceBounce:arrivalHop)*.83,stepTrust),alert:Math.max(arrivalHop*.91,flinchAway*.87),
       curiosity:invitation?.48:trust*(1-joinView*.67),relief:joinView,
-      guard:f.guard,yielding:victory?reveal:0,...(hostile?acting:receiving),jump:(hostile?pose.lift:0)+arrivalHop*.24
+      guard:f.guard,yielding:victory?reveal:0,...(hostile?acting:receiving),jump:(hostile?pose.lift:0)+wildHop,
+      entranceCrouch,entranceBounce,entranceLand
     });
     hero.root.visible=!arena;
     if(!arena) {
@@ -730,7 +738,7 @@ export function createScene(canvas, worldData) {
     const breaking=!hostile&&!frame.still&&pose.element==="break"&&pose.age*1000<(frame.fx?.delay??0);
     ward.draw(f.guard||breaking,B,footB,wardRadius,theater?.light??"#dfe99a",frame);
     return {origin:{x,z},wildYaw:duelOrigin.yaw??0,castleStage,stance,pose,hostile,observatory,forest,forge,pier,market,valley,theater,A,B,footA,footB,wardRadius,
-      waterStart,waterEnd,sockets,strikeGround,reveal,defeat,liftFrame,intro,attempt,refused,joined,elapsed,joinView,
+      waterStart,waterEnd,sockets,strikeGround,reveal,defeat,liftFrame,intro,entrance,attempt,refused,joined,elapsed,joinView,
       offer:attempt&&hero.root.visible?hero.handAnchor(offerPoint).toArray():null};
   }
 
@@ -741,10 +749,12 @@ export function createScene(canvas, worldData) {
     const y=fieldHeight(player.x,player.z);
     const angle=frame.cameraYaw;
     const castle=field.id==="castle";
+    const forestWild=field.id==="forest"&&frame.battle&&!frame.battle.guardian;
     const mode=frame.battle?"battle":frame.story?frame.story:frame.intro?"intro":"field";
     const changed=mode!==currentMode;
     currentMode=mode;
-    const desiredFov=isDuel?.forest?(portrait?54:34):isDuel?.observatory?(portrait?53:40):isDuel?.theater?(portrait?53:isDuel.theater.lens):portrait?58:mode==="battle"?43:mode==="field"?55:49;
+    const desiredFov=isDuel?.forest?(portrait?54:34):isDuel?.observatory?(portrait?53:40):
+      isDuel?.theater?(portrait?53:isDuel.theater.lens):forestWild?(portrait?58:36):portrait?58:mode==="battle"?43:mode==="field"?55:49;
     if(Math.abs(camera.fov-desiredFov)>.10) {
       camera.fov=blend(camera.fov,desiredFov,Math.min(1,frame.dt*5));
       camera.updateProjectionMatrix();
@@ -773,10 +783,9 @@ export function createScene(canvas, worldData) {
       const stage=isDuel?.castleStage??0,royal=isDuel?.stance;
       const wobble=frame.still?0:(isDuel?.pose.contact??0)*.087*Math.sin(frame.time*73);
       const ground=castle?0:fieldHeight(x,z);
-      const clearing=field.id==="forest"&&!frame.battle.guardian;
-      const [ox,oz]=rotateView(-(clearing?2.08:2.68)+stage*.39,(clearing?8.08:royal?9.35:9.45)+(portrait?2.9:0),isDuel?.wildYaw??0);
-      desired.set(x+ox+wobble,ground+(clearing?2.67:royal?4.03:3.68)-stage*.15+(portrait?1.04:0),z+oz);
-      focus.set(x+(royal?.24:-.22)+wobble,ground+(clearing?1.14:royal?1.74:1.22),z-.38);
+      const [ox,oz]=rotateView(-(forestWild?2.08:2.68)+stage*.39,(forestWild?8.08:royal?9.35:9.45)+(portrait?2.9:0),isDuel?.wildYaw??0);
+      desired.set(x+ox+wobble,ground+(forestWild?2.67:royal?4.03:3.68)-stage*.15+(portrait?1.04:0),z+oz);
+      focus.set(x+(royal?.24:forestWild?-.44:-.22)+wobble,ground+(forestWild?1.14:royal?1.74:1.22),z-.38);
     } else if(frame.story&&castle) {
       if(frame.story==="welcome") {
         desired.set(-1.52,5.0+(portrait?1.8:0),13.75);
@@ -853,12 +862,12 @@ export function createScene(canvas, worldData) {
     sky.position.copy(view);
   }
 
-  function accessibleView(anchor,from,minHit,padding=0) {
+  function accessibleView(anchor,from,minHit,padding=0,obstacles=environment.obstacles) {
     const length=anchor.distanceTo(from);
     ray.origin.copy(anchor);
     ray.direction.copy(from).sub(anchor).normalize();
     let nearest=length;
-    for(const [x,base,z,dx,dz,h] of environment.obstacles) {
+    for(const [x,base,z,dx,dz,h] of obstacles) {
       cameraBox.min.set(x-dx-padding,base,z-dz-padding);
       cameraBox.max.set(x+dx+padding,base+h,z+dz+padding);
       if(ray.intersectBox(cameraBox,collision)) {
@@ -878,8 +887,10 @@ export function createScene(canvas, worldData) {
   function clipBattle({A,B,footA,footB,defeat},checkRival=false) {
     portraitFriend.set(A[0]+(defeat?.21:0),footA+(defeat?.47:1.04),A[2]+(defeat?.08:0));
     portraitHero.copy(hero.root.position);portraitHero.y+=defeat?1.13:1.40;
-    portraitRival.set(B[0],footB+.83,B[2]);
-    const clearFraction=(point,eye)=>accessibleView(point,eye,.20,.19)/Math.max(.25,point.distanceTo(eye));
+    const forestWild=checkRival&&field.id==="forest";
+    portraitRival.set(B[0],footB+(forestWild?.53:.83),B[2]);
+    const obstacles=forestWild?environment.duelObstacles:environment.obstacles;
+    const clearFraction=(point,eye)=>accessibleView(point,eye,.20,.19,obstacles)/Math.max(.25,point.distanceTo(eye));
     const visibility=eye=>Math.min(clearFraction(focus,eye),clearFraction(portraitFriend,eye),
       hero.root.visible?clearFraction(portraitHero,eye):1,checkRival?clearFraction(portraitRival,eye):1);
     let available=visibility(desired);

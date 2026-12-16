@@ -44,15 +44,20 @@ export function encounterVisuals(scene){
   const rad=new T.InstancedMesh(new T.IcosahedronGeometry(.51,0),
     new T.MeshStandardMaterial({color:"#ffffff",roughness:.97}),count);
   rad.frustumCulled=false;rad.instanceMatrix.setUsage(T.DynamicDrawUsage);stage.add(rad);
+  const blades=new T.InstancedMesh(new T.OctahedronGeometry(.5,0),new T.MeshStandardMaterial({
+    color:"#ffffff",roughness:.67
+  }),count);
+  blades.frustumCulled=false;blades.instanceMatrix.setUsage(T.DynamicDrawUsage);stage.add(blades);
+  const leafGreen=new T.Color("#537e49"),leafGold=new T.Color("#c9d68f"),pollen=new T.Color("#df9b8d");
   const lantern=new T.PointLight("#ffd090",0,4.8,2);
   stage.add(lantern);
   const pose=new T.Object3D(),tint=new T.Color(),begin=new T.Vector3(),to=new T.Vector3(),cross=new T.Vector3(),center=new T.Vector3();
   const random=seeded(152994);
   const pattern=Array.from({length:count},()=>[random(),random(),random()]);
-  let kind="",particles=0;
+  let kind="",species=null,particles=0;
 
   function clear(){
-    kind="";particles=0;seed.visible=grains.visible=rad.visible=false;lantern.intensity=0;
+    kind="";species=null;particles=0;seed.visible=grains.visible=rad.visible=blades.visible=false;lantern.intensity=0;
     for(const thread of threads)thread.visible=false;
   }
 
@@ -82,6 +87,30 @@ export function encounterVisuals(scene){
     }
     publish(rad,shown);
     kind="arrival";particles=shown;
+  }
+
+  function forestArrival(age,B,foot,light,entrance){
+    const leaf=entrance==="sprig";
+    const mesh=leaf?blades:grains;
+    const clock=age-(leaf?.26:.19);
+    if(clock<0||clock>.61)return;
+    let shown=0;
+    for(const [i,[u,v,w]] of pattern.entries()){
+      if(light&&i>=13)break;
+      const elapsed=clock-u*(leaf?.24:.14);
+      if(elapsed<0)continue;
+      const angle=i*2.399+elapsed*(leaf?v*2.7:1.7);
+      const spread=leaf?.12+elapsed*(1.12+v*2.6):.28+v*.29+elapsed*(.67+v);
+      const rise=leaf?Math.max(.04,.14+(1.14+w*2)*elapsed-3.2*elapsed*elapsed):.76+elapsed*(.44+w*1.42)+.16*w;
+      const size=(leaf?.061+w*.11:.023+w*.065)*(1-smooth(.25,.59,elapsed));
+      pose.position.set(B[0]+Math.cos(angle)*spread,foot+rise,B[2]+Math.sin(angle)*spread);
+      pose.rotation.set(w*TAU+elapsed*7,angle+elapsed*3.2,v*TAU);
+      pose.scale.set(size,leaf?size*2.05:size,leaf?size*.23:size);
+      pose.updateMatrix();mesh.setMatrixAt(shown,pose.matrix);
+      mesh.setColorAt(shown,tint.copy(leaf?leafGreen:pollen).lerp(leaf?leafGold:cream,.21+v*.67));shown++;
+    }
+    publish(mesh,shown);
+    kind="arrival";species=entrance;particles=shown;
   }
 
   function curl(age,start,end,fade,refused,light,settled){
@@ -144,10 +173,13 @@ export function encounterVisuals(scene){
     particles=drawn;
   }
 
-  function draw({intro,attempt,refused,joined,elapsed,A,B,footA,footB,offer,still,light}){
+  function draw({intro,entrance,attempt,refused,joined,elapsed,A,B,footA,footB,offer,still,light}){
     clear();
     if(still)return;
-    if(intro!==null&&!attempt&&!joined)arrival(intro,A,B,footA,footB,light);
+    if(intro!==null&&!attempt&&!joined){
+      if(entrance)forestArrival(intro,B,footB,light,entrance);
+      else arrival(intro,A,B,footA,footB,light);
+    }
     if(!attempt&&!joined)return;
     const age=joined?Math.max(0,elapsed):attempt.age;
     const fade=joined?1-smooth(.45,1.63,age):1-smooth(refused?.53:.93,refused?.93:1.48,age);
@@ -158,5 +190,5 @@ export function encounterVisuals(scene){
     else curl(age,offer??A,end,fade,refused,light,false);
   }
 
-  return {draw,clear,get report(){return {kind,particles};}};
+  return {draw,clear,get report(){return {kind,species,particles};}};
 }
