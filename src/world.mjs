@@ -662,7 +662,7 @@ export function createScene(canvas, worldData) {
     });
     hero.root.visible=!arena;
     if(!arena) {
-      const homeX=x-(observatory?4.32:forest?3.32:theater?3.42:4.05),homeZ=z+(observatory?2.55:forest?1.97:theater?2.16:1.68);
+      const homeX=x-(observatory?4.32:forest?3.16:theater?3.42:4.05),homeZ=z+(observatory?2.55:forest?1.58:theater?2.16:1.68);
       const approach=(frame.still?0:reveal)*(defeat?.94:.76);
       const meet=Math.max(approach,trust*.91);
       const greetX=accepted?blend(movedA-.85,movedA-.79,trust):movedA-.85;
@@ -774,8 +774,8 @@ export function createScene(canvas, worldData) {
       const lean=gathering*(portrait?.18:.61);
       const crouch=hero.gesture.cover*(portrait?.23:.46);
       desired.set((portrait?-1.81:-2.36)+wobble+lean-crouch, (portrait?4.07:2.82)-lean*.25,
-        DEW_ENCOUNTER_Z+(portrait?9.94:7.35)+crouch*.73+lean*.34);
-      focus.set((portrait?.02:-.08)+wobble-crouch*.65-lean*.30,(portrait?1.55:1.68)-crouch*.24-lean*.22,DEW_ENCOUNTER_Z-.74);
+        DEW_ENCOUNTER_Z+(portrait?9.94:7.47)+crouch*.73+lean*.34);
+      focus.set((portrait?.02:-.054)+wobble-crouch*.65-lean*.30,(portrait?1.55:1.625)-crouch*.24-lean*.22,DEW_ENCOUNTER_Z-.74);
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;
@@ -999,7 +999,7 @@ export function createScene(canvas, worldData) {
       woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,sporeGust:spectacle.sporeGust,leafCuts:spectacle.leafCuts,
-      springStep:spectacle.springStep,forestGround:environment?.floor?.report,gorge:environment?.gorge?.report,
+      springStep:spectacle.springStep,forestGround:environment?.floor?.report,forestCanopy:environment?.canopy?.report,gorge:environment?.gorge?.report,
       market:environment?.market,frameTime:avgInterval};}
   };
 }

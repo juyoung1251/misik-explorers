@@ -2,10 +2,10 @@ import * as T from "three";
 import { TAU, seeded } from "./visual.mjs";
 
 const shafts=[
-  {x:-2.52,y:.04,z:-12.65,radius:1.36,height:8.9,phase:1,weight:.91},
-  {x:1.40,y:.08,z:-15.06,radius:1.21,height:9.5,phase:2.1,weight:.84},
-  {x:5.65,y:.07,z:-11.55,radius:1.52,height:9.45,phase:.48,weight:.76},
-  {x:-7.42,y:.26,z:-20.30,radius:1.51,height:10.8,phase:1.7,weight:.58}
+  {x:-2.92,y:.04,z:-12.65,radius:1.61,height:8.9,phase:1,weight:.87},
+  {x:1.02,y:.08,z:-15.53,radius:1.46,height:9.5,phase:2.1,weight:.88},
+  {x:5.43,y:.07,z:-11.91,radius:1.69,height:9.45,phase:.48,weight:.72},
+  {x:-7.42,y:.26,z:-20.30,radius:1.76,height:10.8,phase:1.7,weight:.57}
 ];
 
 const ratio=(n)=>n.toFixed(3);

@@ -4,6 +4,7 @@ import { PI, TAU, batches, joint, mat, put, seeded, smooth, windClock } from "./
 import { DEW_WATER_LEVEL, dewPond } from "./dew-pond.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
 import { dewGround } from "./dew-ground.mjs";
+import { addLeafSprays } from "./dew-leaf-sprays.mjs";
 import woodlandAtlas from "../assets/dew-forest-materials.webp";
 
 export const DEW_ENCOUNTER_Z = -13;
@@ -334,8 +335,9 @@ function oldClearingTree(root,field,x,z,{bark,moss},obstacles) {
   shelfMushrooms(root,point);
 }
 
-function trees(root,field,{bark,moss},rand,obstacles,detail,forest) {
-  const branches={positions:[],uv:[],indices:[]}, crowns=[];
+function trees(root,field,{bark,moss},rand,obstacles,forest) {
+  const branches={positions:[],uv:[],indices:[],seams:[]},deepBranches={positions:[],uv:[],indices:[]};
+  const crowns=[],baseSprays=[],looseSprays=[];
   const barkMaterial=forestSurface(new T.MeshStandardMaterial({color:"#f4dfc8",map:bark,bumpMap:bark,bumpScale:.125,roughness:.98}),"bark",`
     vec3 p=dewPosition;
     vec2 q=vec2(p.x*.93+p.z*.61+p.y*.084,p.y);
@@ -346,7 +348,16 @@ function trees(root,field,{bark,moss},rand,obstacles,detail,forest) {
     vec3 mossFiber=texture2D(trunkMoss,vec2(q.x*.73,q.y*.88)).rgb;
     diffuseColor.rgb*=mix(.99,1.53,r)*mix(.83,1.18,fiber);
     diffuseColor.rgb=mix(diffuseColor.rgb,mossFiber*1.14*(1.+fiber*.39),damp*.76);`,{trunkMoss:moss});
-  function groveTree(x,z,s,sign,custom,far) {
+  function bough([x,y,z],width,style,edge=false) {
+    const turn=rand()*TAU;
+    const values={x,y,z,style,tint:edge?(style%2?"#b5cbd1":"#adbdc7"):"#f9efc9"};
+    baseSprays.push({...values,width:width*3.0,length:width*1.63,turn,pitch:.14+rand()*.20,roll:(rand()-.5)*1.10});
+    baseSprays.push({...values,x:x+(rand()-.5)*width*.66,y:y+(rand()-.46)*width*.76,z:z+(rand()-.5)*width*.63,
+      width:width*2.8,length:width*1.66,turn:turn+1.58,pitch:.32+rand()*.42,roll:(rand()-.5)*.97});
+    looseSprays.push({...values,x:x+(rand()-.46)*width*.94,y:y+width*.43,z:z+(rand()-.47)*width*.89,
+      width:width*2.28,length:width*1.43,turn:turn+3.21,pitch:.64+rand()*.37,roll:(rand()-.5)*1.41});
+  }
+  function groveTree(x,z,s,sign,custom) {
     const y=forestHeight(field,x,z)-.06;
     const point=(dx,dy,dz)=>[x+dx*s*sign,y+dy*s,z+dz*s];
     const major=custom?.43:.27;
@@ -356,19 +367,17 @@ function trees(root,field,{bark,moss},rand,obstacles,detail,forest) {
       point(trailTop*.50,3.40,-.18),point(trailTop,4.27,-.52),point(trailTop*1.27,5.74,-.82)];
     treeTube(branches,spine,
       [major*s,.041*s],x+z,custom?24:12,custom?22:10);
-    if(!far) {
-      for(let i=0;i<5;i++) {
-        const a=i*TAU/5+x;
-        treeTube(branches,[point(.03,.41,0),point(Math.sin(a)*.48,.19,Math.cos(a)*.48),
-          point(Math.sin(a)*1.07,-.03,Math.cos(a)*.99)],
-          [(custom?.22:.13)*s,.016*s],a,6,7);
-      }
-      for(let i=0;i<4;i++) {
-        const [ax,ay,az]=spine[i],[bx,by,bz]=spine[i+1];
-        const radius=major*s*(1.02-i*.18);
-        obstacles.push([(ax+bx)*.5,ay-.05,(az+bz)*.5,
-          Math.abs(ax-bx)*.5+radius,Math.abs(az-bz)*.5+radius,by-ay+.10]);
-      }
+    for(let i=0;i<5;i++) {
+      const a=i*TAU/5+x;
+      treeTube(branches,[point(.03,.41,0),point(Math.sin(a)*.48,.19,Math.cos(a)*.48),
+        point(Math.sin(a)*1.07,-.03,Math.cos(a)*.99)],
+        [(custom?.22:.13)*s,.016*s],a,6,7);
+    }
+    for(let i=0;i<4;i++) {
+      const [ax,ay,az]=spine[i],[bx,by,bz]=spine[i+1];
+      const radius=major*s*(1.02-i*.18);
+      obstacles.push([(ax+bx)*.5,ay-.05,(az+bz)*.5,
+        Math.abs(ax-bx)*.5+radius,Math.abs(az-bz)*.5+radius,by-ay+.10]);
     }
     const eight=custom?8:4;
     for(let i=0;i<eight;i++) {
@@ -381,36 +390,102 @@ function trees(root,field,{bark,moss},rand,obstacles,detail,forest) {
       for(let cluster=0;cluster<4;cluster++) {
         const width=(.32+rand()*.42)*s;
         const cx=limb[0]+(rand()-.5)*1.46*s,cy=limb[1]+rand()*.75*s,cz=limb[2]+(rand()-.5)*1.34*s;
-        const tint=forest[(i+cluster+(far?2:0))%forest.length];
+        const tint=forest[(i+cluster)%forest.length];
         const rotation=rand()*TAU;
-        crowns.push([cx,cy,cz,width*1.73,width*.63,width*1.45,rotation,rand()*.28,rand()*.31,tint]);
-        if(far)continue;
-        for(let j=0;j<(custom?61:22);j++) {
-          const a=rotation+j*2.399,radius=.30+Math.sqrt(rand())*1.65;
-          const r=width*(.09+rand()*.18);
-          detail.push([cx+Math.sin(a)*width*radius,cy+(rand()-.64)*width*.85,cz+Math.cos(a)*width*radius,r,r,r*1.66,
-            a+rand()*1.90,(rand()-.58)*1.74,(rand()-.5)*2.15,forest[(i+j+cluster)%forest.length]]);
-        }
+        crowns.push([cx,cy+.10,cz,width*.87,width*.34,width*.78,rotation,rand()*.28,rand()*.31,tint]);
+        bough([cx,cy-.042,cz],width*(1.12+rand()*.19),(i+cluster)%4);
       }
     }
   }
 
   for(const [x,z,s,sign,old] of field.forestTrees){
     if(old)oldClearingTree(root,field,x,z,{bark,moss},obstacles);
-    else groveTree(x,z,s,sign,s>1.68,false);
+    else groveTree(x,z,s,sign,s>1.68);
   }
-  for(let i=0;i<51;i++) {
-    const z=-20-rand()*28,x=(rand()-.50)*55;
-    if(Math.abs(x)<5.0&&z>-26)continue;
-    groveTree(x,z,.59+rand()*1.12,i%2?1:-1,false,true);
+  const nearBase=baseSprays.splice(0),nearLoose=looseSprays.splice(0);
+  function distantTree(x,z,i,layer){
+    const soil=forestHeight(field,x,z)-.13;
+    const old=i%4===0;
+    const scale=(old?.93:.56)+rand()*.95;
+    const turn=rand()*TAU,c=Math.cos(turn),s=Math.sin(turn);
+    const crook=(rand()-.38)*(old?2.23:1.31),a=x-z;
+    const here=(dx,h,dz)=>[x+scale*(dx*c-dz*s),soil+scale*h,z+scale*(dx*s+dz*c)];
+    const tap=(old?.51:.28)*scale;
+    const center=[here(0,0,0),here(.12,.78,.20),here(-.21,2.04,.089),
+      here(crook*.28,3.27,.12),here(crook*.70,4.46,-.29),here(crook,5.71,-.63),here(crook*1.36,6.88,-.39)];
+    treeTube(deepBranches,center,[tap,.032],a,old?18:13,old?11:8);
+    if(layer===0){
+      for(const side of [-1,1])treeTube(deepBranches,[here(.03,.45,.02),here(side*.39,.19,.43),here(side*.87,-.015,.68)],
+        [tap*.57,.018],a+side,7,7);
+    }
+    for(let branch=0;branch<(old?6:4);branch++){
+      const elevation=2.92+branch*.46;
+      const direction=branch*2.399+rand()*.64;
+      const length=(old?2.35:1.41)+rand()*1.35;
+      const dx=Math.sin(direction)*length,dz=Math.cos(direction)*length;
+      const rising=(old?.94:1.23)+rand()*1.05;
+      const fork=.33+branch*.10;
+      const limb=here(crook*fork+dx,elevation+rising,dz);
+      treeTube(deepBranches,[here(crook*fork,elevation,-.19),
+        here(crook*fork+dx*.43,elevation+rising*.31,dz*.34),here(crook*fork+dx*.76,elevation+rising*.61,dz*.72),limb],
+        [tap*(.32-.018*branch),.019],a+branch,8,7);
+      const twig=here(crook*fork+dx*.75,elevation+rising*.88+.46,dz*.49);
+      treeTube(deepBranches,[here(crook*fork+dx*.54,elevation+rising*.40,dz*.45),twig],
+        [tap*.106,.015],a-branch,5,6);
+      bough(limb,(.58+rand()*.44)*scale,(i+branch+layer)%4,layer>0);
+      bough(twig,(.48+rand()*.36)*scale,(i+branch+1)%4,layer>0);
+    }
+    bough(center[6],(.86+rand()*.24)*scale,(i+layer)%4,layer>0);
+  }
+  let deepTrees=0;
+  for(const [layer,count,back,width] of [[0,17,-22.4,54],[1,21,-31.2,64],[2,25,-43.0,72]]){
+    for(let i=0;i<count;i++){
+      const x=((i+.38+rand()*.24)/count-.50)*width;
+      const z=back+(rand()-.56)*(layer===0?3.36:7.21);
+      if(layer===0&&x>-2.8&&x<1.9)continue;
+      distantTree(x,z,i,layer);
+      deepTrees++;
+    }
+  }
+  for(const [layer,count,left,back,width] of [[0,28,-26,-20.1,52],[1,24,-31,-25.6,60],[2,19,-34,-35.8,68]]){
+    for(let i=0;i<count;i++){
+      const x=left+width*(i+rand()*.82)/count,z=back-rand()*(3.2+layer*1.15);
+      if(layer===0&&Math.abs(x+.6)<2.53)continue;
+      const y=forestHeight(field,x,z),s=.76+rand()*1.29;
+      const sway=(rand()-.5)*s*.72,offset=(rand()-.5)*s*.73;
+      const crown=[x+sway,y+s*(.92+rand()*.43),z+offset];
+      if(layer<2)treeTube(deepBranches,[[x,y-.07,z],[x+sway*.62,y+s*.53,z+offset*.43],crown],
+        [s*.085,.017],x+z,6,6);
+      bough(crown,s*(.45+rand()*.23),(i+layer)%4,true);
+      bough([x+sway*.75,y+s*.63,z+offset+s*.20],s*.51,(i+1)%4,true);
+    }
   }
   root.add(branchMesh(branches,barkMaterial));
+  const deepBark=forestSurface(new T.MeshStandardMaterial({color:"#879193",map:bark,roughness:.96}),"deep-trunks",`
+    vec3 p=dewPosition;
+    float streak=dewNoise(vec2(p.x*3.7+p.z*2.2,p.y*.57))*1.17;
+    float baseFade=smoothstep(.21,3.8,p.y);
+    diffuseColor.rgb*=mix(vec3(.72,.86,.90),vec3(1.10,1.17,1.15),streak)*mix(.82,1.19,baseFade);
+  `);
+  const backwood=branchMesh(deepBranches,deepBark);
+  backwood.castShadow=false;backwood.receiveShadow=false;root.add(backwood);
   const canopy=forestSurface(new T.MeshStandardMaterial({roughness:.95}),"crown",`${closeFoliage}
     vec3 p=dewPosition; vec2 q=p.xz+p.y*vec2(.70,-.44);
     float canopy=dewNoise(q*5.08)*.58+dewNoise(q*16.11)*.42;
     diffuseColor.rgb*=mix(vec3(.60,.75,.84),vec3(1.42,1.44,1.02),canopy);
   `);
   instances(root,bunchedLeaves(),canopy,crowns,{shadow:true});
+  const foreground=addLeafSprays(root,[...nearBase,...nearLoose],true);
+  const background=addLeafSprays(root,[...baseSprays,...looseSprays]);
+  const frontLimit=foreground.count,backLimit=background.count;
+  return {
+    update(quality,scale) {
+      const light=quality==="light"||scale<.80;
+      foreground.count=light?nearBase.length:frontLimit;
+      background.count=light?baseSprays.length:backLimit;
+    },
+    get report(){return {trees:deepTrees,sprays:foreground.count+background.count,total:frontLimit+backLimit};}
+  };
 }
 
 function fern(leaves,x,y,z,size,turn,rand) {
@@ -664,7 +739,7 @@ export function buildDewForest(root,field) {
     height:(x,z)=>forestHeight(field,x,z),path:trailDistance,bank:(x,z)=>waterDist(x,z,field.pond)
   });
   const crowns=["#3a583e","#4a6646","#658350","#849653","#a5a356","#738452","#34594d"];
-  trees(root,field,textures,rand,obstacles,leaves,crowns);
+  const canopy=trees(root,field,textures,rand,obstacles,crowns);
   patches(root,field,textures,leaves,duelCover);
   thickets(root,field,leaves,duelCover);
   oldArch(root,field,textures,obstacles,leaves);
@@ -682,9 +757,9 @@ export function buildDewForest(root,field) {
   instances(root,leafGeometry(),dappledMaterial(foliage),leaves);
   const pond=dewPond(root,field.pond,(x,z)=>forestHeight(field,x,z));
   return {
-    waterClocks:[pond.time],obstacles,duelObstacles:[...obstacles,...duelCover],landmarks:[],pond,floor,
+    waterClocks:[pond.time],obstacles,duelObstacles:[...obstacles,...duelCover],landmarks:[],pond,floor,canopy,
     get hasWoodlandAtlas(){return textures.ready;},
-    update(quality,scale,frame) {pond.update(quality,scale,frame);},
+    update(quality,scale,frame) {canopy.update(quality,scale);pond.update(quality,scale,frame);},
     dispose() {pond.dispose();}
   };
 }

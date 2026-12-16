@@ -15,7 +15,18 @@ export const dewAirGLSL=`
     vec3 shadow=query.xyz/query.w;
     if(shadow.x<=.02||shadow.x>=.98||shadow.y<=.02||shadow.y>=.98||shadow.z<=.0||shadow.z>=1.)return 1.;
     float blocker=unpackRGBAToDepth(texture2D(dewShadowMap,shadow.xy));
-    return mix(.28,1.,smoothstep(shadow.z-.0034,shadow.z+.0008,blocker));
+    return mix(.50,1.,smoothstep(shadow.z-.0068,shadow.z+.0026,blocker));
+  }
+
+  float shaftDensity(vec3 local,float radius,float height,float phase){
+    float rise=dot(local,dewSunDirection);
+    vec3 perpendicular=local-dewSunDirection*rise;
+    float opening=radius*(.81+.23*smoothstep(.2,height,rise));
+    float radial=dot(perpendicular,perpendicular)/(opening*opening);
+    float feather=pow(max(0.,1.-radial),2.4);
+    float ends=smoothstep(.0,1.0,rise)*(1.-smoothstep(height*.68,height,rise));
+    float scatter=.91+.082*cos(dot(perpendicular,vec3(5.1,2.9,-3.7))+phase+airTime*.25);
+    return feather*ends*scatter;
   }
 
   float sunLane(vec3 origin,vec3 ray,float visibleLength,vec3 foot,float radius,float height,float phase){
@@ -33,17 +44,14 @@ export const dewAirGLSL=`
     float first=max(0.,max(min(caps.x,caps.y),(-bb-root)/aa));
     float last=min(visibleLength,min(max(caps.x,caps.y),(-bb+root)/aa));
     if(last<=first)return 0.;
-    float middle=(first+last)*.5;
-    float altitude=originHeight+rate*middle;
-    vec3 center=lateral+middle*direction;
-    float normalizedRadius=length(center)/radius;
-    float softEdge=pow(1.-smoothstep(.045,.97,normalizedRadius),1.36);
-    float ends=smoothstep(.0,.43,altitude)*(1.-smoothstep(height*.72,height,altitude));
-    vec3 world=origin+ray*middle;
-    vec2 openings=dewOpenings(world);
-    float channels=.58+smoothstep(.21,.91,openings.x)*.57+.10*cos(dot(center,vec3(8.2,3.8,-7.2))+phase);
-    float shade=.47*airShadow(world-ray*(last-first)*.23)+.53*airShadow(world+ray*(last-first)*.23);
-    return (1.-exp(-(last-first)*.103))*softEdge*ends*channels*shade;
+    float center=(first+last)*.5,span=last-first;
+    vec3 lower=origin+ray*(center-span*.31),middle=origin+ray*center,upper=origin+ray*(center+span*.31);
+    float density=shaftDensity(lower-foot,radius,height,phase)*.29+
+      shaftDensity(middle-foot,radius,height,phase)*.42+shaftDensity(upper-foot,radius,height,phase)*.29;
+    vec2 openings=dewOpenings(middle);
+    float channels=.71+smoothstep(.22,.89,openings.x)*.39;
+    float shade=.49*airShadow(lower)+.51*airShadow(upper);
+    return (1.-exp(-span*.094*density))*channels*shade;
   }
 
   float groundHaze(vec3 eye,vec3 ray,float visibleLength){
@@ -53,9 +61,9 @@ export const dewAirGLSL=`
     float farPoint=min(visibleLength,min(36.,max(altitudes.x,altitudes.y)));
     if(farPoint<=nearPoint)return 0.;
     vec3 body=eye+ray*(nearPoint+farPoint)*.5;
-    float drift=(.52+.27*cos(body.x*.62+sin(body.z*.47)*1.8+airTime*.15)+.14*sin(body.z*.45-body.x*.27-airTime*.14));
-    float undergrowth=1.-smoothstep(-31.,-9.,body.z);
-    return (1.-exp(-(farPoint-nearPoint)*.028))*drift*undergrowth*(1.-smoothstep(1.0,2.48,body.y));
+    float drift=.59+.16*cos(body.x*.51+sin(body.z*.47)*1.8+airTime*.12)+.14*sin(body.z*.34-body.x*.27-airTime*.13);
+    float undergrowth=(1.-smoothstep(-31.,-10.,body.z))*smoothstep(1.7,12.6,nearPoint+length(body-eye)*.19);
+    return (1.-exp(-(farPoint-nearPoint)*.034))*drift*undergrowth*(1.-smoothstep(1.0,2.48,body.y));
   }
 
   vec3 forestAir(vec3 current,vec3 pointEye){
@@ -65,7 +73,8 @@ export const dewAirGLSL=`
     float shafts=0.;
     ${dewShaftsGLSL}
     float mist=groundHaze(origin,direction,distanceToSurface);
-    vec3 air=mix(current,vec3(.19,.32,.39),mist*.43);
-    return air+vec3(1.0,.83,.58)*shafts*.94;
+    vec3 air=mix(current,vec3(.20,.32,.36),mist*.51);
+    float exposure=mix(.84,.58,smoothstep(.30,1.08,dot(current,vec3(.21,.71,.08))));
+    return air+vec3(1.0,.84,.61)*shafts*exposure;
   }
 `;
