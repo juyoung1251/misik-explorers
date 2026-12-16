@@ -25,6 +25,98 @@ export function dockHeight(x,z,ground) {
   return ground+(dock.top-ground)*west*east*far*near;
 }
 
+function plankDeck(root){
+  const geometry=new T.BufferGeometry(),positions=[],uv=[],colors=[],indices=[];
+  const random=seeded(57291),tone=new T.Color(),edge=new T.Color(),old=new T.Color("#68665b");
+  const {left,right,near,far,top}=dock,depth=(near-far)/16;
+  for(let row=0;row<16;row++){
+    const z=far+(row+.5)*depth,seam=left+4.19+row%3*1.08;
+    for(const [lo,hi] of [[left,seam],[seam,right]]){
+      tone.set(wood[(row+(lo===left?0:2))%wood.length]).lerp(old,random()*.23);
+      const k=positions.length/3;
+      const start=lo+.015,end=hi-.014,span=depth*.5-.009,corner=.021+random()*.021;
+      const corners=[[start+corner,-span],[start,-span+corner],[start,span-corner],[start+corner,span],
+        [end-corner,span],[end,span-corner],[end,-span+corner],[end-corner,-span]];
+      const grain=5*random();
+      for(let ring=0;ring<3;ring++)for(const [x,q] of corners){
+        const bevel=ring===2?.016:0,side=Math.sign(q);
+        const y=ring===0?top-.154:ring===1?top-.023:top;
+        const px=x+Math.sign((lo+hi)*.5-x)*bevel,pz=z+q-side*bevel;
+        positions.push(px,y,pz);uv.push(px*.85+grain,(q+span)/(span*2)+grain);
+        edge.copy(tone).multiplyScalar(ring===0?.50:ring===1?.72:1.08);
+        colors.push(edge.r,edge.g,edge.b);
+      }
+      for(let i=0;i<8;i++){
+        const next=(i+1)%8;
+        if(i>0&&i<7)indices.push(k+16,k+16+i,k+16+i+1);
+        for(let ring=0;ring<2;ring++){
+          const a=k+ring*8+i,b=k+ring*8+next;
+          indices.push(a,b,b+8,a,b+8,a+8);
+        }
+      }
+    }
+  }
+  geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  const wakeFrom={value:new T.Vector4(0,0,1,0)},wakeExtent={value:new T.Vector3(0,0,0)};
+  const lacquer=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.83,clearcoat:.36,clearcoatRoughness:.45});
+  lacquer.customProgramCacheKey=()=>"pier-damp-plank-grain";
+  lacquer.onBeforeCompile=shader=>{
+    shader.uniforms.wakeFrom=wakeFrom;shader.uniforms.wakeExtent=wakeExtent;
+    shader.vertexShader="varying vec2 plankUV,plankWorld;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\nplankUV=uv;plankWorld=(modelMatrix*vec4(position,1.)).xz;");
+    shader.fragmentShader="varying vec2 plankUV,plankWorld;uniform vec4 wakeFrom;uniform vec3 wakeExtent;\n"+
+      shader.fragmentShader.replace("#include <color_fragment>",`
+        #include <color_fragment>
+        vec2 u=plankUV, q=plankWorld-wakeFrom.xy,axis=wakeFrom.zw;
+        float run=dot(q,axis),side=dot(q,vec2(-axis.y,axis.x)),width=max(.12,wakeExtent.y);
+        float warp=sin(u.x*13.1+sin(u.y*17.)*1.1)*.21+cos(u.x*4.2+u.y*12.)*.39;
+        float fibers=sin(u.y*131.+warp+u.x*1.3);
+        float streak=cos(u.y*47.+warp*2.+sin(u.x*3.6));
+        float pores=sin(u.x*382.+u.y*42.)*cos(u.y*465.+warp);
+        float resolved=1.-smoothstep(.26,1.45,length(fwidth(u))*145.);
+        float dry=sin(u.x*2.72+sin(u.y*19.)*.19)*cos(u.y*21.7+u.x*1.90);
+        float rag=.11*sin(run*16.4+side*19.+warp)+.072*cos(run*43.-side*29.);
+        float brushed=(1.-smoothstep(width*.54,width+rag,abs(side)))*smoothstep(-.26,.16,run)
+          *(1.-smoothstep(wakeExtent.x-.22,wakeExtent.x+.27,run+rag))*wakeExtent.z;
+        float wet=clamp(brushed*(.87+streak*.13),0.,1.);
+        float foam=pow(.5+.5*sin(side*39.+run*26.+warp),12.)*pow(.5+.5*cos(run*68.-side*44.),5.);
+        float wash=smoothstep(.23,.77,wakeExtent.z)*wet*smoothstep(.32,.96,abs(side)/width);
+        diffuseColor.rgb*=1.+dry*.132+resolved*(fibers*.072+streak*.14+pores*.05);
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.49,.65,.69),wet*.84);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.82,.78),clamp(foam*wash*.53,0.,1.));
+      `).replace("#include <roughnessmap_fragment>",`
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor+streak*.08-wet*.53,.16,1.);
+      `);
+  };
+  const mesh=new T.Mesh(geometry,lacquer);
+  mesh.receiveShadow=true;mesh.userData={geometry:true,material:true};root.add(mesh);
+  let current;
+  return {
+    wash(track,time){
+      if(track)current=track;
+      if(!current){wakeExtent.value.z=0;return;}
+      const elapsed=time-current.started,water=elapsed>=0?smooth(.302,.57,elapsed)*(1-smooth(1.12,3.4,elapsed)):0;
+      if(water===0&&elapsed>3.4)current=null;
+      if(water>0){
+        wakeFrom.value.set(current.origin[0],current.origin[2],current.dx,current.dz);
+        wakeExtent.value.set(current.reach,current.width,water);
+      }else wakeExtent.value.z=0;
+    },
+    get report(){return {damp:wakeExtent.value.z>.036,reach:wakeExtent.value.z>.036?wakeExtent.value.x:0};}
+  };
+}
+
+function deckRope(root,xyz,radius,tone){
+  const line=new T.CatmullRomCurve3(xyz.map(point=>new T.Vector3(...point)));
+  const geometry=new T.TubeGeometry(line,Math.max(16,xyz.length*3),radius,7);
+  const rope=new T.Mesh(geometry,mat(tone,"fabric"));
+  rope.receiveShadow=true;rope.userData.geometry=true;root.add(rope);
+}
+
 function harborWater(root) {
   const time={value:0},level={value:.005};
   const geom=new T.PlaneGeometry(145,105,128,94);
@@ -35,6 +127,13 @@ function harborWater(root) {
         p.y=level+.019*sin(p.x*1.37+p.z*3.7-time*2.26)+.023*sin(p.x*2.6-p.z*.48-time*1.78);
         atSea=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(atSea,1.);}`,
     fragmentShader:`uniform float time,level;varying vec3 atSea;
+      float riprap(vec2 p,vec4 island,float swell){
+        vec2 q=(p-island.xy)/island.zw;
+        float angle=atan(q.y,q.x);
+        float rim=length(q)+.027*sin(angle*9.)+.021*swell;
+        float bore=.051*sin(rim*112.+time*2.37+swell*1.12);
+        return (1.-smoothstep(.024,.113,abs(rim-1.0+bore)))*(.43+.57*smoothstep(.24,.96,swell*.5+.5));
+      }
       void main(){vec2 p=atSea.xz;
         float east=p.x-(8.1+.72*sin(p.y*.42)+.36*sin(p.y*.89));
         float inlet=-p.y-(18.1+.69*sin(p.x*.41)+.47*cos(p.x*.77));
@@ -43,17 +142,23 @@ function harborWater(root) {
         float turbulence=sin(p.x*1.13-p.y*.78+time*.61)+.50*cos(p.y*1.62+time*1.13);
         float small=sin(p.x*5.3+p.y*7.2+turbulence*2.46-time*2.79);
         float ripple=cos(p.x*9.2-p.y*4.1+1.93*small+time*3.0);
-        vec3 n=normalize(vec3(.065*b+.036*a+.037*small,1.,.08*a-.048*b+.021*ripple));
+        float calm=1.-smoothstep(17.,67.,distance(cameraPosition,atSea));
+        vec3 n=normalize(vec3(.037*b+.024*a+.036*small*calm,1.,.049*a-.037*b+.022*ripple*calm));
         vec3 view=normalize(cameraPosition-atSea);
         float fresnel=pow(1.-clamp(dot(n,view),0.,1.),3.4);
         float shallow=1.-smoothstep(.10,5.8,bank);
         float caustic=pow(max(0.,a*.54+b*.27+small*.19),3.)*.26*shallow;
         float reflection=pow(max(0.,dot(reflect(-view,n),normalize(vec3(-.45,.52,-.72)))),22.);
-        float lace=pow(max(0.,sin(bank*6.7+time*2.8+a*.50+b*.33)),4.3)*(1.-smoothstep(.12,1.93,bank));
+        float slip=bank+level*.76+.098*turbulence;
+        float froth=sin(slip*7.8+time*2.84+a*.62)+.44*sin(p.x*21.3+p.y*13.8+turbulence*2.6);
+        float lace=pow(clamp(froth,0.,1.),4.2)*(1.-smoothstep(.21,2.25,bank));
+        float outer=max(riprap(p,vec4(-15.25,-40.,10.4,6.1),turbulence+a*.31),
+          max(riprap(p,vec4(7.94,-50.8,13.4,6.4),turbulence),riprap(p,vec4(27.4,-35.3,10.9,6.1),turbulence)));
+        float glimmer=pow(max(0.,ripple*.62+small*.38),9.)*calm;
         float horizon=smoothstep(9.,63.,distance(cameraPosition,atSea));
-        vec3 water=mix(vec3(.023,.13,.22),vec3(.081,.33,.35),shallow*.82+caustic);
-        water=mix(water,vec3(.26,.49,.65),fresnel*.66+horizon*.18);
-        water+=vec3(.48,.59,.57)*(reflection*.61+lace*(.28+.24*small));
+        vec3 water=mix(vec3(.019,.113,.196),vec3(.067,.352,.326),shallow*.82+caustic);
+        water=mix(water,vec3(.24,.46,.61),fresnel*.69+horizon*.22);
+        water+=vec3(.49,.65,.63)*(reflection*.57+lace*(.35+.19*small)+glimmer*.10+outer*.31);
         gl_FragColor=vec4(water,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -62,7 +167,7 @@ function harborWater(root) {
   return {time,level};
 }
 
-function fishingSkiff(root,x,z,heading) {
+function fishingSkiff(root,x,z,heading,clock,index) {
   const boat=joint(root,x,.12,z);boat.rotation.y=heading;
   const {add,flush}=batches(boat);
   const slats=13;
@@ -78,13 +183,36 @@ function fishingSkiff(root,x,z,heading) {
   }
   for(const z of [-.91,.03,.88])add("box",0,.36,z,1.40,.12,.27,"#ae886a",{finish:"wood"});
   add("trunk",0,1.37,-.19,.13,2.63,.12,"#81674f",{finish:"wood"});
-  const material=new T.MeshStandardMaterial({color:"#d7cfb5",side:T.DoubleSide,roughness:.94});
-  const cloth=new T.BufferGeometry();
-  cloth.setAttribute("position",new T.Float32BufferAttribute([
-    .03,2.55,-.16,.04,1.56,-.10,.05,.78,.05,.18,1.86,.81,.19,.91,1.49,.38,1.36,1.14
-  ],3));
-  cloth.setIndex([0,3,1,1,3,5,1,5,2,2,5,4,3,4,5]);cloth.computeVertexNormals();
+  const material=new T.MeshStandardMaterial({color:index===1?"#bcac88":"#dfceb3",side:T.DoubleSide,roughness:.91});
+  material.customProgramCacheKey=()=>"pier-sail-linen";
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.skiffWind=clock;
+    shader.vertexShader="varying vec2 sailUV;uniform float skiffWind;\n"+shader.vertexShader.replace("#include <begin_vertex>",`
+      #include <begin_vertex>
+      sailUV=uv;
+      transformed.x+=uv.x*(.063+.062*uv.y)*sin(skiffWind*3.1+position.z*5.5+position.y*.871);
+    `);
+    shader.fragmentShader="varying vec2 sailUV;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+      #include <color_fragment>
+      float stitch=1.-smoothstep(.014,.031,abs(fract(sailUV.y*3.05)-.50));
+      float weave=sin(sailUV.x*147.+sailUV.y*43.)*sin(sailUV.y*187.);
+      float softness=1.-smoothstep(.31,1.46,length(fwidth(sailUV))*167.);
+      diffuseColor.rgb*=.95-stitch*.12+weave*.062*softness+.072*sin(sailUV.x*9.+sailUV.y*5.);
+    `);
+  };
+  const cloth=new T.BufferGeometry(),positions=[],uv=[],indices=[],steps=14;
+  for(let i=0;i<=steps;i++)for(let j=0;j<=steps;j++){
+    const v=i/steps,u=j/steps;
+    const edge=.048+v**.93*1.52,bow=.17*Math.sin(u*PI)*v+.052*u;
+    positions.push(.041+bow,2.53-v*1.68+u*v*.39,-.174+.088*v+edge*u);
+    uv.push(u,v);
+    if(i<steps&&j<steps){const k=i*(steps+1)+j;indices.push(k,k+steps+1,k+1,k+1,k+steps+1,k+steps+2);}
+  }
+  cloth.setAttribute("position",new T.Float32BufferAttribute(positions,3));cloth.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  cloth.setIndex(indices);cloth.computeVertexNormals();
   const flag=new T.Mesh(cloth,material);flag.castShadow=true;flag.receiveShadow=true;flag.userData={geometry:true,material:true};boat.add(flag);
+  deckRope(boat,[[.005,2.62,-.177],[-.031,1.47,-.973],[-.20,.53,-1.68]],.019,"#7b725f");
+  deckRope(boat,[[.067,2.62,-.216],[.041,1.39,.618],[.014,.65,1.77]],.017,"#847963");
   flush();return boat;
 }
 
@@ -94,14 +222,18 @@ function seaCliffs(root) {
   const arches=52,tiers=13;
   for(let j=0;j<=tiers;j++)for(let i=0;i<=arches;i++) {
     const h=j/tiers,a=i/arches*TAU;
-    const notch=.17*Math.sin(a*3+.63)+.115*Math.sin(a*5-1.10)+.07*Math.cos(a*11+h*6.7);
-    const taper=(1-h)**.59*(1+.23*Math.sin(h*PI));
-    const r=(.02+taper)*(1+notch)*(.90+.10*Math.cos(h*33.3+.5*Math.sin(a*6.)));
+    const notch=.125*Math.sin(a*3+.63)+.112*Math.sin(a*5-1.10)+.077*Math.cos(a*11+h*6.7);
+    const crown=smooth(.76,1,h);
+    const taper=(1-h*.44)*(1-crown*.97)+.06*Math.sin(h*PI);
+    const tideCut=.06*(1-smooth(.09,.28,h))*Math.sin(a*9-h*32.9);
+    const r=(.017+taper)*(1+notch+tideCut)*(.94+.079*Math.cos(h*43.9+.67*Math.sin(a*6.)));
     const x=Math.sin(a)*r+h*.16,z=Math.cos(a)*r+h*.25;
-    const y=h*(1+.17*Math.cos(a*3)-.091*Math.sin(a*5))+
-      Math.sin(h*25.3+a*3)*.017+.04*(1-h)*Math.cos(a*4);
-    color.copy(coast).lerp(gray,.20+Math.sin(h*41.6+a*7.7)*.125+.13*Math.sin(a*9.3));
-    color.lerp(ridgeTone,smooth(.39,.87,h)*(.36+.23*Math.cos(a*4+h*6.1)));
+    const y=h*(1+.079*Math.cos(a*3)-.098*Math.sin(a*5))+
+      Math.sin(h*25.3+a*3)*.011+.033*(1-h)*Math.cos(a*4);
+    const bedding=1.-Math.abs(Math.sin(h*42.1+a*.63+.44*Math.sin(a*7.2)));
+    color.copy(coast).lerp(gray,.24+bedding*.22+.12*Math.sin(a*9.3));
+    color.lerp(ridgeTone,smooth(.51,.92,h)*(.45+.26*Math.cos(a*4+h*6.1)));
+    color.multiplyScalar(.86+.19*smooth(.02,.31,h)+bedding*.09);
     points.push(x,y,z);colors.push(color.r,color.g,color.b);texture.push(i/arches*2.8,h*2.6);
     const k=j*(arches+1)+i;
     if(i<arches&&j<tiers)index.push(k,k+1,k+arches+1,k+1,k+arches+2,k+arches+1);
@@ -110,9 +242,9 @@ function seaCliffs(root) {
   geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
   geometry.setAttribute("uv",new T.Float32BufferAttribute(texture,2));geometry.setIndex(index);geometry.computeVertexNormals();
   const material=mat("#cad5cf","stone").clone();material.vertexColors=true;material.bumpMap=material.map;material.bumpScale=.105;
-  const shorelines=[[-19.1,-38.3,8.5,5.6,5.4],[-14.8,-41.8,6.4,7.9,4.0],[-10.7,-39.6,5.5,4.2,3.4],
-    [3.2,-49.6,8.1,6.6,5.2],[8.1,-51.2,8.6,9.1,6.5],[14.7,-49.9,6.3,5.6,6.4],
-    [22.1,-33.2,6.2,4.0,4.5],[27.2,-34.5,8.9,7.2,5.5],[33.5,-36.1,7.6,5.1,4.6]];
+  const shorelines=[[-19.1,-38.3,8.5,4.6,5.4],[-14.8,-41.8,6.4,6.2,4.0],[-10.7,-39.6,5.5,3.2,3.4],
+    [3.2,-49.6,8.1,5.0,5.2],[8.1,-51.2,8.6,6.6,6.5],[14.7,-49.9,6.3,4.1,6.4],
+    [22.1,-33.2,6.2,3.3,4.5],[27.2,-34.5,8.9,5.6,5.5],[33.5,-36.1,7.6,4.2,4.6]];
   const mesh=new T.InstancedMesh(geometry,material,shorelines.length),pose=new T.Object3D();
   for(const [i,[x,z,w,h,d]] of shorelines.entries()) {
     pose.position.set(x,-.61,z);pose.scale.set(w,h,d);pose.rotation.y=.67+i*2.39;pose.updateMatrix();
@@ -125,12 +257,12 @@ export function pierCourt(root,height) {
   const {add,flush}=batches(root),rand=seeded(28446);
   const sea=harborWater(root);
   seaCliffs(root);
+  const deck=plankDeck(root);
   const center=(dock.left+dock.right)*.5,dockWidth=dock.right-dock.left,depth=dock.near-dock.far;
   for(let row=0;row<16;row++) {
     const z=dock.far+(row+.5)*depth/16;
     const seam=dock.left+(4.2+row%3*1.08);
     for(const [low,high] of [[dock.left,seam],[seam,dock.right]]) {
-      add("box",(low+high)*.5,dock.top-.079,z,high-low-.028,.158,depth/16-.017,wood[(row+(low===dock.left?0:2))%wood.length],{finish:"wood"});
       for(const x of [low+.13,high-.13])add("disk",x,dock.top+.009,z,.046,.022,.046,"#5b5954",{finish:"metal",shadow:false});
     }
   }
@@ -146,10 +278,15 @@ export function pierCourt(root,height) {
     add("trunk",x,dock.top+.41,railZ,.21,.86,.19,"#786453",{finish:"wood"});
     add("disk",x,dock.top+.84,railZ,.22,.091,.23,"#c6a17a",{finish:"wood"});
     if(i===8)continue;
-    for(let section=0;section<5;section++) {
-      const t=(section+.5)/5,bend=.13*Math.sin(t*PI);
-      add("rail",x+t*1.58,dock.top+.61-bend,railZ,.036,.327,.036,"#b1a288",{tilt:-PI/2+.22*Math.cos(t*PI),finish:"fabric"});
-    }
+    deckRope(root,[[x,dock.top+.64,railZ],[x+.40,dock.top+.519,railZ-.02],
+      [x+.78,dock.top+.481,railZ-.04],[x+1.18,dock.top+.513,railZ-.02],[x+1.58,dock.top+.64,railZ]],.023,"#a29170");
+  }
+  for(const [x,z,spin] of [[-6.81,-14.65,1.1],[3.82,-14.61,-.78]]){
+    const rope=Array.from({length:43},(_,i)=>{
+      const t=i/42,angle=spin+t*TAU*3.12,r=.078+t*.223;
+      return [x+Math.cos(angle)*r,dock.top+.034+.024*(1-t),z+Math.sin(angle)*r*.81];
+    });
+    deckRope(root,rope,.026,"#b2a17f");
   }
   for(let i=0;i<23;i++) {
     const x=-9.63+i*.91,z=-18.19+(.45*Math.sin(x*.61))+(rand()-.5)*.55,s=.34+rand()*.69;
@@ -168,8 +305,9 @@ export function pierCourt(root,height) {
     add("roof",x,base+1.84,z,.43,.22,.43,"#50585b",{turn:PI/4,finish:"metal"});
   }
   flush();
-  const boats=[fishingSkiff(root,3.05,-23.0,-.78),fishingSkiff(root,13.1,-22.1,.71),fishingSkiff(root,-6.91,-23.3,-.12)];
-  return {time:sea.time,update(quality,scale,frame){
+  const boats=[[3.05,-23.0,-.78],[13.1,-22.1,.71],[-6.91,-23.3,-.12]]
+    .map(([x,z,a],i)=>fishingSkiff(root,x,z,a,sea.time,i));
+  return {time:sea.time,wash:deck.wash,get deck(){return deck.report;},update(quality,scale,frame){
     if(!frame)return;
     const target=frame.lowTide?-.20:.060;
     sea.level.value=frame.still?target:sea.level.value+(target-sea.level.value)*Math.min(1,frame.dt*1.55);

@@ -3,6 +3,7 @@ import { PI, blend, clamp, put, joint, tube, contact, smooth } from "./visual.mj
 import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn, sculptSprig, sculptSpore } from "./character-craft.mjs";
 import { marketGuardian, hornGuardian, gardenGuardian } from "./guardian-craft.mjs";
 import { forgeGuardian, plantForgeHammer } from "./forge-guardian.mjs";
+import { pierGuardian } from "./pier-guardian.mjs";
 import { moonRegent } from "./moon-regent.mjs";
 
 function detail(root,shape,p,size,color,options) {
@@ -347,7 +348,8 @@ export function creature(key,spec) {
   else if(key==="gObservatory") starGuardian(body,spec,groups);
   else if(key==="gForest") sculptElder(body,groups);
   else if(key==="current") sculptOtter(body,groups);
-  else if(["pebble","gPier","gJangyard"].includes(key)) sculptPebble(body,groups,key);
+  else if(["pebble","gJangyard"].includes(key)) sculptPebble(body,groups,key);
+  else if(key==="gPier") pierGuardian(body,groups);
   else if(key==="acorn") sculptAcorn(body,groups);
   else if(key==="sprig") sculptSprig(body,groups);
   else if(key==="spore") sculptSpore(body,groups);
@@ -555,22 +557,40 @@ export function creature(key,spec) {
         thumb.rotation.z=side*(.40+charge*.52-swing*.79+(still?0:.055*Math.sin(time*4.3+i)));
       }
     }
-    if(groups.tidalFins) {
+    if(groups.reef) {
+      const {energy,fans,limbs,eyes}=groups.reef;
       const preparing=element==="tideSweep"?charge:0;
       const cast=element==="tideSweep"?strike:0;
       const sway=still?0:Math.sin(time*2.75)*.046;
-      for(const {fin,side,rest} of groups.tidalFins)fin.rotation.z=rest+side*(preparing*.35-cast*.29+hurt*.14+sway);
+      energy.value=clamp(.10+preparing*.85+cast*.48+landing*.33+sway,0,1);
+      for(const {branch,side,pitch,roll,rank} of fans){
+        const flutter=still?0:Math.sin(time*5.1+rank*.76+side*.23)*(.037+cast*.081);
+        branch.rotation.set(pitch+preparing*.27-cast*.46+flutter,side*(.12+preparing*.27+cast*.13),
+          roll+side*(preparing*.48-cast*.39+flinch*.20+sway));
+      }
+      for(const {hip,knee,toe,side,rank} of limbs){
+        const walk=still?0:Math.sin(phase*1.1+rank*1.61+side*.8)*gait;
+        hip.rotation.set(walk*.36+preparing*.09-cast*(rank===0?.26:.13),side*(walk*.19+cast*.12),side*(.03+preparing*.16+cast*.11));
+        knee.rotation.set(-walk*.18-preparing*.17+cast*.22,0,side*(-preparing*.25-cast*.12));
+        toe.rotation.set(-hip.rotation.x-knee.rotation.x,side*.093,-hip.rotation.z-knee.rotation.z);
+      }
+      const blink=still?0:1-smooth(.021,.104,Math.abs((time+faceOffset)%4.18-2.21));
+      for(const {stalk,lens,side} of eyes){
+        stalk.rotation.set(-.12*preparing+.24*cast+.28*flinch,side*(.14+preparing*.18-cast*.21),side*(.13+preparing*.27));
+        lens.scale.y=Math.max(.18,(1-blink*.81)*(1-preparing*.31-flinch*.64+cast*.09));
+      }
       if(element==="tideSweep") {
-        body.position.y-=preparing*.096;
-        body.rotation.x+=preparing*.18-cast*.33;
-        groups.head.rotation.x+=preparing*.17-cast*.17;
-        for(const {arm,palm,thumb,side} of groups.pincers) {
-          arm.rotation.x+=preparing*.78-cast*.34;
-          arm.rotation.y+=side*(preparing*.78-cast*.63);
-          arm.rotation.z+=side*(preparing*.17+cast*.42);
-          palm.rotation.x+=preparing*.48-cast*.29;
-          palm.rotation.z+=side*(preparing*.41-cast*.43);
-          thumb.rotation.z+=side*(preparing*.22-cast*.18);
+        body.position.y-=preparing*.105+landing*.054;
+        body.rotation.x+=preparing*.22-cast*.35;
+        groups.head.rotation.x+=preparing*.16-cast*.21;
+        for(const {arm,palm,jab,thumb,side} of groups.pincers) {
+          arm.rotation.x+=preparing*.89-cast*.42;
+          arm.rotation.y+=side*(preparing*.87-cast*.64);
+          arm.rotation.z+=side*(preparing*.18+cast*.43);
+          palm.rotation.x+=preparing*.52-cast*.34;
+          palm.rotation.z+=side*(preparing*.42-cast*.48);
+          jab.rotation.z+=side*(preparing*.42-cast*.22);
+          thumb.rotation.z+=side*(preparing*.49-cast*.38);
         }
       }
     }
@@ -793,7 +813,7 @@ export function creature(key,spec) {
     }
     if(element==="double"&&groups.pincers)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if((element==="double"||element==="water")&&groups.otter)return groups.otter.pawTips.map(tip=>tip.getWorldPosition(out).toArray());
-    if(element==="tideSweep"&&groups.tidalFins)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
+    if(element==="tideSweep"&&groups.reef)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if(element==="lanternGust"&&groups.lanternWings)return groups.lanternWings.map(tip=>tip.getWorldPosition(out).toArray());
     if(element==="petalGale"&&groups.gardenWings)return groups.gardenWings.map(tip=>tip.getWorldPosition(out).toArray());
     if(element==="springStep"&&groups.riverLegs)return groups.riverLegs.filter(leg=>leg.front).map(({toe})=>toe.getWorldPosition(out).toArray());

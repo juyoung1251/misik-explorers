@@ -34,7 +34,7 @@ function explorerGesture(pose,hostile,amount) {
 }
 const guardianScenes={
   forge:{distance:7.76,rise:2.71,aim:1.40,lens:36.5,size:1.75,center:.76,ward:1.97,light:"#ffae68"},
-  pier:{distance:8.00,rise:2.80,aim:1.40,lens:36,size:1.62,center:.72,ward:1.99,light:"#ace9eb"},
+  pier:{distance:7.72,rise:2.75,aim:1.39,lens:36.5,size:1.67,center:.72,ward:1.99,light:"#ace9eb"},
   market:{distance:8.51,rise:2.99,aim:1.77,lens:36.8,size:1.55,center:.81,ward:2.14,light:"#e9a58c"},
   valley:{distance:8.92,rise:2.92,aim:1.65,lens:37,size:1.56,center:1.06,ward:2.06,light:"#9fd9c6"},
   garden:{distance:8.48,rise:3.12,aim:1.79,lens:34.5,size:1.59,center:.94,ward:1.93,light:"#eed5a6"},
@@ -1006,6 +1006,7 @@ export function createScene(canvas, worldData) {
     if(friend)friend.contactShadow.visible=!floor;
     for(const battler of fightActors)battler.contactShadow.visible=!floor;
     floor?.update(frame.time,frame.still,hero,duel?fightActors[0]:friend,duel?fightActors[1]:null,duel);
+    environment.harbor?.wash(duel?spectacle.tideTrack:null,frame.time);
     dewLightFrame(forest,clock,quality);
     finish.draw(scene,camera,quality,scaleFactor,forest,lens,clock,sunlight.shadow);
     paintedEncounter=frame.battle?.enemy??"";
@@ -1018,7 +1019,7 @@ export function createScene(canvas, worldData) {
       woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,sporeGust:spectacle.sporeGust,
-      forgeImpact:spectacle.forgeImpact,leafCuts:spectacle.leafCuts,
+      forgeImpact:spectacle.forgeImpact,pierWave:spectacle.pierWave,pierDeck:environment?.harbor?.deck,leafCuts:spectacle.leafCuts,
       springStep:spectacle.springStep,forestGround:environment?.floor?.report,forestCanopy:environment?.canopy?.report,gorge:environment?.gorge?.report,
       market:environment?.market,frameTime:avgInterval};}
   };

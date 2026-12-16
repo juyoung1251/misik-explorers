@@ -1430,23 +1430,16 @@ function shellTint(out,a,y) {
   out.copy(shellGround).lerp(shellSlate,crest).lerp(shellClay,band*.18);
 }
 
-const reefBlue=new T.Color("#345776"),reefRim=new T.Color("#86b8b1"),reefViolet=new T.Color("#797f9f");
-function reefTint(out,a,y) {
-  const layers=.5+.5*Math.sin(y*58+4.2*Math.cos(a*3)+1.2*Math.sin(a*8));
-  const towardCrown=smooth(.43,.95,y);
-  out.copy(reefBlue).lerp(reefViolet,towardCrown*.45).lerp(reefRim,.22+layers**3*.34+towardCrown*.29);
-}
-
 export function sculptPebble(body,groups,variant="pebble") {
-  const wet=variant==="gPier",pottery=variant==="gJangyard";
-  const rust=wet?"#36506b":pottery?"#593e65":"#a95146",bronze=wet?"#487f94":pottery?"#896382":"#c8795b";
-  const cream=wet?"#bef0d9":pottery?"#f3ca8f":"#f0c497",slate=wet?"#52768e":pottery?"#725c7d":"#686d64";
+  const pottery=variant==="gJangyard";
+  const rust=pottery?"#593e65":"#a95146",bronze=pottery?"#896382":"#c8795b";
+  const cream=pottery?"#f3ca8f":"#f0c497",slate=pottery?"#725c7d":"#686d64";
   const shellRelief=(a,y)=>1+.084*Math.sin(3*a+y*8)+.054*Math.sin(7*a+y*11);
   model(body,"pebble-crustacean",[[.07,.03,.06],[.17,.40,.34],[.30,.52,.59],[.44,.58,.64],[.55,.54,.60],
     [.71,.43,.50],[.77,.25,.38],[.79,.035,.049]],[0,0,.062],rust,"leather",{around:38});
   model(body,"pebble-weathered-shell",[[.35,.43,.54,0,.11],[.44,.65,.63,0,.12], [.57,.678,.649,0,.13],
     [.70,.62,.58,0,.15],[.79,.52,.493,-.018,.12],[.90,.369,.411,-.035,.12], [.975,.16,.23,-.06,.116],[1.003,.014,.015,-.11,.108]],
-    [0,0,0],wet?"#c3e8df":pottery?"#997aa8":"#fffaf0",wet?"glaze":"stone",{around:51,tint:wet?reefTint:shellTint,deform:shellRelief});
+    [0,0,0],pottery?"#997aa8":"#fffaf0","stone",{around:51,tint:shellTint,deform:shellRelief});
   if(!pottery)for(const side of [-1,1])for(const [h,x,z,center] of [[.57,.678,.649,.13],[.70,.62,.58,.15]]) {
     const vein=[];
     for(let i=0;i<=20;i++) {
@@ -1454,28 +1447,11 @@ export function sculptPebble(body,groups,variant="pebble") {
       const radius=shellRelief(a,h)+.006;
       vein.push([Math.sin(a)*x*radius,h+Math.sin(a*7)*.009,center-Math.cos(a)*z*radius]);
     }
-    stitch(body,vein,wet?.016:.009,wet?(h<.6?"#57928d":"#c2dcd0"):h<.6?"#737968":"#b2ad89",wet?"glaze":"stone");
+    stitch(body,vein,.009,h<.6?"#737968":"#b2ad89","stone");
   }
-  if(wet)groups.tidalFins=[];
-  for(let i=0;i<9;i++) {
+  if(!pottery)for(let i=0;i<9;i++) {
     const a=i*2.399, r=.21+(i%4)*.109, x=Math.sin(a)*r,z=.09+Math.cos(a)*r;
-    if(wet) {
-      const reef=joint(body,x,.870-r*.31,z);reef.rotation.z=x*.57;
-      model(reef,"shore-shell-spire",[[0,.076,.061],[.097,.071,.055],[.175,.059,.046],[.251,.041,.041],[.307,.006,.007]],
-        [0,0,0],i%4?"#73a4aa":"#e5c9b2","glaze",{around:22,deform:(a,y)=>1+.19*Math.cos(a*8-y*31)});
-    } else if(!pottery) swell(body,[x,.957-r*.45,z],[.14+i%3*.042,.089,.156],i%3?"#829576":"#a0a77c","stone");
-  }
-  if(wet)for(const side of [-1,1]) {
-    for(let i=0;i<3;i++) {
-      const z=-.03+i*.28;
-      const fin=joint(body,side*(.51-.031*i),.81,z);
-      fin.rotation.set(.18+i*.19,side*.16,-side*(.53+i*.13));
-      groups.tidalFins.push({fin,side,rest:fin.rotation.z});
-      model(fin,"deep-pier-shell-crest",[[0,.11,.19],[.079,.124,.17],[.191,.096,.129,side*.019],
-        [.319,.052,.067,side*.054],[.408,.022,.032,side*.085],[.442,.005,.009,side*.11]],
-        [0,0,0],i===1?"#a8d9cd":"#679698","glaze",{around:26,deform:(a,y)=>1+.071*Math.sin(a*5+y*21)});
-      stitch(fin,[[0,.02,-.158],[side*.009,.123,-.163],[side*.045,.253,-.106],[side*.096,.401,-.04]],.012,"#d8eadd","glaze");
-    }
+    swell(body,[x,.957-r*.45,z],[.14+i%3*.042,.089,.156],i%3?"#829576":"#a0a77c","stone");
   }
   if(pottery) {
     const jar=joint(body,0,.64,.151);jar.rotation.z=-.16;
@@ -1494,13 +1470,12 @@ export function sculptPebble(body,groups,variant="pebble") {
     }
   }
   const head=groups.head;head.position.set(0,.425,-.484);
-  if(wet)groups.waterContact=joint(head,0,.015,-.176);
   const expression=groups.expression={eyes:[],brows:[]};
   model(head,"pebble-undershell-face",[[-.140,.12,.09],[-.104,.274,.168],[-.016,.328,.249], [.09,.277,.211], [.169,.154,.109]],
     [0,0,.029],bronze,"leather",{around:34});
   stitch(head,[[-.108,-.043,-.191],[-.02,-.072,-.213],[.054,-.063,-.201],[.095,-.032,-.194]],.010,"#553534","clay");
   groups.pincers=[];
-  if(!wet&&!pottery) {
+  if(!pottery) {
     const knot=joint(body,0,.86,-.232);
     knot.rotation.x=-.49;
     swell(knot,[0,0,0],[.338,.101,.283],"#a49169","stone");
@@ -1530,14 +1505,13 @@ export function sculptPebble(body,groups,variant="pebble") {
     const arm=joint(body,side*.457,.400,-.333);groups.arms.push(arm);
     stitch(arm,[[0,0,.03],[side*.207,-.032,-.122],[side*.291,.002,-.255]],.087,bronze,"clay");
     const palm=joint(arm,side*.341,.016,-.36);palm.rotation.x=-1.22;palm.rotation.z=side*.32;
-    if(wet)palm.scale.set(side<0?1.45:1.22,1.27,1.24);
-    else if(pottery)palm.scale.set(1.19,1.22,1.17);
+    if(pottery)palm.scale.set(1.19,1.22,1.17);
     model(palm,"pebble-claw-palm",[[-.164,.039,.038],[-.109,.147,.132],[.015,.212,.158],[.119,.213,.139],[.207,.119,.091]],
       [0,0,0],bronze,"leather",{around:37,deform:(a,y)=>1+.044*Math.sin(a*5+y*22)});
     const jab=joint(palm,side*.068,.103,-.023);jab.rotation.z=side*.20;
     model(jab,`pebble-jaw-${side}`,[[0,.128,.087],[.124,.109,.071],[.213,.080,.060,-side*.037],[.284,.039,.039,-side*.100],[.293,.007,.011,-side*.145]],
       [0,0,0],cream,"leather",{around:37});
-    stitch(jab,[[side*.075,.057,-.071],[side*.052,.144,-.062],[side*.011,.206,-.049],[-side*.087,.274,-.017]],.009,wet?"#86b0a1":"#aa785b","clay");
+    stitch(jab,[[side*.075,.057,-.071],[side*.052,.144,-.062],[side*.011,.206,-.049],[-side*.087,.274,-.017]],.009,"#aa785b","clay");
     const thumb=joint(palm,-side*.126,.065,.011);
     model(thumb,`pebble-thumb-${side}`,[[0,.082,.074],[.093,.071,.060],[.185,.043,.039,side*.044],[.227,.008,.011,side*.100]],
       [0,0,0],slate,"stone",{around:33});
