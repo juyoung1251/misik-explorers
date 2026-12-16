@@ -647,9 +647,74 @@ function forgeDebris(parent) {
   };
 }
 
+function waterCharge(parent) {
+  const vessel=new T.Group();
+  const lens=new T.Mesh(new T.SphereGeometry(1,32,16),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    uniforms:{age:{value:0},opacity:{value:0}},
+    vertexShader:`varying vec3 vObject;
+      varying vec3 vToEye;
+      varying vec3 vNormal;
+      void main(){
+        vec4 at=modelViewMatrix*vec4(position,1.);
+        vObject=position;vNormal=normalize(normalMatrix*normal);vToEye=-at.xyz;
+        gl_Position=projectionMatrix*at;
+      }`,
+    fragmentShader:`varying vec3 vObject;
+      varying vec3 vToEye;
+      varying vec3 vNormal;
+      uniform float age;
+      uniform float opacity;
+      void main(){
+        vec3 n=normalize(vNormal),v=normalize(vToEye);
+        float edge=pow(1.-max(0.,dot(n,v)),2.35);
+        float shine=pow(max(0.,dot(reflect(-normalize(vec3(-.58,.79,.60)),n),v)),32.);
+        float stream=sin(12.*vObject.y+4.3*cos(vObject.x*4.+vObject.z*3.)-age*32.);
+        vec3 deep=mix(vec3(.019,.14,.36),vec3(.13,.51,.77),.5+.5*stream);
+        vec3 color=mix(deep,vec3(.54,.89,1.),edge*.85)+shine*vec3(1.,1.,.95);
+        gl_FragColor=vec4(color,opacity*clamp(.49+edge*.33+shine*.44,0.,1.));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }));
+  const drops=new T.InstancedMesh(new T.SphereGeometry(1,12,8),new T.MeshPhysicalMaterial({
+    color:"#9cddf8",emissive:"#1673a4",emissiveIntensity:.28,roughness:.16,clearcoat:.8
+  }),12);
+  drops.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  drops.frustumCulled=false;
+  const point=new T.Object3D();
+  lens.renderOrder=4;
+  vessel.add(lens,drops);parent.add(vessel);
+  vessel.visible=false;
+  return {clear(){vessel.visible=false;},draw(age,press,source,alongX,alongZ){
+    const strength=smooth(.05,.17,age)*(1-smooth(.232,.350,age));
+    if(strength<.015)return;
+    const radius=(.069+.113*press)*Math.sqrt(strength);
+    vessel.position.set(source[0]+alongX*.19,source[1]+.020,source[2]+alongZ*.19);
+    lens.scale.set(radius*1.09,radius,radius);
+    lens.material.uniforms.age.value=age;
+    lens.material.uniforms.opacity.value=strength;
+    for(let i=0;i<drops.count;i++) {
+      const spin=i*2.39996+age*(i%2?7.2:10.1);
+      const orbit=radius+(.065+i%4*.035)*(1-press*.35);
+      const side=Math.cos(spin)*orbit;
+      const front=Math.sin(spin*1.3)*orbit*.53;
+      const size=(.014+i%3*.0045)*strength;
+      point.position.set(alongZ*side+alongX*front,Math.sin(spin)*orbit,alongZ*front-alongX*side);
+      point.rotation.set(spin,0,spin-.20);
+      point.scale.set(size,size*1.92,size);
+      point.updateMatrix();
+      drops.setMatrixAt(i,point.matrix);
+    }
+    drops.instanceMatrix.needsUpdate=true;
+    vessel.visible=true;
+  },get visible(){return vessel.visible;}};
+}
+
 export function battleSpectacle(parent) {
   const arrows=Array.from({length:4},()=>ribbon(parent));
   const current=currentMesh(parent);
+  const gathering=waterCharge(parent);
   const splash=waterFan(parent);
   const breaker=tideCrest(parent);
   const fragments=elementalPieces(parent);
@@ -674,6 +739,7 @@ export function battleSpectacle(parent) {
     for(const arrow of arrows)arrow.mesh.visible=false;
     for(const surface of floor)surface.visible=false;
     halo.visible=dots.points.visible=current.mesh.visible=splash.mesh.visible=breaker.mesh.visible=false;
+    gathering.clear();
     fragments.clear();
     blossoms.clear();
     brokenWard.clear();
@@ -681,7 +747,7 @@ export function battleSpectacle(parent) {
     tower.intensity=0;
   }
 
-  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light,wardRadius,contactAnchored,sockets,strikeGround}) {
+  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light,wardRadius,muzzle,contactAnchored,sockets,strikeGround}) {
     clear();
     if(!pose.live||!fx)return;
     const {age,element,charge,contact}=pose;
@@ -700,6 +766,7 @@ export function battleSpectacle(parent) {
     core.set(style.core);rim.set(style.rim);
     const distance=Math.hypot(ex-sx,ez-sz)||1;
     const perpendicularX=(ez-sz)/distance,perpendicularZ=-(ex-sx)/distance;
+    if(liquid&&muzzle&&!light&&!still)gathering.draw(age,charge,source,-perpendicularZ,perpendicularX);
     if(liquid&&!contactAnchored) {
       ex=blend(ex,sx,.13);ey=blend(ey,sy,.13);ez=blend(ez,sz,.13);
     }
@@ -903,5 +970,5 @@ export function battleSpectacle(parent) {
       tower.intensity=liquid||tide||spring?peak*(light?5:11)+charge*8:peak*(light?20:lantern?30:leaves?28:flameWake?42:slam?38:74)+charge*(light?9:26);
     }
   }
-  return {draw,clear};
+  return {draw,clear,get waterGathering(){return gathering.visible;}};
 }

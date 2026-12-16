@@ -505,24 +505,33 @@ export function creature(key,spec) {
       acornLeaf.rotation.z=-.82-rush*.27-flinch*.29+celebrate*.43;
     }
     if(groups.otter) {
-      const {dew,paddle}=groups.otter;
+      const {dew,paddle,jaw,mouth,whiskers}=groups.otter;
       const press=element==="water"?charge:0;
       const launch=element==="water"?strike:0;
-      groups.head.rotation.x-=press*.17+regard*.18+celebrate*.21;
-      groups.head.rotation.y+=regard*.22;
-      groups.tail.rotation.x-=press*.53;
-      paddle.rotation.x=1.01+press*.24-launch*.32-celebrate*.49;
-      paddle.rotation.y=.19+celebrate*.36+flinch*.27;
+      const inhale=smooth(.20,.96,press),release=smooth(.18,.73,launch);
+      const open=Math.max(.12+regard*.09+celebrate*.34,inhale*.77,release)+hurt*.29;
+      jaw.rotation.x=-.47*open-flinch*.14;
+      mouth.scale.set(1+open*.10,.085+open*.62,.90+open*.09);
+      mouth.position.y=-.165-open*.028;
+      groups.head.rotation.x-=press*.23+regard*.13+celebrate*.21;
+      groups.head.rotation.y+=regard*.31+release*.15;
+      groups.waterOutlet.position.y=-.175-open*.037;
+      groups.tail.rotation.x-=press*.38;
+      paddle.rotation.x=.69+press*.19-launch*.41-celebrate*.49;
+      paddle.rotation.y=.23+celebrate*.36+flinch*.27-release*.31;
       for(const [i,{drop,turn}] of dew.entries()) {
         drop.rotation.z=turn+(still?0:Math.sin(time*4.4+i*1.9)*.072)+((i?1:-1)*launch*.40);
         drop.rotation.x=launch*.55-press*.34+flinch*.46;
         drop.scale.set(1-press*.09,1+press*.23-flinch*.24,1-press*.06);
       }
-      for(const [i,arm] of groups.arms.entries()) {
-        arm.rotation.x+=press*(i?.82:.62)-launch*(i?.39:.74)-celebrate*(i?1.01:.52);
-        arm.rotation.z+=(i?1:-1)*(.15*press+flinch*.30+celebrate*.51);
+      for(const [i,fan] of whiskers.entries()) {
+        fan.rotation.set(.09*inhale,.16*release*(i?1:-1), (i?1:-1)*(.23*release-.19*flinch+(still?0:Math.sin(time*5+i)*.048)));
       }
-      body.position.y+=celebrate*.23;
+      for(const [i,arm] of groups.arms.entries()) {
+        arm.rotation.x+=press*(i?.73:.49)-launch*(i?.51:1.07)-celebrate*(i?1.01:.52);
+        arm.rotation.z+=(i?1:-1)*(.21*press+flinch*.30+celebrate*.51-release*(i?.21:.12));
+      }
+      body.position.y+=celebrate*.23-inhale*.085;
       body.rotation.z+=celebrate*.16;
     }
     if(key==="pebble") {

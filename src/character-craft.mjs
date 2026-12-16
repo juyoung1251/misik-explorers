@@ -468,7 +468,7 @@ export function tailoredExplorer() {
   }};
 }
 
-const otterBlue=new T.Color("#396cac"),otterLight=new T.Color("#6299cb"),otterCream=new T.Color("#f3ddbb"),otterDark=new T.Color("#264d84");
+const otterBlue=new T.Color("#315e9a"),otterLight=new T.Color("#6497c8"),otterCream=new T.Color("#f5dfbb"),otterDark=new T.Color("#1f386b");
 function bodyTint(out,a,h) {
   const front=Math.cos(a), soft=.20+.16*Math.cos(a-h*7)+.075*Math.sin(a*6+h*19);
   const fringe=Math.sin(h*80+a*5)*.017+Math.sin(h*38-a*4)*.021;
@@ -476,30 +476,41 @@ function bodyTint(out,a,h) {
   out.copy(otterDark).lerp(otterBlue,.69+soft).lerp(otterCream,patch);
 }
 function cheekTint(out,a,h) {
-  const front=Math.cos(a), soft=.19+.16*Math.cos(a-h*7)+.10*Math.sin(a*6+h*19);
-  const patch=smooth(.49,.69,front+.47*smooth(-.06,-.246,h))*(1-smooth(-.085,-.024,h));
-  out.copy(otterBlue).lerp(otterLight,soft).lerp(otterCream,patch);
+  const front=Math.cos(a),back=(1-front)*.5;
+  const cap=smooth(-.06,.27,h)*(.28+front*.12)+.058*Math.sin(a*7+h*21);
+  const patch=smooth(.62,.88,front+.37*smooth(-.06,-.246,h))*(1-smooth(-.088,-.019,h));
+  out.copy(otterDark).lerp(otterBlue,.90-back*.25).lerp(otterLight,cap).lerp(otterCream,patch);
+}
+
+const muzzleShadow=new T.Color("#c8a17d");
+function muzzleTint(out,a,h) {
+  out.copy(muzzleShadow).lerp(otterCream,.39+.36*smooth(-.2,-.067,h)+Math.cos(a)*.17);
+}
+
+function paddleTint(out,a,h) {
+  const band=Math.sin(a*6+h*10)*.07;
+  out.copy(otterDark).lerp(otterBlue,.43+.34*Math.cos(a)+band).lerp(otterLight,.18*smooth(-.28,.29,h));
 }
 
 export function sculptOtter(body,groups) {
-  const blue="#396dac",warm="#f4dabb",deep="#2b558b",white="#f6e4bd";
+  const blue="#396ca7",deep="#254677",white="#f6e4bd";
   const shell=[[.064,.079,.088,0,.039],[.102,.220,.211,0,.046],[.193,.274,.294,0,.039],[.340,.326,.335,0,.030],
     [.496,.319,.331,0,.006],[.673,.256,.281,0,-.045],[.813,.201,.201,0,-.098],[.879,.139,.149,0,-.121],[.898,.029,.044,0,-.128]];
   model(body,"otter-pear-body",shell,[0,0,0],"#ffffff","fur",{tint:bodyTint,around:54});
   const head=groups.head;head.position.set(0,.943,-.153);
-  const expression=groups.expression={eyes:[],brows:[]};
-  head.scale.set(1.035,.93,1.013);
+  const expression=groups.expression={eyes:[],brows:[]},whiskers=[];
+  head.scale.set(1.02,.94,1.04);
   model(head,"otter-cheek-head",[[-.263,.040,.072,0,-.045],[-.224,.199,.200,0,-.056],[-.152,.287,.274,0,-.068],
     [-.020,.314,.289,0,-.026],[.124,.294,.244,0,.027],[.230,.242,.206,0,.036],
     [.299,.151,.138,0,.052],[.317,.034,.048,0,.057]], [0,0,0],"#ffffff","fur",{tint:cheekTint,around:50});
   for(const side of [-1,1]) {
     const ear=joint(head,side*.273,.197,.068);
     groups.ears.push(ear);ear.rotation.z=side*-.30;
-    swell(ear,[0,0,.023],[.181,.197,.137],blue,"fur");
-    swell(ear,[0,.007,-.031],[.113,.128,.042],"#9ab9d1");
-    swell(head,[side*.087,-.119,-.304],[.260,.176,.186],warm,"fur");
-    expression.eyes.push(eye(head,side*.207,.011,-.238,.404,"#513329",{white:true,turn:-side*.48}));
-    expression.brows.push(stitch(head,[[side*.153,.080,-.267],[side*.211,.102,-.254],[side*.253,.083,-.224]],.013,deep,"fur"));
+    swell(ear,[0,0,.017],[.191,.207,.151],blue,"fur");
+    swell(ear,[0,.010,-.043],[.124,.132,.050],"#274578","fur");
+    swell(ear,[0,-.001,-.059],[.092,.102,.029],"#7195ba","fur");
+    expression.eyes.push(eye(head,side*.193,.032,-.244,.440,"#5d4538",{turn:-side*.52}));
+    expression.brows.push(stitch(head,[[side*.135,.102,-.274],[side*.195,.134,-.265],[side*.250,.107,-.223]],.015,deep,"fur"));
     for(let i=0;i<4;i++) {
       const lip=joint(head,side*(.220+i*.018),-.075-i*.039,-.259+i*.029);
       lip.rotation.set(.31+i*.039,side*.14,side*(.97-i*.11));
@@ -514,10 +525,13 @@ export function sculptOtter(body,groups) {
         [.102,.023,.017,-.026],[.125,.002,.004,-.038]],
         [0,0,0],i>2?blue:"#d8ccb1","fur",{around:16});
     }
-    for(let w=0;w<3;w++) {
-      const sy=-.106-w*.026;
-      stitch(head,[[side*.178,sy,-.366],[side*.255,sy+.007,-.373],[side*(.336+w*.0165),sy+.022-w*.017,-.350]],
-        .0068,"#e8ddbd","clay");
+    const fan=joint(head,side*.143,-.104,-.384);
+    whiskers.push(fan);
+    for(let w=0;w<4;w++) {
+      const sy=-w*.021;
+      stitch(fan,[[0,sy,0],[side*.081,sy+.007,-.017],[side*.171,sy+.027-w*.016,-.009],
+        [side*(.220+w*.012),sy+.039-w*.023,.020+w*.008]],.0044,"#ffe7bb","clay");
+      if(w<3)swell(head,[side*(.126+w*.020),-.099-w*.022,-.396+w*.007],[.016,.014,.012],"#8e6956","fur");
     }
     const arm=joint(body,side*.253,.63,-.060);arm.rotation.z=side*.38;
     groups.arms.push(arm);
@@ -525,11 +539,16 @@ export function sculptOtter(body,groups) {
       [-.114,.109,.123,0,-.007],[.016,.083,.096]],
       [0,0,0],blue,"fur",{around:30});
     swell(arm,[0,-.317,-.085],[.161,.105,.161],white);
+    for(let toe=-1;toe<=1;toe++)swell(arm,[toe*.040,-.339,-.133],[.022,.029,.013],"#aa937a","fur");
     const foot=joint(body,side*.154,.112,-.064);
     groups.legs.push(foot);
     model(foot,"otter-web-foot",[[-.117,.019,.029,0,-.04],[-.100,.112,.205,0,-.082],[-.042,.139,.193,0,-.081],
       [.031,.109,.140,0,-.072],[.077,.049,.052,0,-.035]],
       [0,0,0],deep,"clay",{around:30});
+    for(let toe=-1;toe<=1;toe++) {
+      const x=toe*.062;
+      stitch(foot,[[x*.79,-.060,-.221],[x,-.058,-.255],[x*1.05,-.072,-.269]],.006,"#6891bb","fur");
+    }
     const trail=[];
     for(let i=0;i<=23;i++) {
       const t=i/23,a=t*TAU*1.02-.4,r=.024+t*.138;
@@ -539,30 +558,39 @@ export function sculptOtter(body,groups) {
     }
     stitch(body,trail,.029,"#eed7b3","clay");
   }
-  swell(head,[0,-.118,-.409],[.121,.080,.083],"#242229","eye");
-  const mouth=joint(head,.033,-.197,-.365);mouth.rotation.y=-.18;
-  swell(mouth,[0,0,.009],[.137,.109,.041],"#492d2d");
-  swell(mouth,[0,-.026,-.017],[.074,.046,.012],"#d48f83");
-  stitch(mouth,[[-.060,.012,.009],[-.026,.039,-.009],[.024,.040,-.010],[.061,.010,.008]],.006,"#c39878","clay");
-  expression.mouth=mouth;
-  groups.waterOutlet=joint(mouth,0,.001,-.092);
+  model(head,"otter-joined-muzzle",[[-.177,.072,.037,0,-.326],[-.165,.138,.067,0,-.353],[-.127,.193,.096,0,-.340],
+    [-.086,.181,.098,0,-.337],[-.055,.125,.070,0,-.319],[-.039,.047,.028,0,-.301]],
+    [0,0,0],"#ffffff","fur",{around:46,tint:muzzleTint,deform:(a,y)=>1+.051*Math.cos(a*3)*smooth(-.04,-.12,y)});
+  model(head,"otter-heart-nose",[[-.126,.016,.012,0,-.430],[-.108,.052,.032,0,-.435],[-.083,.076,.046,0,-.423],
+    [-.062,.059,.030,0,-.405],[-.054,.026,.015,0,-.409]],
+    [0,0,0],"#282334","eye",{around:34});
+  swell(head,[-.020,-.071,-.446],[.036,.009,.014],"#9399a7","glaze");
+  const jaw=joint(head,0,-.173,-.190);
+  swell(jaw,[0,-.018,-.151],[.237,.076,.168],"#e9caa3","fur");
+  const mouth=joint(head,0,-.166,-.357);
+  swell(mouth,[0,-.009,0],[.200,.166,.156],"#342432");
+  swell(jaw,[0,.001,-.203],[.109,.018,.074],"#d8838c","glaze");
+  for(const side of [-1,1])swell(head,[side*.057,-.163,-.391],[.031,.041,.025],"#fff0ce","glaze");
+  groups.waterOutlet=joint(head,0,-.175,-.448);
   const ripple=joint(head,0,.262,.036);
   groups.crown=ripple;
   const dew=[];
-  for(const [dx,y,z,radius,turn] of [[-.104,.178,.011,.098,.55],[.096,.089,.090,.081,-.61]]) {
+  for(const [dx,y,z,radius,turn] of [[-.112,.19,.016,.103,.64],[.092,.123,.081,.083,-.94]]) {
     const drop=joint(ripple,dx,y,z);drop.rotation.z=turn;
     dew.push({drop,turn});
-    model(drop,`dew-drop-${radius}`,[[-.146,.005,.007],[-.074,radius*.63,radius*.52],[.003,radius*.93,radius*.70],[.062,radius*.74,radius*.62],[.093,.016,.014]],
-      [0,0,0],dx<0?"#60c7e7":"#7eddf3","glaze",{around:26});
-    swell(drop,[-.023,.048,-.053],[.025,.036,.011],"#c8f0f6","glaze");
+    model(drop,`dew-drop-${radius}`,[[-.202,.005,.006,0,-.018],[-.119,radius*.30,radius*.28,.019,-.005],
+      [-.066,radius*.62,radius*.47,.021,.008],[.011,radius*.97,radius*.73,.010,-.002],
+      [.072,radius*.75,radius*.54,-.008,-.010],[.104,.013,.016,-.024,-.011]],
+      [0,0,0],dx<0?"#3bbfe4":"#59cbe5","glaze",{around:32});
+    swell(drop,[-.019,.050,-.051],[.038,.028,.013],"#c7f4fa","glaze");
   }
   const tail=groups.tail;tail.position.set(0,.228,.274);
   const paddle=joint(tail,0,.086,.305);
-  paddle.rotation.x=1.01;paddle.rotation.y=.19;
-  groups.otter={dew,paddle};
+  paddle.rotation.x=.69;paddle.rotation.y=.23;
+  groups.otter={dew,paddle,jaw,mouth,whiskers};
   model(paddle,"otter-rounded-paddle",[[-.352,.006,.009],[-.302,.110,.052],[-.176,.200,.073],[.017,.216,.079],
     [.168,.170,.069],[.273,.083,.041],[.321,.005,.009]],
-    [0,0,0],"#3e6ea6","fur",{around:39,deform:(a,y)=>1+.037*Math.cos(a*6+y*9)});
+    [0,0,0],"#ffffff","fur",{around:44,tint:paddleTint,deform:(a,y)=>1+.049*Math.cos(a*6+y*9)});
   for(let i=-2;i<=2;i++) {
     const u=i*.070;
     stitch(paddle,[[u*.47,-.229,-.053],[u*.93,-.111,-.071],[u,.032,-.081],[u*.69,.185,-.057],[u*.39,.255,-.036]],
