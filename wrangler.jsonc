@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "misik-explorers",
+  "name": "muddy-thunder-1e72",
   "compatibility_date": "2025-11-01",
   "workers_dev": true,
   "preview_urls": true,

@@ -595,7 +595,8 @@ function castleStoryView() {
   const [speaker, line] = lines[page];
   const last = page === lines.length - 1;
   const reply = last ? (kind === "challenge" ? "결전 시작" : "탐험으로 돌아가기") : "다음";
-  const portrait = `<img src="assets/${speaker === "서리" ? "castle-keeper" : "castle-regent"}.png" alt="" class="story-portrait">`;
+  const portrait = speaker === "서리" ? '<img src="assets/castle-keeper.png" alt="" class="story-portrait">'
+    : `<div class="story-portrait story-regent" aria-hidden="true">${portraitMarkup("gCastle")}</div>`;
   return `<div class="story-chapter"><span aria-hidden="true">✦</span> ${kind === "welcome" ? "달맞이 다리" : "달유리 대전"} <span aria-hidden="true">✦</span></div>
     <div class="story-card">${portrait}<div class="story-text">
       <h2 tabindex="-1" data-heading>${speaker}</h2><p>${line}</p>
@@ -1096,6 +1097,7 @@ function loop(now) {
     cameraYaw, friend: state.active ? { ...companion, key: state.active, level: companionLevel(state.crew[state.active].xp) } : null,
     intro: panelMode === "intro", story: sceneStory?.kind, battle: state.battle, fx, wild: fauna, flags: state.flags,
     steamActive: steamActive(), lowTide: lowTide(), gustActive: gustActive(), routeStep: routeProgress(field,state.flags),
+    castleSeals: shownCastleSeals(state.battle),
     gardenSeals: state.battle?.garden ? shownGardenSeals(state.battle,fx?.effect==="gardenBloom"&&fx.healthRemaining>0)
       : state.cleared.includes("garden") ? MENU_SEALS.length : 0,
     footprints, still: motionPreference.matches

@@ -7,6 +7,7 @@ import { buildObservatory, COURT_FLOOR, COURT_Z } from "./observatory.mjs";
 import { buildDewForest, DEW_ENCOUNTER_Z } from "./dew-forest.mjs";
 import { battleSpectacle, combatPose, guardWard } from "./battle-visuals.mjs";
 import { encounterVisuals } from "./encounter-visuals.mjs";
+import { moonArena } from "./moon-arena.mjs";
 import { sceneFinish } from "./scene-finish.mjs";
 
 export { impactDelay, followImpactDelay } from "./battle-visuals.mjs";
@@ -148,6 +149,7 @@ export function createScene(canvas, worldData) {
   const dust=new T.Group();
   const spectacle=battleSpectacle(ambientParticles);
   const moments=encounterVisuals(ambientParticles);
+  const moonCourt=moonArena(scene);
   const ward=guardWard(ambientParticles);
   scene.add(ambientParticles,dust);
   const dustMat=new T.MeshBasicMaterial({color:"#ffdab0",transparent:true,opacity:.64,depthWrite:false,toneMapped:false});
@@ -521,6 +523,7 @@ export function createScene(canvas, worldData) {
     fightActors=[];duelDecks=[];duelTokens=[];
     spectacle.clear();
     moments.clear();
+    moonCourt.clear();
     ward.hide();
   }
 
@@ -580,7 +583,8 @@ export function createScene(canvas, worldData) {
     const celebrate=victory?(frame.still?.24:pulse(.23,.79)+pulse(.87,1.28)*.48):0;
     const liftFrame=victory&&frame.friend.key==="acorn"?smooth(.10,.37,elapsed)*(1-smooth(.92,1.37,elapsed)):0;
     const collapse=defeat?(frame.still?Number(elapsed>.66):smooth(.68,1.14,elapsed)):0;
-    const castleStage=f.castle?Math.min(2,Math.floor(f.seal/2)):0;
+    const castleStage=f.castle?Math.min(2,Math.floor(frame.castleSeals/2)):0;
+    const stance=f.castle?materialForStance(frame.castleSeals):null;
     const ground=arena?0:observatory?COURT_FLOOR:Math.max(.11,fieldHeight(x-2,z+.84),fieldHeight(x+2.66,z-1.27));
     const ax=x-(observatory?2.43:forest?1.60:2.15),az=z+(observatory?.93:forest?.76:.78);
     const bx=x+(observatory?2.81:forest?2.93:2.65),bz=z-(observatory?1.06:forest?1.19:1.37);
@@ -626,7 +630,7 @@ export function createScene(canvas, worldData) {
     });
     fightActors[1].update({
       ...animation,x:movedB,y:footB,z:arcB,turn:blendTurn(blendTurn(arrivalRoots?.wild.turn??enemyTurn,enemyTurn,settle),2.97,joinView*.91),
-      scale:enemyScale,stage:garden?frame.gardenSeals:castleStage,
+      scale:enemyScale,stage:garden?frame.gardenSeals:castleStage,stanceTint:stance?.ink,
       motion:Math.max(arrivalHop*.83,stepTrust),alert:Math.max(arrivalHop*.91,flinchAway*.87),
       curiosity:invitation?.48:trust*(1-joinView*.67),relief:joinView,
       guard:f.guard,yielding:victory?reveal:0,...(hostile?acting:receiving),jump:(hostile?pose.lift:0)+arrivalHop*.24
@@ -672,8 +676,7 @@ export function createScene(canvas, worldData) {
       gem.material.emissive.set(lamps[i]);
       gem.material.emissiveIntensity=activated?.79:i===f.seal?.20:0;
     }
-    if(f.castle) {
-      const stance=materialForStance(f.seal);
+    if(stance) {
       hue.position.set(x+.7,4.2,z-3.9);
       hue.color.set(stance.ink);
       hue.intensity=32+f.seal*6+(effect==="sealPulse"?pose.contact*29:0);
@@ -693,7 +696,7 @@ export function createScene(canvas, worldData) {
       hue.intensity=30+pose.contact*15+Number(f.guard)*14+(forge&&pose.element==="forgeSlam"?pose.charge*11:pier&&pose.element==="tideSweep"?pose.charge*8:0);
     }
     const A=[movedA,footA+(frame.friend.key==="current"?.92:.76)*friendlyScale+pose.lift*(hostile?0:1),arcA];
-    const B=[movedB,footB+(theater?.center??(f.enemy==="gForest"?1.09:f.enemy==="gObservatory"?1.12:.75))*enemyScale+pose.lift*(hostile?1:0),arcB];
+    const B=[movedB,footB+(theater?.center??(stance?1.15:f.enemy==="gForest"?1.09:f.enemy==="gObservatory"?1.12:.75))*enemyScale+pose.lift*(hostile?1:0),arcB];
     const caster=hostile?1:0,receiver=hostile?0:1;
     const waterStart=liquid?fightActors[caster].waterAnchor(true,waterOrigin)?.toArray():null;
     const waterEnd=liquid?fightActors[receiver].waterAnchor(false,waterContact)?.toArray():null;
@@ -707,7 +710,7 @@ export function createScene(canvas, worldData) {
     const wardRadius=theater?.ward??(forest?2.1:1.7);
     const breaking=!hostile&&!frame.still&&pose.element==="break"&&pose.age*1000<(frame.fx?.delay??0);
     ward.draw(f.guard||breaking,B,footB,wardRadius,theater?.light??"#dfe99a",frame);
-    return {origin:{x,z},wildYaw:duelOrigin.yaw??0,castleStage,pose,hostile,observatory,forest,forge,pier,market,valley,theater,A,B,footA,footB,wardRadius,
+    return {origin:{x,z},wildYaw:duelOrigin.yaw??0,castleStage,stance,pose,hostile,observatory,forest,forge,pier,market,valley,theater,A,B,footA,footB,wardRadius,
       waterStart,waterEnd,sockets,strikeGround,reveal,defeat,liftFrame,intro,attempt,refused,joined,elapsed,joinView,
       offer:attempt&&hero.root.visible?hero.handAnchor(offerPoint).toArray():null};
   }
@@ -744,13 +747,13 @@ export function createScene(canvas, worldData) {
       desired.set(x-(forge?2.44:pier?2.69:market?2.33:valley?2.61:2.06)+wobble,ground+theater.rise+(portrait?.86:0),z+theater.distance+(portrait?2.13:0));
       focus.set(x+(forge?.10:valley?.37:.22)+wobble,ground+theater.aim,z-(valley?1.18:pier?1.07:.65));
     } else if(frame.battle) {
-      const stage=isDuel?.castleStage??0;
+      const stage=isDuel?.castleStage??0,royal=isDuel?.stance;
       const wobble=frame.still?0:(isDuel?.pose.contact??0)*.087*Math.sin(frame.time*73);
       const ground=castle?0:fieldHeight(x,z);
       const clearing=field.id==="forest"&&!frame.battle.guardian;
-      const [ox,oz]=rotateView(-(clearing?2.08:2.68)+stage*.55,(clearing?8.08:9.45)+(portrait?2.9:0),isDuel?.wildYaw??0);
-      desired.set(x+ox+wobble,ground+(clearing?2.67:3.68)-stage*.22+(portrait?1.04:0),z+oz);
-      focus.set(x-.22+wobble,ground+(clearing?1.14:1.22),z-.38);
+      const [ox,oz]=rotateView(-(clearing?2.08:2.68)+stage*.39,(clearing?8.08:royal?9.35:9.45)+(portrait?2.9:0),isDuel?.wildYaw??0);
+      desired.set(x+ox+wobble,ground+(clearing?2.67:royal?4.03:3.68)-stage*.15+(portrait?1.04:0),z+oz);
+      focus.set(x+(royal?.24:-.22)+wobble,ground+(clearing?1.14:royal?1.74:1.22),z-.38);
     } else if(frame.story&&castle) {
       if(frame.story==="welcome") {
         desired.set(-1.52,5.0+(portrait?1.8:0),13.75);
@@ -902,7 +905,9 @@ export function createScene(canvas, worldData) {
       }
       const light=quality==="light"||scaleFactor<.77;
       moments.draw({...duel,light,still:frame.still});
-      if(duel.attempt||duel.joined)spectacle.clear();
+      const royalAttack=duel.stance&&moonCourt.draw({...duel,stage:duel.castleStage,fx:hit,enemy:B,target:A,foot:footA,light,still:frame.still,time:frame.time});
+      if(!duel.stance)moonCourt.clear();
+      if(duel.attempt||duel.joined||royalAttack)spectacle.clear();
       else spectacle.draw(frame.fx,duel.pose,waterStart??(hostile?B:A),waterEnd??(hostile?A:B),hostile?footB:footA,hostile?footA:footB,camera,
         {still:frame.still,light,wardRadius,contactAnchored:Boolean(waterEnd),sockets,strikeGround});
       camera.updateMatrixWorld();
@@ -934,7 +939,7 @@ export function createScene(canvas, worldData) {
     onContextLost(callback){onContextLost=callback;},
     get hasRoseGlass(){return glass.ready;},
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
-      woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),encounter: moments.report,
+      woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       gardenBlooms:environment?.gardenBlooms??0,characterMaterials:characterMaterialsReady(),frameTime:avgInterval};}
   };
 }

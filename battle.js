@@ -8,6 +8,13 @@ const GUARDIAN_COUNTERS = {
   gGarden: { effect: "petalGale", title: "꽃바람 돌개", windup: "꽃갓 왕관새가 꼬리깃을 펼쳐 꽃잎을 모아요!", color: "#efb1c6" }
 };
 
+function shownCastleSeals(b) {
+  if (!b?.castle) return 0;
+  const pending = b.phase === "feedback" && (b.seal === 2 || b.seal === 4)
+    && b.move === "shield" && QUESTION_BY_ID.get(b.question)?.answer === b.choice;
+  return b.seal - Number(pending);
+}
+
 function shownGardenSeals(battle,opening) {
   return battle?.garden ? Math.max(0,battle.seal-Number(Boolean(opening))) : 0;
 }
@@ -329,7 +336,7 @@ function createBattle(state, io) {
     const question = QUESTION_BY_ID.get(b.question);
     const enemy = SPECIES[b.enemy];
     const nextSeal = b.castle ? AREA_LABELS[CASTLE_TRIALS[b.seal]] : b.garden ? MENU_SEALS[b.seal]?.[0] : "";
-    const stance = b.castle ? castleStance(b.seal) : null;
+    const stance = b.castle ? castleStance(shownCastleSeals(b)) : null;
     const trial = b.expedition ? expeditionStance(b.expedition,b.seal) : null;
     const impact = io.impact();
     const opening = b.garden && impact?.effect === "gardenBloom" && impact.pending > 0;

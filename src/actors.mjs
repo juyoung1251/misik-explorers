@@ -2,6 +2,7 @@ import * as T from "three";
 import { PI, blend, clamp, put, joint, tube, contact, smooth } from "./visual.mjs";
 import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn } from "./character-craft.mjs";
 import { forgeGuardian, marketGuardian, hornGuardian, gardenGuardian } from "./guardian-craft.mjs";
+import { moonRegent } from "./moon-regent.mjs";
 
 function detail(root,shape,p,size,color,options) {
   return put(root,shape,...p,...size,color,options);
@@ -340,7 +341,8 @@ export function creature(key,spec) {
   const long=["otter","rabbit","goat","regent"].includes(spec.model);
   const heavy=["crab","beetle","snail"].includes(spec.model);
   const shadow=contact(root,spec.guardian?2.05:heavy?1.41:1.12,spec.guardian?1.4:1.00);
-  if(key==="gObservatory") starGuardian(body,spec,groups);
+  if(key==="gCastle") moonRegent(body,groups);
+  else if(key==="gObservatory") starGuardian(body,spec,groups);
   else if(key==="gForest") sculptElder(body,groups);
   else if(key==="current") sculptOtter(body,groups);
   else if(["pebble","gPier","gJangyard"].includes(key)) sculptPebble(body,groups,key);
@@ -361,10 +363,11 @@ export function creature(key,spec) {
   const [firstGrowth,secondGrowth]=groups.partnerGrowth??[crest,crestAccent];
   const tailPitch=groups.tail.rotation.x;
   const faceOffset=key.charCodeAt(key.length-1)*.079;
+  const moonTint=groups.moonRegent?new T.Color():null;
   let gait=0,guardPose=0,regard=0;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
-    firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0}) {
+    firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -375,7 +378,7 @@ export function creature(key,spec) {
     root.rotation.y=turn;
     root.scale.setScalar(scale*grow);
     const technique=techniqueStance[element]??techniqueStance.hit;
-    const hover=air?.18+breathing*1.9+Math.max(0,strike)*.13:stage*.07;
+    const hover=air?.18+breathing*1.9+Math.max(0,strike)*.13:groups.moonRegent?0:stage*.07;
     const weight=spec.guardian?.64:1;
     body.position.y=hover+jump+(still?0:Math.abs(Math.sin(phase))*gait*.087)+breathing*.38-charge*technique.fold*.73-guardPose*.08+applause*.10-flinch*.095*weight;
     body.position.z=-strike*technique.reach+charge*technique.fold*.73;
@@ -579,6 +582,39 @@ export function creature(key,spec) {
       body.rotation.x+=charge*.23-strike*.49;
       groups.head.rotation.x+=charge*.05+landing*.14;
     }
+    if(groups.moonRegent) {
+      const moon=groups.moonRegent;
+      const ease=still?1:1-Math.exp(-dt*6.8);
+      moon.seal=blend(moon.seal,stage,ease);
+      const spread=smooth(.12,1.21,moon.seal);
+      const radiant=smooth(1.13,1.96,moon.seal);
+      const ink=element==="inkWave",crescent=element==="ivoryArc",glass=element==="glassFall",shift=element==="stanceShift";
+      const uncoil=shift?charge*.66+strike*.41:0;
+      const brace=ink?charge*.76:0;
+      const rise=glass?charge*.87+strike*.17:0;
+      body.position.y+=rise*.112-brace*.13;
+      body.rotation.x+=brace*.18-rise*.14;
+      body.rotation.y+=(crescent?twist*.51:0)+uncoil*.15;
+      groups.head.rotation.x+=brace*.31-(crescent?charge*.20:0)-rise*.33;
+      groups.head.rotation.z+=(crescent?twist*.14:0)-flinch*.11;
+      moon.charm.rotation.x=brace*.19-(glass?charge*.20:0)-strike*.12;
+      moon.warmth.emissive.lerp(moonTint.set(stanceTint??"#c5a7ff"),ease);
+      moon.warmth.emissiveIntensity=.60+charge*.92+uncoil*.77+radiant*.37;
+      for(const {crown,side} of moon.prongs) {
+        crown.rotation.set(-.076-brace*.24+rise*.24+flinch*.12,side*(.11+spread*.24+(crescent?charge*.31-strike*.22:0)),
+          side*(-.21-spread*.24-radiant*.115+brace*.29-uncoil*.30));
+      }
+      for(const {mantle,side} of moon.mantle) {
+        const ripple=still?0:Math.sin(time*3.2+side*.69)*.024;
+        mantle.rotation.set(-.08+strike*.15+uncoil*.25+ripple,-side*(.14+spread*.27+radiant*.21),
+          -side*(.39-spread*.17-radiant*.25+brace*.31-uncoil*.28));
+      }
+      for(const {leg,knee,side,front} of moon.limbs) {
+        const step=front&&side===1?(crescent?charge*.46:rise*.84):rise*.16;
+        leg.rotation.x+=step*.68-brace*(front?.31:.12);
+        knee.rotation.x=step*.71+brace*.23+(front?strike*.08:0);
+      }
+    }
     if(groups.expression) {
       const {eyes,brows,mouth}=groups.expression;
       const cycle=(time+faceOffset+x*.11)%4.73;
@@ -601,6 +637,12 @@ export function creature(key,spec) {
     return socket?.getWorldPosition(out);
   }
   function attackAnchors(element,out) {
+    if(groups.moonRegent) {
+      const {prongs,ink,shard}=groups.moonRegent;
+      const sockets=element==="inkWave"?[ink]:element==="ivoryArc"?prongs.map(p=>p.tip):
+        element==="glassFall"?[...prongs.map(p=>p.tip),shard]:null;
+      if(sockets)return sockets.map(socket=>socket.getWorldPosition(out).toArray());
+    }
     if(element==="double"&&groups.pincers)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if(element==="tideSweep"&&groups.tidalFins)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if(element==="lanternGust"&&groups.lanternWings)return groups.lanternWings.map(tip=>tip.getWorldPosition(out).toArray());

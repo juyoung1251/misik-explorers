@@ -35,6 +35,9 @@ const movements={
   springStep:{step:1.26,rise:.37,twist:.20,withdraw:.14,orbit:.31},
   gardenBloom:{step:.72,rise:.24,twist:.31,withdraw:.14,orbit:.35},
   petalGale:{step:.62,rise:.63,twist:.56,withdraw:.16,orbit:.51},
+  inkWave:{step:.42,rise:.08,twist:.28,withdraw:.21,orbit:.30},
+  ivoryArc:{step:.90,rise:.24,twist:.66,withdraw:.19,orbit:.43},
+  glassFall:{step:.32,rise:.10,twist:.31,withdraw:.15,orbit:.28},
   hit:{step:.95,rise:.19,twist:.28,withdraw:.14,orbit:.22},
   break:{step:.86,rise:.28,twist:.38,withdraw:.15,orbit:.33}
 };

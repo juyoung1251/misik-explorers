@@ -132,6 +132,8 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--portrait-ink),transparent 46%);
   transform:scale(var(--portrait-crop,1));transform-origin:50% 43%;
 }
+.story-regent{display:grid;place-items:center}
+.story-regent .creature-portrait{width:100%;border-radius:inherit}
 .choice .creature-portrait,.crew-card .creature-portrait{width:clamp(61px,9vw,92px)}
 .party-status canvas{width:32px;height:29px}
 .castle-route{position:relative;isolation:isolate;width:100%;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;border:1px solid #c4b0ce;border-radius:5px;background:#4b3b57 url("assets/castle-title.png") right 38%/cover no-repeat;padding:16px 13px;margin-bottom:13px}
