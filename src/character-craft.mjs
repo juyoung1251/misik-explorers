@@ -4,6 +4,7 @@ import { groundedLegs } from "./grounded-legs.mjs";
 import { directExplorerArms } from "./explorer-arms.mjs";
 import { buildElderCanopy } from "./elder-canopy.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
+import { emberVolume } from "./ember-volume.mjs";
 import textileAtlas from "../assets/character-materials.webp";
 
 const surfaces=new Map();
@@ -88,7 +89,7 @@ function paint(kind,color,vertexColors=false) {
   const otter=kind==="otter-coat"||kind==="otter-fur",canvas=kind==="canvas",mantle=kind==="elder-mantle";
   const wovenLeather=kind==="travel-leather",braidedHair=kind==="combed-hair";
   const textile=textureKinds.includes(kind)||otter||canvas||mantle||wovenLeather;
-  const texture=kind==="stone"||kind==="cap-skin"?"cap":otter?"fur":canvas?"cloth":mantle?"velvet":wovenLeather?"leather":kind;
+  const texture=["stone","cap-skin","acorn-seed","acorn-bark"].includes(kind)?"cap":otter?"fur":canvas?"cloth":mantle?"velvet":wovenLeather?"leather":kind;
   if(!grains.has(texture)&&(textile||["clay","cap","brass"].includes(texture)))grains.set(texture,grain(texture));
   if(textile)loadTextiles();
   const props={color,vertexColors,roughness:.77};
@@ -100,6 +101,8 @@ function paint(kind,color,vertexColors=false) {
   if(kind==="eye") Object.assign(props,{roughness:.18,clearcoat:.64});
   if(kind==="brass") Object.assign(props,{roughness:.39,metalness:.57});
   if(kind==="ember") Object.assign(props,{emissive:"#ff4e16",emissiveIntensity:.62,roughness:.31,clearcoat:.44});
+  if(kind==="acorn-seed") Object.assign(props,{roughness:.55,bumpScale:.008,clearcoat:.20,clearcoatRoughness:.46});
+  if(kind==="acorn-bark") Object.assign(props,{roughness:.82,bumpScale:.029});
   if(kind==="fur") Object.assign(props,{roughness:.84,sheen:.49,sheenColor:new T.Color("#b6cde2"),sheenRoughness:.76});
   if(otter) Object.assign(props,{bumpScale:.014,roughness:.76,sheen:.72,sheenColor:new T.Color("#c8dbf0"),sheenRoughness:.67});
   if(canvas) Object.assign(props,{bumpScale:.026,roughness:.87,sheen:.39,sheenColor:new T.Color("#d8d4b7"),sheenRoughness:.84});
@@ -110,7 +113,7 @@ function paint(kind,color,vertexColors=false) {
   if(kind==="leather") Object.assign(props,{roughness:.67,clearcoat:.17,clearcoatRoughness:.62});
   if(wovenLeather)Object.assign(props,{bumpScale:.023,roughness:.78,clearcoat:.24,clearcoatRoughness:.61});
   if(braidedHair)Object.assign(props,{roughness:.52,anisotropy:.61,anisotropyRotation:PI*.5,clearcoat:.13,clearcoatRoughness:.53});
-  const Material=otter||canvas||mantle||wovenLeather||braidedHair||["glaze","eye","ember","fur","velvet","leather","cap-skin","fur-lock","gill-beard"].includes(kind)?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
+  const Material=otter||canvas||mantle||wovenLeather||braidedHair||["glaze","eye","ember","fur","velvet","leather","cap-skin","fur-lock","gill-beard","acorn-seed"].includes(kind)?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
   const material=new Material(props);
   if(textile) {
     material.customProgramCacheKey=()=>`stitched-material-${kind}`;
@@ -123,6 +126,25 @@ function paint(kind,color,vertexColors=false) {
     };
   }
   if(otter)otterFur(material,kind==="otter-coat");
+  if(kind==="acorn-seed"||kind==="acorn-bark"){
+    const bark=kind==="acorn-bark";
+    material.customProgramCacheKey=()=>kind;
+    material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`
+        #include <color_fragment>
+        vec2 grain=vBumpMapUv/vec2(1.55,1.65);
+        float ring=grain.x*6.2831853;
+        float bend=sin(grain.y*6.5+ring*3.)*.62+sin(grain.y*16.1+ring*5.)*.33;
+        float fibers=sin(ring*41.+bend*2.7+grain.y*8.1);
+        float contrast=1.-smoothstep(.42,1.9,fwidth(ring)*41.);
+        float seams=pow(max(0.,sin(ring*17.+bend*.85)),14.);
+        float pore=pow(max(0.,sin(grain.y*173.+sin(ring*69.)*4.)),15.)*pow(max(0.,fibers),6.);
+        float nutTone=.97+contrast*(fibers*.059+seams*.062-pore*.17);
+        float barkTone=.86+contrast*(fibers*.159-seams*.23-pore*.24)+.095*sin(ring*9.+grain.y*7.);
+        diffuseColor.rgb*=${bark?"barkTone":"nutTone"};
+      `);
+    };
+  }
   if(mantle)wovenMantle(material);
   if(wovenLeather||braidedHair)explorerFinish(material,braidedHair);
   if(kind==="cap-skin"){
@@ -1636,7 +1658,8 @@ export function sculptSpore(body,groups) {
 }
 function seedTint(out,angle,y) {
   const face=smooth(.31,.98,Math.cos(angle));
-  out.copy(acornRed).lerp(acornAmber,smooth(.2,.87,y)+face*.16).lerp(acornCream,face*.29);
+  const stripe=Math.cos(angle*9.+Math.sin(y*8.2)*.60)*.082;
+  out.copy(acornRed).lerp(acornAmber,clamp(smooth(.17,.87,y)+face*.14+stripe,0,1)).lerp(acornCream,face*.28);
 }
 
 export function sculptAcorn(body,groups) {
@@ -1645,21 +1668,21 @@ export function sculptAcorn(body,groups) {
   const expression=groups.expression={eyes:[],brows:[]};
   model(head,"glowing-acorn-seed",[[.055,.019,.016],[.091,.181,.18],[.218,.312,.289],[.38,.415,.34],
     [.605,.440,.375],[.741,.424,.37],[.865,.303,.277],[.925,.016,.018]],
-    [0,0,0],"#ffffff","clay",{around:44,tint:seedTint,deform:(a,y)=>1+.030*Math.cos(a*7+y*3)});
+    [0,0,0],"#ffffff","acorn-seed",{around:64,tint:seedTint,deform:(a,y)=>1+.032*Math.cos(a*7+y*3)+.024*Math.sin(a*3-y*5)});
   model(head,"carved-acorn-cup",[[.706,.374,.332],[.736,.455,.409],[.823,.473,.421],[.944,.385,.348],
     [1.012,.246,.242],[1.038,.115,.114],[1.050,.024,.031]],
-    [0,0,.028],clay,"stone",{around:42,deform:(a,y)=>1+.052*Math.sin(a*13+y*9)});
+    [0,0,.028],clay,"acorn-bark",{around:52,deform:(a,y)=>1+.059*Math.sin(a*13+y*9)+.026*Math.cos(a*5-y*10)});
   for(let row=0;row<4;row++) {
     const count=19-row*3;
     for(let i=0;i<count;i++) {
-      const a=(i+(row%2)*.5)/count*TAU, r=.418-(row*.059),y=.779+row*.064;
+      const a=(i+(row%2)*.5)/count*TAU, r=.418-(row*.059),y=.779+row*.064+.009*Math.sin(i*2.7+row*2.1);
       const scale=joint(head,Math.sin(a)*r,y,.026-Math.cos(a)*r*.901);
-      scale.rotation.set(.50+row*.13,a,0);
+      scale.rotation.set(.45+row*.14+.09*Math.sin(i*2.7),a,.12*Math.sin(i+row));
       const rim=(.87+.13*Math.sin(i*5+row));
       scale.scale.set(rim,1+.11*Math.cos(i*4),rim);
       model(scale,"acorn-cup-carved-scale",[[-.052,.006,.009],[-.033,.049,.019],[-.004,.059,.031],
         [.024,.047,.024],[.063,.018,.010],[.073,.004,.004]],
-        [0,0,-.019],(i+row)%3?toffee:clay,"leather",{around:19,deform:(a,y)=>1+.081*Math.sin(a*3+y*29)});
+        [0,0,-.019],(i+row)%3?toffee:clay,"acorn-bark",{around:21,deform:(a,y)=>1+.081*Math.sin(a*3+y*29)});
     }
   }
   for(const side of [-1,1]) {
@@ -1667,7 +1690,12 @@ export function sculptAcorn(body,groups) {
     expression.brows.push(stitch(head,[[side*.107,.626,-.334],[side*.164,.648,-.346],[side*.222,.628,-.309]],.015,bark,"clay"));
     swell(head,[side*.245,.414,-.288],[.13,.081,.055],"#e49262","clay");
     const leg=joint(body,side*.213,.186,-.085);groups.legs.push(leg);
-    swell(leg,[side*.013,-.104,-.047],[.271,.162,.249],bark,"leather");
+    model(leg,"acorn-root-boot",[[-.186,.068,.10,0,-.037],[-.158,.136,.148,0,-.071],
+      [-.102,.139,.142,0,-.061],[-.048,.112,.108,0,-.004],[.009,.083,.073]], [side*.013,0,0],bark,"acorn-bark",{around:32});
+    for(let i=0;i<3;i++){
+      const x=(i-1)*.057+side*.013;
+      stitch(leg,[[x,-.086,-.160],[x,-.117,-.195],[x*.86,-.152,-.204]],.006,toffee,"acorn-bark");
+    }
     const arm=joint(body,side*.338,.532,.014);groups.arms.push(arm);
     model(arm,"acorn-twig-arm",[[-.246,.020,.016],[-.189,.075,.062],[-.108,.094,.087],[.019,.063,.057]],
       [0,0,0],toffee,"leather");
@@ -1678,12 +1706,13 @@ export function sculptAcorn(body,groups) {
   swell(mouth,[.012,-.024,-.039],[.091,.035,.012],"#ce8254","clay");
   expression.mouth=mouth;
   const flame=joint(head,0,1.004,.017);groups.heat=flame;
-  model(flame,"acorn-ember-silhouette",[[.014,.064,.061],[.091,.134,.102],[.178,.115,.106,.021],[.263,.084,.080,.034],
-    [.344,.039,.046,.021,.027],[.427,.006,.011,-.041,.063],[.469,.002,.004,-.069,.078]],
-    [0,0,0],"#ed8532","ember",{around:34,deform:(a,y)=>1+.092*Math.sin(a*5+y*21)});
-  model(flame,"acorn-ember-heart",[[.039,.045,.037],[.104,.071,.052],[.168,.064,.043,.012],[.232,.029,.023,.011],[.30,.004,.006,-.019]],
-    [0,0,-.065],"#ffe28e","ember",{around:29});
-  groups.emberTip=joint(flame,.01,.225,-.031);
+  const fire=groups.acornFire=emberVolume(flame);
+  fire.mesh.position.y=.270;fire.mesh.scale.set(.479,.649,.45);
+  fire.uniforms.seed.value=2.4;
+  const wick=model(flame,"acorn-wick",[[0,.039,.036],[.028,.067,.057],[.064,.051,.047],[.118,.010,.014,.017]],
+    [0,0,0],"#9d4e26","ember",{around:27,deform:(a,y)=>1+.105*Math.sin(a*8+y*35)});
+  wick.material=wick.material.clone();wick.userData.material=true;fire.wick=wick.material;
+  groups.emberTip=joint(flame,0,.232,-.045);
   stitch(head,[[.103,1.01,.012],[.155,1.150,.070],[.252,1.208,.103]],.023,bark,"leather");
   const leaf=joint(head,.198,1.131,.083);leaf.rotation.z=-.82;
   model(leaf,"acorn-leaf-tip",[[0,.008,.008],[.060,.067,.019],[.137,.073,.022],[.190,.053,.016],[.251,.003,.005]],

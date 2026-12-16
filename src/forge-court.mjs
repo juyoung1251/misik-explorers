@@ -24,7 +24,7 @@ export function forgeMistTexture() {
 }
 
 function flagstones(court,height,cx,cz,rand,add) {
-  const points=[],colors=[],uv=[],index=[];
+  const points=[],colors=[],uv=[],tile=[],index=[];
   const tone=new T.Color(),dark=new T.Color(),edge=new T.Color();
   for(let row=0;row<12;row++)for(let col=0;col<13;col++) {
     const x=cx+(col-6+(row%2?.50:0))*.91,z=cz+(row-5.4)*.89;
@@ -36,18 +36,21 @@ function flagstones(court,height,cx,cz,rand,add) {
       const next=corners[(i+1)%4],previous=corners[(i+3)%4],cut=.084+rand()*.13;
       return [previous,next].map(point=>corner.map((v,j)=>v+(point[j]-v)*cut));
     });
-    tone.set(slate[(rand()*slate.length)|0]).multiplyScalar(.87+rand()*.25);
+    const fleck=rand(),nicked=rand()>.48;
+    tone.set(slate[(rand()*slate.length)|0]).multiplyScalar(.85+rand()*.31);
     dark.copy(tone).multiplyScalar(.61);
-    const layers=[[1,.007],[1,.038],[.90,.064]];
+    const layers=[[1,.007],[1,.038],[.90,.061+fleck*.008]];
     for(const [width,y] of layers)for(const [u,v] of sides) {
       const px=x+u*width,pz=z+v*width;
-      points.push(px,height(px,pz)+y,pz);
+      const chip=y>.05&&nicked?(.5+.5*Math.cos(u*28.2+v*11.4+fleck*13.1))*.013:0;
+      points.push(px,height(px,pz)+y-chip,pz);
       uv.push(px*.85,pz*.85);
+      tile.push(u+.5,v+.5,fleck);
       edge.copy(y<.02?dark:tone).multiplyScalar(.92+rand()*.13);
       colors.push(edge.r,edge.g,edge.b);
     }
     const ring=sides.length,center=points.length/3;
-    points.push(x,height(x,z)+.068,z);colors.push(tone.r,tone.g,tone.b);uv.push(x*.85,z*.85);
+    points.push(x,height(x,z)+.070+fleck*.006,z);colors.push(tone.r,tone.g,tone.b);uv.push(x*.85,z*.85);tile.push(.5,.5,fleck);
     for(let i=0;i<ring;i++){
       const k=(i+1)%ring;
       index.push(center,start+ring*2+i,start+ring*2+k);
@@ -62,19 +65,29 @@ function flagstones(court,height,cx,cz,rand,add) {
   geometry.setAttribute("position",new T.Float32BufferAttribute(points,3));
   geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
   geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geometry.setIndex(index);geometry.computeVertexNormals();
+  geometry.setAttribute("tile",new T.Float32BufferAttribute(tile,3));
   const material=mat("#eee1d2","stone").clone();material.vertexColors=true;
   material.customProgramCacheKey=()=>"soot-stained-flagstones";
   material.onBeforeCompile=shader=>{
-    shader.vertexShader="varying vec2 pavingPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>",
-      "#include <begin_vertex>\npavingPoint=uv;");
-    shader.fragmentShader="varying vec2 pavingPoint;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+    shader.vertexShader="attribute vec3 tile;varying vec2 pavingPoint;varying vec3 stone;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\npavingPoint=uv;stone=tile;");
+    shader.fragmentShader="varying vec2 pavingPoint;varying vec3 stone;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
       #include <color_fragment>
       vec2 q=pavingPoint;
       float marble=sin(q.x*21.+sin(q.y*13.))*.5+cos(q.y*29.-q.x*8.)*.5;
       float chisel=pow(.5+.5*sin(q.y*201.+q.x*49.+sin(q.x*71.)*.72),11.);
       float grit=sin(q.x*247.+q.y*73.)*cos(q.y*282.-q.x*147.);
       float soft=1.-smoothstep(.44,2.55,length(fwidth(q))*250.);
-      diffuseColor.rgb*=.95+marble*.082+chisel*.096*soft+grit*.064*soft;
+      float mottled=.5+.5*sin(q.x*10.16+sin(q.y*21.2)*.98)*cos(q.y*11.4-q.x*6.4);
+      float ash=smoothstep(.33,.79,mottled)*(.51+.49*cos(q.y*37.2+q.x*7.4));
+      float fault=stone.y-(.28+stone.x*.59+sin(stone.x*11.+stone.z*33.)*.081);
+      float fork=stone.x-(.33+stone.y*.52+sin(stone.y*22.)*.035);
+      float crack=(1.-smoothstep(.003,.02+fwidth(fault)*.45,abs(fault)))*smoothstep(.14,.22,stone.x)*(1.-smoothstep(.72,.93,stone.x));
+      float fissure=(1.-smoothstep(.003,.013+fwidth(fork)*.35,abs(fork)))*smoothstep(.46,.56,stone.y)*(1.-smoothstep(.65,.83,stone.y));
+      float mica=pow(max(0.,cos(q.x*73.+q.y*27.)),17.)*pow(max(0.,sin(q.y*101.+q.x*41.)),13.);
+      float weather=.90+marble*.143+chisel*.091*soft+grit*.074*soft+mica*.51*soft;
+      diffuseColor.rgb*=weather*(1.-ash*.16-max(crack,fissure*.73)*step(.59,stone.z)*.41);
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.75,.86,1.),ash*.27);
     `);
   };
   const paving=new T.Mesh(geometry,material);paving.receiveShadow=true;paving.userData={geometry:true,material:true};court.add(paving);

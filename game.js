@@ -370,9 +370,19 @@ function createSoundtrack() {
       tone(641,when-.282,.098,.024,"sine");
       whoosh(when-.194,true,.092,.19);
     }
+    else if(effect==="ember"&&delay>=400) {
+      whoosh(when-.321,true,.086,.28);
+      whoosh(when-.234,false,.034,.052);
+      whoosh(when-.157,false,.049,.061);
+    }
     else if(delay>100) whoosh(when-.102,true,.063,.122);
     whoosh(when,false,effect==="ember"?.148:.106,.23);
     tone(bass,when,.19,.088,"triangle");
+    if(effect==="ember"){
+      tone(157,when+.014,.119,.044,"triangle");
+      whoosh(when+.056,false,.056,.043);
+      whoosh(when+.126,false,.039,.049);
+    }
     if(effect==="forgeSlam"){
       tone(464,when+.018,.16,.045,"triangle");
       tone(722,when+.033,.12,.028,"sine");
