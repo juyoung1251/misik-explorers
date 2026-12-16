@@ -66,7 +66,7 @@ export function dewImpactLitter(parent){
     if(!light&&!step){
       bounce.color.set(spores?"#ffdc92":"#c6f2ff");
       bounce.position.set(x-flow.x*.35,terrain(x,z)+(spores?.64:.37),z-flow.y*.35);
-      bounce.intensity=lit=smooth(0,.052,age)*(1-smooth(.12,.405,age))*(spores?17.8:7.2)*power;
+      bounce.intensity=lit=smooth(0,.052,age)*(1-smooth(.12,.405,age))*(spores?17.8:3.6)*power;
     }
     const max=step?(light?9:17):light?19:count;
     for(let i=0;i<max;i++){

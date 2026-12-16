@@ -146,7 +146,9 @@ function cueEffect(side, effect, color, amount, element) {
   const delay=animate?(renderer.modern?BistroWorld3D.impactDelay(name):effect==="glassFall"?300:210):0;
   const follow=animate&&renderer.modern&&amount>1?BistroWorld3D.followImpactDelay(name):0;
   const second=follow?Math.floor(amount/2):0;
-  fx = { side, effect, color, time, amount, element, delay, follow, second, healthRemaining:amount };
+  const departure=animate&&renderer.modern&&side==="friend"&&name==="water"&&state.active==="current"
+    ?BistroWorld3D.WATER_RELEASE*1000:0;
+  fx = { side, effect, color, time, amount, element, delay, follow, second, departure, inFlight:false, healthRemaining:amount };
   music.accent(name,delay,amount);
   impactAnimation?.cancel();
   impactRoot.hidden = true;
@@ -191,8 +193,16 @@ function pendingImpact(effect,elapsed) {
 
 function finishImpactHealth() {
   if(!state.battle || !fx?.amount || fx.healthRemaining===0)return;
-  const pending=pendingImpact(fx,(time-fx.time)*1000);
-  if(pending===fx.healthRemaining)return;
+  const elapsed=(time-fx.time)*1000;
+  const pending=pendingImpact(fx,elapsed);
+  if(pending===fx.healthRemaining){
+    if(fx.departure&&elapsed>=fx.departure&&!fx.inFlight){
+      fx.inFlight=true;
+      const attackResult=gameRoot.querySelector("[data-attack-result]");
+      if(attackResult)attackResult.textContent=attackFlightText(fx,state.active,pending);
+    }
+    return;
+  }
   if(!motionPreference.matches)showImpactNumber(fx.healthRemaining-pending,pending?.36:.65);
   fx.healthRemaining=pending;
   const target=fx.side==="enemy"?"friend":"enemy";

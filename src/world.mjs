@@ -14,6 +14,7 @@ import { dewPortraitFrame,dewPortraitReport } from "./dew-portrait.mjs";
 import { dewCameraBeat, dewChallenge, dewPerformance } from "./dew-duel-motion.mjs";
 import { woodlandRunoff } from "./dew-impact.mjs";
 import { dewImpactLitter } from "./dew-impact-litter.mjs";
+import { mantleWaterContact } from "./water-strike.mjs";
 import { entranceStyle, wildEntrance } from "./wild-entrance.mjs";
 import { wildCamera } from "./wild-camera.mjs";
 import { duelCamera } from "./duel-camera.mjs";
@@ -26,6 +27,7 @@ import { villageHub } from "./village-hub.mjs";
 import { villageCare, villageCarePose } from "./village-care.mjs";
 
 export { impactDelay, followImpactDelay } from "./battle-visuals.mjs";
+export { WATER_RELEASE } from "./water-strike.mjs";
 
 const STEPS = ["auto","high","light"];
 const vector=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -191,6 +193,7 @@ export function createScene(canvas, worldData) {
   const ambientParticles=new T.Group();
   const dust=new T.Group();
   const spectacle=battleSpectacle(ambientParticles);
+  const mantleImpact=mantleWaterContact();
   const runoff=woodlandRunoff(ambientParticles);
   const dewLitter=dewImpactLitter(ambientParticles);
   const forgeTrail=forgeScuff(ambientParticles);
@@ -910,7 +913,9 @@ export function createScene(canvas, worldData) {
     const throwOffset=(hostile?-.15:.15);
     const waterStart=paws?[(paws[0][0]+paws[1][0])*.5+xAxis*throwOffset,(paws[0][1]+paws[1][1])*.5+.04,
       (paws[0][2]+paws[1][2])*.5+zAxis*throwOffset]:null;
-    const waterEnd=liquid?fightActors[receiver].waterAnchor(waterContact)?.toArray():null;
+    const receiverModel=fightActors[receiver];
+    const wetMantle=liquid&&forest&&receiverModel.cloak?mantleImpact(receiverModel.cloak,waterStart??(hostile?B:A)):null;
+    const waterEnd=liquid?(wetMantle?.point??receiverModel.waterAnchor(waterContact)?.toArray()):null;
     let strikeGround;
     if((pose.element==="forgeSlam"||pose.element==="springStep")&&sockets?.length===2) {
       const [a,b]=sockets;
@@ -921,7 +926,7 @@ export function createScene(canvas, worldData) {
     const breaking=!hostile&&!frame.still&&pose.element==="break"&&pose.age*1000<(frame.fx?.delay??0);
     ward.draw(f.guard||breaking,B,footB,wardRadius,theater?.light??"#dfe99a",frame);
     return {origin:{x,z},wildYaw:duelOrigin.yaw??0,castleStage,stance,pose,hostile,observatory,forest,forge,pier,market,valley,theater,pebble,acorn,A,B,footA,footB,wardRadius,
-      waterStart,waterEnd,sockets,strikeGround,reveal,defeat,liftFrame,arrival,attempt,refused,joined,elapsed,joinView,metalHit,coolingAge,
+      waterStart,waterEnd,waterNormal:wetMantle?.normal,sockets,strikeGround,reveal,defeat,liftFrame,arrival,attempt,refused,joined,elapsed,joinView,metalHit,coolingAge,
       opening:openingInDew,
       treads:arrival&&f.enemy==="soot"?fightActors[1].groundAnchors(waterOrigin):null,
       offer:(attempt||arrival?.amber)&&hero.root.visible?hero.handAnchor(offerPoint).toArray():null};
@@ -1212,12 +1217,13 @@ export function createScene(canvas, worldData) {
       if(!duel.stance)moonCourt.clear();
       if(duel.attempt||duel.joined||royalAttack)spectacle.clear();
       else spectacle.draw(frame.fx,duel.pose,waterStart??(hostile?B:A),waterEnd??(hostile?A:B),hostile?footB:footA,hostile?footA:footB,camera,
-        {still:frame.still,light,wardRadius,contactAnchored:Boolean(waterEnd),sockets,strikeGround,
+        {still:frame.still,light,wardRadius,contactAnchored:Boolean(waterEnd),sockets,strikeGround,waterNormal:duel.waterNormal,
+          waterTerrain:duel.observatory||field.id==="castle"?undefined:actorSurface,
           terrain:duel.forge?actorSurface:duel.valley||(duel.pose.emberForm&&(duel.forest||duel.theater))?fieldHeight:undefined});
       camera.updateMatrixWorld();
       const actorDepth=-projected.set(...A).applyMatrix4(camera.matrixWorldInverse).z;
       const rivalDepth=-projected.set(...B).applyMatrix4(camera.matrixWorldInverse).z;
-      const target=hostile?A:B;
+      const target=waterEnd??(hostile?A:B);
       projected.set(...target).project(camera);
       lens={far:blend(Math.max(actorDepth,rivalDepth)+1.09,actorDepth+1.68,duel.reveal),
         blur:duel.pose.live&&!frame.still?.38:duel.forest?.47:.73,x:(projected.x+1)*.5,y:(projected.y+1)*.5,
@@ -1260,7 +1266,8 @@ export function createScene(canvas, worldData) {
     environment.forgeCourt?.react(duel?.pose,frame.still);
     villageRest?.draw(frame,quality,fieldHeight);
     dewLightFrame(forest,clock,quality);
-    dewPortraitFrame({duel,quality,scale:scaleFactor,still:frame.still,time:clock,pond:field.pond,amount:frame.fx?.amount});
+    dewPortraitFrame({duel,quality,scale:scaleFactor,still:frame.still,time:clock,pond:field.pond,
+      amount:frame.fx?.amount,waterFront:spectacle.waterCast.front});
     finish.draw(scene,camera,quality,scaleFactor,forest,lens,clock,sunlight.shadow);
     paintedEncounter=frame.battle?.enemy??"";
   }

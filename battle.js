@@ -21,7 +21,7 @@ function attackFlightText(effect,partner,pending) {
     if (effect.follow && pending < effect.amount) return "첫 타격 성공! 두 번째 잎날이 날아가요.";
     if (partner === "pebble") return "자갈집게가 첫 잎날을 펼쳐요.";
   }
-  if (effect.effect === "water" && partner === "current") return "물결해달이 앞발로 물을 모아요.";
+  if (effect.effect === "water" && partner === "current") return effect.inFlight?"물결이 상대를 향해 날아가요.":"물결해달이 앞발로 물을 모아요.";
   if (effect.effect === "ember" && partner === "acorn") return "불씨도토리가 불씨를 모아 뛰어들어요.";
   return "공격이 날아가고 있어요.";
 }

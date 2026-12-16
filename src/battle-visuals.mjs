@@ -724,7 +724,7 @@ export function battleSpectacle(parent) {
     tower.intensity=0;
   }
 
-  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light,wardRadius,contactAnchored,sockets,strikeGround,terrain}) {
+  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light,wardRadius,contactAnchored,sockets,strikeGround,terrain,waterTerrain,waterNormal}) {
     clear();
     if(!pose.live||!fx)return;
     const {age,element,charge,contact}=pose;
@@ -814,7 +814,7 @@ export function battleSpectacle(parent) {
       if(bloom)blossoms.draw(age,first,source,[ex,ey,ez],targetFloor,light);
       if(!spring&&!liquid&&!tide&&!lantern&&!fire)fragments.draw(element,age,first,source,[ex,ey,ez],targetFloor,light);
       if(element==="break")brokenWard.draw(ex,targetFloor,ez,wardRadius,after,color,light);
-      if(liquid)water.draw(fx,age,first,source,[ex,ey,ez],targetFloor,pawCast,light);
+      if(liquid)water.draw(fx,age,first,source,[ex,ey,ez],targetFloor,pawCast,light,waterTerrain,waterNormal);
       const n=groundStrike||tide||spore||leaves||liquid||lantern||fire||gale?0:light?2:4;
       for(let i=0;i<n;i++) {
         const arrow=arrows[i];
@@ -850,7 +850,7 @@ export function battleSpectacle(parent) {
       const lag=(element==="double"&&i===2?follow-first:0)+i*.065;
       const progress=clamp((after-lag)/(.54+i*.05),0,1);
       const ring=floor[i];
-      ring.visible=element!=="miss"&&(!(fire||spring||gale)||still)&&(!(slam||tide)||still||after<0)&&(after>lag&&progress<1||i===0&&charge>.12&&!still);
+      ring.visible=element!=="miss"&&(!(fire||spring||gale)||still)&&(!(slam||tide||liquid)||still||after<0)&&(after>lag&&progress<1||i===0&&charge>.12&&!still);
       if(!ring.visible)continue;
       const charging=after<0;
       const width=charging?1.03+charge*.76:.76+progress*(liquid?3.28:groundStrike?4.91:2.95);
@@ -902,8 +902,9 @@ export function battleSpectacle(parent) {
       if(dots.points.visible)dots.position.needsUpdate=dots.weight.needsUpdate=dots.visible.needsUpdate=true;
       aim.set(ex,ey+.21,ez);
       if(after<0)aim.set(sx,sy,sz);
-      else if(liquid)aim.set(ex+perpendicularZ*.67,ey+.38,ez-perpendicularX*.67);
       else if(groundStrike&&groundCenter)aim.set(groundCenter[0],groundCenter[1]+(spring?.74:.45),groundCenter[2]);
+      const waterFront=liquid?water.report.front:null;
+      if(waterFront)aim.set(waterFront[0]+perpendicularZ*.16,waterFront[1]+.20,waterFront[2]-perpendicularX*.16);
       tower.color.copy(color);
       if(lanternWind.track)aim.set(lanternWind.track.x,blend(sy,ey,smooth(.254,first,age))+.21,lanternWind.track.z);
       if(fireRush.heat)aim.set(fireRush.heat.x,fireRush.heat.y+.15,fireRush.heat.z);
@@ -912,8 +913,9 @@ export function battleSpectacle(parent) {
         aim.set(bloomSpot.x,bloomSpot.y,bloomSpot.z);
       }
       tower.position.copy(aim);
-      const pawLight=gathering.visible?(pose.otterWater?.cup??0)*4.5:0;
-      tower.intensity=liquid?peak*(light?3:6)+charge*7+pawLight:tide||spring||spore||leaves?peak*(light?5:11)+charge*8:
+      const pawLight=gathering.visible?(pose.otterWater?.cup??0)*3.2:0;
+      const waterTravel=liquid?smooth(WATER_RELEASE-.025,.367,age)*(1-smooth(first,first+.16,age)):0;
+      tower.intensity=liquid?peak*(light?1.45:2.55)+waterTravel*2.4+charge*3.8+pawLight:tide||spring||spore||leaves?peak*(light?5:11)+charge*8:
         lantern?peak*(light?7:15)+charge*10+(lanternWind.track?.power??0)*8:
         fire?(fireRush.heat?.weight??0)*(light?13:27)+peak*(light?4:12):
         gale?(floralWind.track?.power??0)*(light?9:18)+peak*(light?5:16)+charge*8:

@@ -70,7 +70,7 @@ const lighting=castLighting+`
   }
 `;
 
-export function dewPortraitFrame({duel,quality,scale,still,time,pond,amount}){
+export function dewPortraitFrame({duel,quality,scale,still,time,pond,amount,waterFront}){
   if(!duel?.forest) {
     controls.woodlandPortrait.value.set(0,0,0,0);
     return;
@@ -84,8 +84,8 @@ export function dewPortraitFrame({duel,quality,scale,still,time,pond,amount}){
     const cast=water?(duel.waterStart??source):source;
     const impact=water?(duel.waterEnd??target):target;
     const powering=pose.charge*(water?.42:.32);
-    flash=clamp(powering+contact*.92,0,1);
-    anchor=contact>.12?impact:cast;
+    flash=clamp(powering+contact*(water?.58:.92),0,1);
+    anchor=waterFront&&water?waterFront:contact>.12?impact:cast;
   }
   controls.woodlandPond.value.set(pond.x,.18,pond.z-.85);
   controls.woodlandCast.value.set(anchor[0],anchor[1]+.10,anchor[2]);
