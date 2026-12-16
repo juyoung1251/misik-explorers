@@ -707,12 +707,12 @@ export function createScene(canvas, worldData) {
     }
     const grade=quality==="light"?0:1;
     const highlight=hostile?pose.contact:pose.charge*.66+pose.strike*.44;
-    portraitKey.position.set(movedA+(forest?-1.72:.65),footA+(forest?2.82:2.25),arcA+(forest?2.33:2.84));
+    portraitKey.position.set(movedA+(forest?-2.13:.65),footA+(forest?2.99:2.25),arcA+(forest?2.14:2.84));
     portraitKey.color.set(forest?"#ffdeb2":"#ffe0bb");
-    portraitKey.intensity=grade*((forest?10.1:5.3)+reveal*7.4+highlight*6);
-    portraitRim.position.set(movedA+.34,footA+(forest?2.91:1.74),arcA-1.95);
-    portraitRim.color.set(forest?"#f7daae":"#91d6f4");
-    portraitRim.intensity=grade*(5.9+(forest?5.9:0)+reveal*6.3+highlight*3.8);
+    portraitKey.intensity=grade*((forest?10.2:5.3)+reveal*7.4+highlight*6);
+    portraitRim.position.set(movedA+(forest?1.27:.34),footA+(forest?2.54:1.74),arcA-(forest?2.44:1.95));
+    portraitRim.color.set(forest?"#b4deef":"#91d6f4");
+    portraitRim.intensity=grade*(5.9+(forest?8.1:0)+reveal*6.3+highlight*3.8);
     for(let i=0;i<duelTokens.length;i++) {
       const a=i*TAU/6+.50;
       const activated=i<f.seal;
@@ -734,9 +734,9 @@ export function createScene(canvas, worldData) {
       hue.color.set(stance.ink);
       hue.intensity=25+f.seal*3+pose.contact*15;
     } else if(forest) {
-      hue.position.set(x-1.73,footA+3.68,z+1.11);
-      hue.color.set("#ffdda4");
-      hue.intensity=44;
+      hue.position.set(x-2.62,footA+4.03,z-.45);
+      hue.color.set("#ffd99c");
+      hue.intensity=39;
     } else if(theater) {
       hue.position.set(bx-.58,footB+(forge?2.65:2.1),bz-.49);
       hue.color.set(theater.light);
@@ -776,7 +776,7 @@ export function createScene(canvas, worldData) {
     const mode=frame.battle?"battle":frame.story?frame.story:frame.intro?"intro":"field";
     const changed=mode!==currentMode;
     currentMode=mode;
-    const desiredFov=isDuel?.forest?(portrait?54:35.2):isDuel?.observatory?(portrait?53:40):
+    const desiredFov=isDuel?.forest?(portrait?54:36.2):isDuel?.observatory?(portrait?53:40):
       isDuel?.theater?(portrait?53:isDuel.theater.lens):forestWild?(portrait?58:36):portrait?58:mode==="battle"?43:mode==="field"?55:49;
     if(Math.abs(camera.fov-desiredFov)>.10) {
       camera.fov=blend(camera.fov,desiredFov,Math.min(1,frame.dt*5));
@@ -794,11 +794,11 @@ export function createScene(canvas, worldData) {
       const crouch=hero.gesture.cover*(portrait?.23:.46);
       const looming=isDuel.hostile&&isDuel.pose.element==="sporeGust"&&!frame.still
         ?isDuel.pose.charge*(portrait?.28:.69):0;
-      desired.set((portrait?-1.81:-2.36)+wobble+lean-crouch, (portrait?4.07:2.82)-lean*.25,
-        DEW_ENCOUNTER_Z+(portrait?9.94:7.47)+crouch*.73+lean*.34-looming*.57);
+      desired.set((portrait?-1.81:-2.59)+wobble+lean-crouch,(portrait?4.07:2.63)-lean*.25,
+        DEW_ENCOUNTER_Z+(portrait?9.94:7.61)+crouch*.73+lean*.34-looming*.57);
       desired.x+=looming*.62;
-      focus.set((portrait?.02:-.054)+wobble-crouch*.65-lean*.30+looming*.84,
-        (portrait?1.55:1.57)-crouch*.24-lean*.22+looming*.36,DEW_ENCOUNTER_Z-.74);
+      focus.set((portrait?.02:.105)+wobble-crouch*.65-lean*.30+looming*.84,
+        (portrait?1.55:1.49)-crouch*.24-lean*.22+looming*.36,DEW_ENCOUNTER_Z-.79);
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;
@@ -1037,7 +1037,7 @@ export function createScene(canvas, worldData) {
     onContextLost(callback){onContextLost=callback;},
     get hasRoseGlass(){return glass.ready;},
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
-      woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
+      woodlandAtlas:environment?.hasWoodlandAtlas??false,mossBlades:environment?.mossBlades??0,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,sporeGust:spectacle.sporeGust,
       forgeImpact:spectacle.forgeImpact,pierWave:spectacle.pierWave,pierDeck:environment?.harbor?.deck,leafCuts:spectacle.leafCuts,

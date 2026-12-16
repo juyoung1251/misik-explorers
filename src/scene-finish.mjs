@@ -12,7 +12,7 @@ export function sceneFinish(renderer) {
       ...dewLightUniforms(),
       sceneColor:{value:null},sceneDepth:{value:null},inverseProjection:{value:new T.Matrix4()},
       worldFromEye:{value:new T.Matrix4()},airTime:{value:0},
-      dewShadowMatrix:{value:new T.Matrix4()},dewShadowMap:{value:null},dewShadowReady:{value:0},
+      dewShadowMatrix:{value:new T.Matrix4()},dewShadowMap:{value:null},dewShadowReady:{value:0},dewShadowTexel:{value:new T.Vector2()},
       pixel:{value:new T.Vector2()},projectionScale:{value:new T.Vector2()},mode:{value:0},detail:{value:0},
       farFocus:{value:0},shockCenter:{value:new T.Vector2()},focusStrength:{value:0},shock:{value:0},
       heatLens:{value:new T.Vector4()}
@@ -156,7 +156,10 @@ export function sceneFinish(renderer) {
     forestShadowVolume=Boolean(forestVolume&&renderer.shadowMap.enabled&&sunShadow.map);
     surface.uniforms.dewShadowMap.value=forestShadowVolume?sunShadow.map.texture:null;
     surface.uniforms.dewShadowReady.value=Number(forestShadowVolume);
-    if(forestShadowVolume)surface.uniforms.dewShadowMatrix.value.copy(sunShadow.matrix);
+    if(forestShadowVolume){
+      surface.uniforms.dewShadowMatrix.value.copy(sunShadow.matrix);
+      surface.uniforms.dewShadowTexel.value.set(1/sunShadow.map.width,1/sunShadow.map.height);
+    }
     const projection=camera.projectionMatrix.elements;
     surface.uniforms.projectionScale.value.set(projection[0],projection[5]);
     surface.uniforms.pixel.value.set(1/viewport.x,1/viewport.y);

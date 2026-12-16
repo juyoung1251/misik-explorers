@@ -2,10 +2,10 @@ import * as T from "three";
 import { TAU, seeded } from "./visual.mjs";
 
 const shafts=[
-  {x:-2.92,y:.04,z:-12.65,radius:1.61,height:8.9,phase:1,weight:.87},
-  {x:1.02,y:.08,z:-15.53,radius:1.46,height:9.5,phase:2.1,weight:.88},
-  {x:5.43,y:.07,z:-11.91,radius:1.69,height:9.45,phase:.48,weight:.72},
-  {x:-7.42,y:.26,z:-20.30,radius:1.76,height:10.8,phase:1.7,weight:.57}
+  {x:-2.31,y:.04,z:-12.69,radius:1.50,height:9.1,phase:1,weight:.89},
+  {x:.58,y:.08,z:-15.88,radius:1.48,height:10.3,phase:2.1,weight:1.01},
+  {x:4.52,y:.07,z:-11.51,radius:1.58,height:9.67,phase:.48,weight:.77},
+  {x:-7.12,y:.26,z:-21.39,radius:1.76,height:11.3,phase:1.7,weight:.62}
 ];
 
 const ratio=(n)=>n.toFixed(3);
@@ -92,8 +92,8 @@ export function dappledMaterial(material,existingPosition) {
     const sun=T.ShaderChunk.lights_fragment_begin.replace("getDirectionalLightInfo( directionalLight, directLight );",`
       getDirectionalLightInfo( directionalLight, directLight );
       if( UNROLLED_LOOP_INDEX == 0 && dewLightAmount>.0 ){
-        vec3 covered=vec3(.59,.66,.75);
-        vec3 exposed=vec3(1.07,.99,.88)*(1.+dewSurface.y*.37);
+        vec3 covered=vec3(.48,.58,.69);
+        vec3 exposed=vec3(1.12,1.01,.84)*(1.+dewSurface.y*.41);
         directLight.color*=mix(vec3(1.),mix(covered,exposed,dewSurface.x),dewLightAmount);
       }`);
     shader.fragmentShader=(existingPosition?"":`varying vec3 ${position};\n`)+dewLightGLSL+
@@ -107,7 +107,7 @@ export function dappledMaterial(material,existingPosition) {
         .replace("#include <lights_fragment_end>",`#include <lights_fragment_end>
           if(dewLightAmount>.0){
             float bounce=dewSurface.x*(.23+dewSurface.y*.65);
-            vec3 skyTint=mix(vec3(.98,1.01,1.06),vec3(1.63,1.40,1.11),bounce);
+            vec3 skyTint=mix(vec3(.85,.95,1.08),vec3(1.59,1.39,1.09),bounce);
             reflectedLight.indirectDiffuse*=mix(vec3(1.),skyTint,dewLightAmount);
           }`);
   };

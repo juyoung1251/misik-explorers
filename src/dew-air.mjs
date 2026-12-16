@@ -6,6 +6,7 @@ export const dewAirGLSL=`
   uniform mat4 worldFromEye;
   uniform mat4 dewShadowMatrix;
   uniform sampler2D dewShadowMap;
+  uniform vec2 dewShadowTexel;
   uniform float dewShadowReady;
   uniform float airTime;
 
@@ -14,8 +15,11 @@ export const dewAirGLSL=`
     vec4 query=dewShadowMatrix*vec4(position,1.);
     vec3 shadow=query.xyz/query.w;
     if(shadow.x<=.02||shadow.x>=.98||shadow.y<=.02||shadow.y>=.98||shadow.z<=.0||shadow.z>=1.)return 1.;
-    float blocker=unpackRGBAToDepth(texture2D(dewShadowMap,shadow.xy));
-    return mix(.50,1.,smoothstep(shadow.z-.0068,shadow.z+.0026,blocker));
+    float nearDepth=unpackRGBAToDepth(texture2D(dewShadowMap,shadow.xy-dewShadowTexel*.74));
+    float farDepth=unpackRGBAToDepth(texture2D(dewShadowMap,shadow.xy+dewShadowTexel*.74));
+    float open=(smoothstep(shadow.z-.0028,shadow.z+.0011,nearDepth)+
+      smoothstep(shadow.z-.0028,shadow.z+.0011,farDepth))*.50;
+    return mix(.37,1.,open);
   }
 
   float shaftDensity(vec3 local,float radius,float height,float phase){
@@ -23,9 +27,11 @@ export const dewAirGLSL=`
     vec3 perpendicular=local-dewSunDirection*rise;
     float opening=radius*(.81+.23*smoothstep(.2,height,rise));
     float radial=dot(perpendicular,perpendicular)/(opening*opening);
-    float feather=pow(max(0.,1.-radial),2.4);
+    float feather=pow(max(0.,1.-radial),2.15);
     float ends=smoothstep(.0,1.0,rise)*(1.-smoothstep(height*.68,height,rise));
-    float scatter=.91+.082*cos(dot(perpendicular,vec3(5.1,2.9,-3.7))+phase+airTime*.25);
+    float slot=dot(perpendicular,vec3(.77,.35,-.26))/opening;
+    float wrinkle=sin(slot*9.18+phase+sin(rise*.68)*.24+airTime*.16);
+    float scatter=.69+.31*pow(max(0.,wrinkle),2.);
     return feather*ends*scatter;
   }
 
@@ -46,12 +52,13 @@ export const dewAirGLSL=`
     if(last<=first)return 0.;
     float center=(first+last)*.5,span=last-first;
     vec3 lower=origin+ray*(center-span*.31),middle=origin+ray*center,upper=origin+ray*(center+span*.31);
-    float density=shaftDensity(lower-foot,radius,height,phase)*.29+
-      shaftDensity(middle-foot,radius,height,phase)*.42+shaftDensity(upper-foot,radius,height,phase)*.29;
+    float density=shaftDensity(lower-foot,radius,height,phase)*.29*airShadow(lower)+
+      shaftDensity(middle-foot,radius,height,phase)*.42*airShadow(middle)+
+      shaftDensity(upper-foot,radius,height,phase)*.29*airShadow(upper);
     vec2 openings=dewOpenings(middle);
-    float channels=.71+smoothstep(.22,.89,openings.x)*.39;
-    float shade=.49*airShadow(lower)+.51*airShadow(upper);
-    return (1.-exp(-span*.094*density))*channels*shade;
+    float channels=.63+smoothstep(.29,.92,openings.x)*.50;
+    float scatter=.82+.18*max(0.,dot(ray,dewSunDirection));
+    return (1.-exp(-span*.155*density))*channels*scatter;
   }
 
   float groundHaze(vec3 eye,vec3 ray,float visibleLength){
@@ -62,8 +69,8 @@ export const dewAirGLSL=`
     if(farPoint<=nearPoint)return 0.;
     vec3 body=eye+ray*(nearPoint+farPoint)*.5;
     float drift=.59+.16*cos(body.x*.51+sin(body.z*.47)*1.8+airTime*.12)+.14*sin(body.z*.34-body.x*.27-airTime*.13);
-    float undergrowth=(1.-smoothstep(-31.,-10.,body.z))*smoothstep(1.7,12.6,nearPoint+length(body-eye)*.19);
-    return (1.-exp(-(farPoint-nearPoint)*.034))*drift*undergrowth*(1.-smoothstep(1.0,2.48,body.y));
+    float undergrowth=(1.-smoothstep(-31.,-12.,body.z))*smoothstep(2.1,12.2,nearPoint+length(body-eye)*.23);
+    return (1.-exp(-(farPoint-nearPoint)*.044))*drift*undergrowth*(1.-smoothstep(.94,2.48,body.y));
   }
 
   vec3 forestAir(vec3 current,vec3 pointEye){
@@ -73,8 +80,8 @@ export const dewAirGLSL=`
     float shafts=0.;
     ${dewShaftsGLSL}
     float mist=groundHaze(origin,direction,distanceToSurface);
-    vec3 air=mix(current,vec3(.20,.32,.36),mist*.51);
-    float exposure=mix(.84,.58,smoothstep(.30,1.08,dot(current,vec3(.21,.71,.08))));
-    return air+vec3(1.0,.84,.61)*shafts*exposure;
+    vec3 air=mix(current,vec3(.14,.27,.36),mist*.57);
+    float exposure=mix(.95,.61,smoothstep(.24,1.08,dot(current,vec3(.21,.71,.08))));
+    return air+vec3(1.0,.83,.59)*shafts*exposure;
   }
 `;

@@ -5,6 +5,7 @@ import { DEW_WATER_LEVEL, dewPond } from "./dew-pond.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
 import { dewGround } from "./dew-ground.mjs";
 import { addLeafSprays } from "./dew-leaf-sprays.mjs";
+import { stoneMoss } from "./dew-moss.mjs";
 import woodlandAtlas from "../assets/dew-forest-materials.webp";
 
 export const DEW_ENCOUNTER_Z = -13;
@@ -141,7 +142,9 @@ function treeTube(state,controls,radii,phase,steps=9,sides=9,old=false) {
     }
     for(let k=0;k<=sides;k++) {
       const a=k/sides*TAU, lobes=1+.11*Math.sin(a*3+phase+t*3)+.085*Math.cos(a*5-phase);
-      const bark=old?.065*Math.sin(a*9-t*5+phase)*Math.cos(t*14+a)+.040*Math.sin(a*15+t*11):0;
+      const seam=a*11.+Math.sin(t*11.4+a*3.0)*.67+phase;
+      const bark=old?.079*Math.sin(a*9-t*5+phase)*Math.cos(t*14+a)+.041*Math.sin(a*15+t*11)
+        -.054*Math.max(0,Math.cos(seam))**6:0;
       const rx=Math.cos(a)*r*(lobes+bark),ry=Math.sin(a)*r*(lobes+bark);
       positions.push(p.x+n.x*rx+b.x*ry,p.y+n.y*rx+b.y*ry,p.z+n.z*rx+b.z*ry);
       uv.push(k/sides*2+phase*.08,t*length*.40);
@@ -577,8 +580,10 @@ function patches(root,field,{stone,moss},leaves,duelCover) {
   const low=new T.Color("#7f8b8f"),lichen=new T.Color("#b2ba7f"),tan=new T.Color("#d4c9b3"),tone=new T.Color();
   for(let i=0;i<rockPos.count;i++) {
     const x=rockPos.getX(i),y=rockPos.getY(i),z=rockPos.getZ(i);
-    const rough=1+.16*Math.sin(x*7+z*11)*Math.cos(y*13-z*4)+.055*Math.sin(x*21-y*27+z*17);
-    rockPos.setXYZ(i,x*rough,Math.max(-.34,y*rough),z*rough);
+    const layers=y*Math.cos(.28)+x*Math.sin(.28)+z*.19;
+    const strata=.044*Math.sin(layers*22.+Math.sin(z*6.4)*.48);
+    const rough=1+.17*Math.sin(x*7+z*11)*Math.cos(y*13-z*4)+.067*Math.sin(x*21-y*27+z*17)+strata;
+    rockPos.setXYZ(i,x*rough,Math.max(-.34,y*rough+strata*.54),z*rough);
     rock.attributes.uv.setXY(i,(x+z*.57)*1.91,(y+z*.42)*1.61);
     tone.copy(low).lerp(tan,.28+.19*Math.sin(z*9.1+x*7.1));
     tone.lerp(lichen,smooth(.15,.62,y+.22*Math.sin(x*7.0+z*6.0)));
@@ -588,7 +593,7 @@ function patches(root,field,{stone,moss},leaves,duelCover) {
   const normals=rock.attributes.normal, normal=new T.Vector3(),radial=new T.Vector3();
   for(let i=0;i<normals.count;i++) {
     radial.fromBufferAttribute(rockPos,i).normalize();
-    normal.fromBufferAttribute(normals,i).lerp(radial,.66).normalize();
+    normal.fromBufferAttribute(normals,i).lerp(radial,.44).normalize();
     normals.setXYZ(i,normal.x,normal.y,normal.z);
   }
   const gravel=seeded(581233);
@@ -598,7 +603,7 @@ function patches(root,field,{stone,moss},leaves,duelCover) {
     const s=.022+Math.pow(gravel(),3)*.18;
     stoneRows.push([x,forestHeight(field,x,z)+s*.17,z,s*1.57,s*.62,s*1.18,gravel()*TAU,.13,.19,i%3?"#899184":"#ab9882"]);
   }
-  const weathered=forestSurface(new T.MeshStandardMaterial({vertexColors:true,bumpMap:stone,bumpScale:.058,roughness:.93}),"stone",`
+  const weathered=forestSurface(new T.MeshStandardMaterial({vertexColors:true,bumpMap:stone,bumpScale:.034,roughness:.93}),"stone",`
     vec3 p=dewPosition;
     vec2 q=p.xz+p.y*vec2(.64,-.28);
     float grains=dewNoise(q*12.54)*.70+dewNoise(q*47.80)*.30;
@@ -607,11 +612,18 @@ function patches(root,field,{stone,moss},leaves,duelCover) {
     vec3 axes=pow(abs(facing),vec3(5.));axes/=dot(axes,vec3(1.));
     vec3 cragColor=texture2D(crag,p.zy*.92).rgb*axes.x+texture2D(crag,p.xz*.92).rgb*axes.y+texture2D(crag,p.xy*.92).rgb*axes.z;
     vec3 colonies=texture2D(cragMoss,q*1.37).rgb;
+    float beds=dot(p,vec3(.36,.90,.31))+dewNoise(p.xz*2.9)*.23;
+    float mica=dewNoise(q*79.1);
+    float clayVein=sin(beds*33.4+dewNoise(p.xz*5.4)*.75);
+    float crack=(1.-smoothstep(.019,.155,abs(clayVein)))*smoothstep(.36,.68,lich);
+    float iron=(1.-smoothstep(.024,.31,abs(sin(beds*11.78+.85))))*.33;
     float basin=length((p.xz-vec2(${cx.toFixed(3)},${cz.toFixed(3)}))/vec2(${rx.toFixed(3)},${rz.toFixed(3)}));
     float damp=(1.-smoothstep(.031,.32,p.y-(${DEW_WATER_LEVEL.toFixed(3)})+.06*(lich-.50)))*(1.-smoothstep(.94,1.22,basin));
-    diffuseColor.rgb=mix(diffuseColor.rgb,cragColor*mix(1.01,1.39,grains),.86);
-    diffuseColor.rgb=mix(diffuseColor.rgb,colonies*1.27,smoothstep(.45,.87,axes.y)*smoothstep(.28,.70,lich)*.86);
-    diffuseColor.rgb*=mix(vec3(1.),vec3(.61,.71,.71),damp);`,{crag:stone,cragMoss:moss});
+    diffuseColor.rgb=mix(diffuseColor.rgb,cragColor*mix(.90,1.48,grains),.78);
+    diffuseColor.rgb*=mix(vec3(.93,.98,1.04),vec3(1.16,1.07,.94),iron+grains*.18);
+    diffuseColor.rgb*=1.-crack*.28+smoothstep(.79,.96,mica)*.12;
+    diffuseColor.rgb=mix(diffuseColor.rgb,colonies*vec3(.94,1.23,.82),smoothstep(.40,.89,axes.y)*smoothstep(.29,.72,lich)*.88);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.65,.68),damp);`,{crag:stone,cragMoss:moss});
   const compileStone=weathered.onBeforeCompile;
   weathered.onBeforeCompile=function(shader,renderer){
     compileStone.call(this,shader,renderer);
@@ -619,6 +631,7 @@ function patches(root,field,{stone,moss},leaves,duelCover) {
       roughnessFactor=mix(roughnessFactor,.39,damp);`);
   };
   instances(root,rock,weathered,stoneRows,{shadow:true});
+  const carpet=stoneMoss(root,rock,stoneRows);
   for(const [x,z] of [[-5.41,-10.8],[-6.10,-12.2],[-5.89,-15.4],[-8.11,-6.5],[-9.31,-5.65],[-10.81,-7.1],[-3.85,-17.8],[5.83,-14.76]]) {
     for(let i=0;i<7;i++){
       const px=x+rand()*1.13-.56,pz=z+rand()*1.02-.51,y=forestHeight(field,px,pz);
@@ -628,19 +641,8 @@ function patches(root,field,{stone,moss},leaves,duelCover) {
       add("sphere",px,y+size*.65,pz,size*.92,size*.34,size*.82,cap,{turn:rand()*TAU,tilt:(rand()-.5)*.36,shadow:false});
     }
   }
-  const archX=5.50,archZ=-18.15,archY=forestHeight(field,archX,archZ);
-  for(const dx of [-.99,.99]) {
-    for(let step=0;step<4;step++) {
-      add("box",archX+dx+(.045*Math.sin(step*2.5)),archY+.16+step*.30,archZ,.37,.295,.44,
-        step%2?"#8c968a":"#6d817e",{finish:"stone",turn:step*.051,shadow:true});
-    }
-  }
-  for(let i=0;i<9;i++) {
-    const angle=i*PI/8;
-    add("box",archX+Math.cos(angle)*.98,archY+1.16+Math.sin(angle)*.98,archZ,
-      .315,.37,.468,i%2?"#86928a":"#a19e8c",{finish:"stone",tilt:angle-PI/2,shadow:true});
-  }
   flush();
+  return carpet;
   undergrowth(root,field);
 }
 
@@ -688,15 +690,19 @@ function thickets(root,field,leaves,duelCover) {
 }
 
 function oldArch(root,field,{stone,moss},obstacles,leaves) {
-  const x=7.72,z=-20.98,y=forestHeight(field,x,z)-.08;
+  const x=9.43,z=-17.94,y=forestHeight(field,x,z)-.08;
   const arch=joint(root,x,y,z);
-  const turn=-.25;
+  const turn=-.32;
   arch.rotation.y=turn;
   const mortar=forestSurface(new T.MeshStandardMaterial({color:"#a5b2a0",map:stone,bumpMap:stone,bumpScale:.052,roughness:.98}),"arch-stone",`
-    float stained=dewNoise(dewPosition.xz*2.3+vec2(dewPosition.y*3.2,-dewPosition.y));
-    float mossPatch=smoothstep(.51,.79,stained)*(1.-smoothstep(2.3,3.7,dewPosition.y)*.29);
+    vec3 pos=dewPosition;
+    float stained=dewNoise(pos.xz*2.3+vec2(pos.y*3.2,-pos.y));
+    float fine=dewNoise(pos.xy*22.7+pos.z*8.1);
+    float mossPatch=smoothstep(.44,.77,stained+fine*.14)*(1.-smoothstep(2.3,3.7,pos.y)*.29);
     vec3 spores=texture2D(archMoss,dewPosition.xy*vec2(1.9,1.2)+dewPosition.z*.61).rgb;
-    diffuseColor.rgb=mix(diffuseColor.rgb,spores*.65,mossPatch*.68);
+    float mineral=sin(pos.y*64.+pos.x*27.+sin(pos.x*17.)*1.21);
+    diffuseColor.rgb*=.83+fine*.33+mineral*.068;
+    diffuseColor.rgb=mix(diffuseColor.rgb,spores*.80,mossPatch*.79);
   `,{archMoss:moss});
   const inner=1.05,outer=1.53,spring=1.60;
   const bevel={steps:1,depth:.55,bevelThickness:.045,bevelSize:.038,bevelSegments:2,curveSegments:5};
@@ -740,7 +746,7 @@ export function buildDewForest(root,field) {
   });
   const crowns=["#3a583e","#4a6646","#658350","#849653","#a5a356","#738452","#34594d"];
   const canopy=trees(root,field,textures,rand,obstacles,crowns);
-  patches(root,field,textures,leaves,duelCover);
+  const carpet=patches(root,field,textures,leaves,duelCover);
   thickets(root,field,leaves,duelCover);
   oldArch(root,field,textures,obstacles,leaves);
   const foliage=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.81});
@@ -758,8 +764,8 @@ export function buildDewForest(root,field) {
   const pond=dewPond(root,field.pond,(x,z)=>forestHeight(field,x,z));
   return {
     waterClocks:[pond.time],obstacles,duelObstacles:[...obstacles,...duelCover],landmarks:[],pond,floor,canopy,
-    get hasWoodlandAtlas(){return textures.ready;},
-    update(quality,scale,frame) {canopy.update(quality,scale);pond.update(quality,scale,frame);},
+    get hasWoodlandAtlas(){return textures.ready;},get mossBlades(){return carpet.count;},
+    update(quality,scale,frame){canopy.update(quality,scale);carpet.update(quality,scale);pond.update(quality,scale,frame);},
     dispose() {pond.dispose();}
   };
 }
