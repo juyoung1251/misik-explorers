@@ -16,7 +16,7 @@ export const ART = {
   forest:{sky:"#537b91",horizon:"#446d83",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#a7cfe4",fog:38,light:3.48,ambient:1.40},
   forge:{sky:"#73556f",horizon:"#bc8780",ground:"#857267",stone:"#b2a29b",sun:"#ffe0ae",shade:"#bbc0df",fog:64,light:2.56,ambient:1.49,forgeSky:true,
     grass:["#726a49","#887854","#776661","#96876a"]},
-  pier:{sky:"#5ba3c9",horizon:"#bddce4",ground:"#8f9b77",stone:"#c2b794",sun:"#ffedcf",shade:"#a6cbe1",fog:73,light:2.87,ambient:1.72},
+  pier:{sky:"#68a8c6",horizon:"#bbd8df",ground:"#7e8e6b",stone:"#b6aa8f",sun:"#ffe3b7",shade:"#9dbfe0",fog:86,light:2.91,ambient:1.61},
   market:{sky:"#171f43",horizon:"#856b89",ground:"#665977",stone:"#a38a86",sun:"#d3d2ff",shade:"#909acb",fog:64,light:1.63,ambient:1.58,night:true,marketSky:true},
   valley:{sky:"#7193ad",horizon:"#6d8a98",ground:"#728773",stone:"#9faba7",sun:"#ffe7bb",shade:"#a9d0e0",fog:46,light:2.67,ambient:1.71},
   garden:{sky:"#7f8dad",horizon:"#d7b4b3",ground:"#8d9d60",stone:"#d5b18c",sun:"#ffdab2",shade:"#b8cbdc",fog:63,light:2.72,ambient:1.74},

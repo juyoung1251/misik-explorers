@@ -22,8 +22,8 @@ function clawDye(out,a,y){
 
 function nacre(energy,kind){
   const fin=kind==="fin";
-  const material=new T.MeshPhysicalMaterial({vertexColors:true,roughness:fin?.57:.47,metalness:.11,
-    clearcoat:.38,clearcoatRoughness:.37,iridescence:fin?.23:.28,iridescenceIOR:1.39,
+  const material=new T.MeshPhysicalMaterial({vertexColors:true,roughness:fin?.57:.52,metalness:.070,
+    clearcoat:.34,clearcoatRoughness:.39,iridescence:fin?.29:.24,iridescenceIOR:1.39,
     iridescenceThicknessRange:[155,370],side:fin?T.DoubleSide:T.FrontSide});
   material.customProgramCacheKey=()=>`pier-nacre-${kind}`;
   material.onBeforeCompile=shader=>{
@@ -41,7 +41,9 @@ function nacre(energy,kind){
         float visibleGrain=1.-smoothstep(.40,2.51,length(fwidth(st))*280.);
         float lace=.5+.5*cos(st.x*59.+st.y*82.+fold);
         float thread=pow(lace,17.)*smoothstep(.28,.76,st.y);
-        diffuseColor.rgb*=.94+fold*.057+bands*.106-salt*visibleGrain*.22+thread*.09;
+        float enamel=pow(max(0.,sin(st.x*10.1+st.y*11.8+fold*.81)),7.)*groove;
+        diffuseColor.rgb*=.89+fold*.074+bands*.103-salt*visibleGrain*.22+thread*.078;
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.14,1.32,1.27),enamel*.33);
       `).replace("#include <roughnessmap_fragment>",`
         #include <roughnessmap_fragment>
         roughnessFactor=clamp(roughnessFactor+fold*.069-groove*.15+salt*.27,0.,1.);
@@ -116,7 +118,7 @@ export function pierGuardian(body,groups){
   const energy={value:0};
   const plates=nacre(energy,"shell"),finPaint=nacre(energy,"fin");
   const pearlTone="#c4ded2",dark="#27445c";
-  const reef=groups.reef={energy,fans:[],limbs:[],eyes:[]};
+  const reef=groups.reef={energy,fans:[],limbs:[],eyes:[],gills:[]};
   groups.pincers=[];
   const abdomen=castReef(body,"pier-dark-abdomen",[[.105,.052,.081],[.147,.339,.384],[.276,.523,.560],[.430,.591,.655],
     [.549,.541,.584],[.664,.384,.444],[.711,.188,.229],[.738,.030,.067]],[0,0,.056],plates,clawDye);
@@ -135,6 +137,17 @@ export function pierGuardian(body,groups){
       seam.push([Math.sin(a)*.698*flange,y,.116-Math.cos(a)*.634*flange]);
     }
     stitch(body,seam,.012,"#a3c3bd","glaze");
+    for(let i=0;i<4;i++){
+      const start=.31+i*.123,brim=joint(body,side*(.594+i*.012),.565+.028*Math.sin(i*.71),start-.312);
+      const roll=side*(-1.04-i*.053);
+      brim.rotation.set(.14+i*.09,side*.28,roll);
+      castReef(brim,"pier-overlapping-gill",[[-.04,.022,.029],[.001,.083,.065],[.056,.121,.118],
+        [.104,.109,.109],[.155,.074,.076],[.191,.031,.040],[.204,.002,.009]],
+      [0,0,0],plates,clawDye,(a,y)=>1+.074*Math.sin(a*7.-y*45.),34);
+      stitch(brim,[[0,.026,-.049],[side*.044,.050,-.091],[side*.056,.103,-.103],[side*.018,.154,-.065]],
+        .0057,"#b2cab6","glaze");
+      reef.gills.push({brim,side,roll,rank:i});
+    }
     for(let i=0;i<3;i++){
       const branch=joint(body,side*(.493-i*.063),.823+i*.035,-.092+i*.277);
       const pitch=.076+i*.12,roll=-side*(.61+i*.116);
@@ -155,13 +168,16 @@ export function pierGuardian(body,groups){
   for(const side of [-1,1]){
     const stalk=joint(head,side*.189,.066,-.048);
     const lens=joint(stalk,side*.042,.148,-.082);
-    reef.eyes.push({stalk,lens,side});
+    const iris=joint(lens,-side*.009,.001,-.058);
+    reef.eyes.push({stalk,lens,iris,side});
     model(stalk,"pier-curved-stalk",[[0,.045,.050],[.040,.064,.058,side*.015,-.024],[.108,.069,.058,side*.032,-.053],
       [.160,.050,.043,side*.045,-.078]],[0,0,0],"#527f87","glaze",{around:31});
     swell(lens,[0,0,0],[.109,.107,.089],pearlTone,"glaze");
     swell(lens,[0,.003,-.059],[.075,.069,.044],"#253745","eye");
-    swell(lens,[-side*.013,.002,-.089],[.048,.051,.018],"#cd9e4c","eye");
-    swell(lens,[-side*.013,.001,-.101],[.028,.039,.013],"#211e29","eye");
+    swell(iris,[-side*.004,.002,-.030],[.060,.063,.021],"#cf9a50","eye");
+    swell(iris,[-side*.004,.001,-.043],[.029,.045,.013],"#241f2a","eye");
+    swell(iris,[-.013,.016,-.052],[.016,.016,.010],"#ffefd5","glaze");
+    swell(iris,[.011,-.013,-.052],[.010,.009,.005],"#9fcad8","glaze");
     const hood=stitch(lens,[[side*-.079,.037,-.044],[-side*.021,.075,-.069],[side*.069,.052,-.061]],
       .018,"#91bfb4","glaze");
     hood.castShadow=false;

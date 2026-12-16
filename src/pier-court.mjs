@@ -1,8 +1,9 @@
 import * as T from "three";
 import { PI, TAU, batches, blend, joint, mat, seeded, smooth } from "./visual.mjs";
+import { pierCoast } from "./pier-coast.mjs";
 
 export const dock={left:-7.95,right:4.98,near:-10.31,far:-16.32,top:.31};
-const wood=["#82715e","#957d63","#8b7966","#9f876c","#716653"];
+const wood=["#705240","#8f6a50","#816048","#997253","#664c3b"];
 
 function shore(x,z) {
   const east=x-(8.1+.72*Math.sin(z*.42)+.36*Math.sin(z*.89));
@@ -26,7 +27,7 @@ export function dockHeight(x,z,ground) {
 }
 
 function plankDeck(root){
-  const geometry=new T.BufferGeometry(),positions=[],uv=[],colors=[],indices=[];
+  const geometry=new T.BufferGeometry(),positions=[],uv=[],seeds=[],colors=[],indices=[];
   const random=seeded(57291),tone=new T.Color(),edge=new T.Color(),old=new T.Color("#68665b");
   const {left,right,near,far,top}=dock,depth=(near-far)/16;
   for(let row=0;row<16;row++){
@@ -42,7 +43,7 @@ function plankDeck(root){
         const bevel=ring===2?.016:0,side=Math.sign(q);
         const y=ring===0?top-.154:ring===1?top-.023:top;
         const px=x+Math.sign((lo+hi)*.5-x)*bevel,pz=z+q-side*bevel;
-        positions.push(px,y,pz);uv.push(px*.85+grain,(q+span)/(span*2)+grain);
+        positions.push(px,y,pz);uv.push((px-lo)/(hi-lo),(q+span)/(span*2));seeds.push(grain);
         edge.copy(tone).multiplyScalar(ring===0?.50:ring===1?.72:1.08);
         colors.push(edge.r,edge.g,edge.b);
       }
@@ -58,6 +59,7 @@ function plankDeck(root){
   }
   geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
   geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geometry.setAttribute("plankSeed",new T.Float32BufferAttribute(seeds,1));
   geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
   geometry.setIndex(indices);geometry.computeVertexNormals();
   const wakeFrom={value:new T.Vector4(0,0,1,0)},wakeExtent={value:new T.Vector3(0,0,0)};
@@ -65,26 +67,33 @@ function plankDeck(root){
   lacquer.customProgramCacheKey=()=>"pier-damp-plank-grain";
   lacquer.onBeforeCompile=shader=>{
     shader.uniforms.wakeFrom=wakeFrom;shader.uniforms.wakeExtent=wakeExtent;
-    shader.vertexShader="varying vec2 plankUV,plankWorld;\n"+shader.vertexShader.replace("#include <begin_vertex>",
-      "#include <begin_vertex>\nplankUV=uv;plankWorld=(modelMatrix*vec4(position,1.)).xz;");
-    shader.fragmentShader="varying vec2 plankUV,plankWorld;uniform vec4 wakeFrom;uniform vec3 wakeExtent;\n"+
+    shader.vertexShader="varying vec2 plankUV,plankWorld;attribute float plankSeed;varying float grainSeed;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\nplankUV=uv;plankWorld=(modelMatrix*vec4(position,1.)).xz;grainSeed=plankSeed;");
+    shader.fragmentShader="varying vec2 plankUV,plankWorld;varying float grainSeed;uniform vec4 wakeFrom;uniform vec3 wakeExtent;\n"+
       shader.fragmentShader.replace("#include <color_fragment>",`
         #include <color_fragment>
         vec2 u=plankUV, q=plankWorld-wakeFrom.xy,axis=wakeFrom.zw;
         float run=dot(q,axis),side=dot(q,vec2(-axis.y,axis.x)),width=max(.12,wakeExtent.y);
-        float warp=sin(u.x*13.1+sin(u.y*17.)*1.1)*.21+cos(u.x*4.2+u.y*12.)*.39;
-        float fibers=sin(u.y*131.+warp+u.x*1.3);
-        float streak=cos(u.y*47.+warp*2.+sin(u.x*3.6));
+        vec2 knot=u-vec2(.21+.58*fract(grainSeed*.79),.33+.34*fract(grainSeed*.52));
+        vec2 oval=knot*vec2(7.4,1.75);
+        float knotRadius=length(oval);
+        float bend=exp(-dot(oval,oval)*4.9);
+        float line=u.y+.031*bend*sin(knot.y*31.)+.012*sin(u.x*11.+u.y*4.+grainSeed);
+        float warp=sin(u.x*13.1+sin(u.y*17.)*1.1+grainSeed)*.21+cos(u.x*4.2+u.y*12.)*.39;
+        float fibers=sin(line*161.+warp+u.x*1.3);
+        float streak=cos(line*55.+warp*2.+sin(u.x*3.6));
         float pores=sin(u.x*382.+u.y*42.)*cos(u.y*465.+warp);
         float resolved=1.-smoothstep(.26,1.45,length(fwidth(u))*145.);
         float dry=sin(u.x*2.72+sin(u.y*19.)*.19)*cos(u.y*21.7+u.x*1.90);
+        float heart=cos(knotRadius*35.+warp*1.6)*bend*.16-.29*exp(-knotRadius*15.);
+        float chipped=(1.-smoothstep(.012,.095,min(u.y,1.-u.y)))*(.045+.08*sin(u.x*231.+grainSeed));
         float rag=.11*sin(run*16.4+side*19.+warp)+.072*cos(run*43.-side*29.);
         float brushed=(1.-smoothstep(width*.54,width+rag,abs(side)))*smoothstep(-.26,.16,run)
           *(1.-smoothstep(wakeExtent.x-.22,wakeExtent.x+.27,run+rag))*wakeExtent.z;
         float wet=clamp(brushed*(.87+streak*.13),0.,1.);
         float foam=pow(.5+.5*sin(side*39.+run*26.+warp),12.)*pow(.5+.5*cos(run*68.-side*44.),5.);
         float wash=smoothstep(.23,.77,wakeExtent.z)*wet*smoothstep(.32,.96,abs(side)/width);
-        diffuseColor.rgb*=1.+dry*.132+resolved*(fibers*.072+streak*.14+pores*.05);
+        diffuseColor.rgb*=1.+dry*.132+heart+chipped+resolved*(fibers*.09+streak*.15+pores*.05);
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.49,.65,.69),wet*.84);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.82,.78),clamp(foam*wash*.53,0.,1.));
       `).replace("#include <roughnessmap_fragment>",`
@@ -96,7 +105,8 @@ function plankDeck(root){
   mesh.receiveShadow=true;mesh.userData={geometry:true,material:true};root.add(mesh);
   let current;
   return {
-    wash(track,time){
+    wash(track,time,still){
+      if(still)current=null;
       if(track)current=track;
       if(!current){wakeExtent.value.z=0;return;}
       const elapsed=time-current.started,water=elapsed>=0?smooth(.302,.57,elapsed)*(1-smooth(1.12,3.4,elapsed)):0;
@@ -118,15 +128,18 @@ function deckRope(root,xyz,radius,tone){
 }
 
 function harborWater(root) {
-  const time={value:0},level={value:.005};
+  const time={value:0},level={value:.005},wake={value:new T.Vector4()};
   const geom=new T.PlaneGeometry(145,105,128,94);
   geom.rotateX(-PI/2);geom.translate(13,0,-30);
-  const material=new T.ShaderMaterial({uniforms:{time,level},polygonOffset:true,polygonOffsetFactor:-1,
-    vertexShader:`uniform float time,level;varying vec3 atSea;
+  const material=new T.ShaderMaterial({uniforms:{time,level,wake},polygonOffset:true,polygonOffsetFactor:-1,
+    vertexShader:`uniform float time,level;uniform vec4 wake;varying vec3 atSea;
       void main(){vec3 p=position;
         p.y=level+.019*sin(p.x*1.37+p.z*3.7-time*2.26)+.023*sin(p.x*2.6-p.z*.48-time*1.78);
+        float distanceFromWake=length((p.xz-wake.xy)*vec2(.65,1.));
+        float swell=distanceFromWake-.12-wake.z*2.6;
+        p.y+=.16*exp(-swell*swell*5.4)*wake.w;
         atSea=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(atSea,1.);}`,
-    fragmentShader:`uniform float time,level;varying vec3 atSea;
+    fragmentShader:`uniform float time,level;uniform vec4 wake;varying vec3 atSea;
       float riprap(vec2 p,vec4 island,float swell){
         vec2 q=(p-island.xy)/island.zw;
         float angle=atan(q.y,q.x);
@@ -154,17 +167,29 @@ function harborWater(root) {
         float lace=pow(clamp(froth,0.,1.),4.2)*(1.-smoothstep(.21,2.25,bank));
         float outer=max(riprap(p,vec4(-15.25,-40.,10.4,6.1),turbulence+a*.31),
           max(riprap(p,vec4(7.94,-50.8,13.4,6.4),turbulence),riprap(p,vec4(27.4,-35.3,10.9,6.1),turbulence)));
+        float archFoot=max(riprap(p,vec4(.87,-35.6,1.8,1.36),a),riprap(p,vec4(11.14,-34.1,1.53,1.26),b));
+        float edge=length((p-wake.xy)*vec2(.65,1.))-.12-wake.z*2.6;
+        float bayWake=(1.-smoothstep(.032,.30,abs(edge+.038*small)))*wake.w*(.72+.28*small);
         float glimmer=pow(max(0.,ripple*.62+small*.38),9.)*calm;
         float horizon=smoothstep(9.,63.,distance(cameraPosition,atSea));
-        vec3 water=mix(vec3(.019,.113,.196),vec3(.067,.352,.326),shallow*.82+caustic);
-        water=mix(water,vec3(.24,.46,.61),fresnel*.69+horizon*.22);
-        water+=vec3(.49,.65,.63)*(reflection*.57+lace*(.35+.19*small)+glimmer*.10+outer*.31);
+        vec3 water=mix(vec3(.014,.092,.183),vec3(.052,.328,.306),shallow*.84+caustic);
+        water=mix(water,vec3(.24,.46,.61),fresnel*.69+horizon*.19);
+        water+=vec3(.49,.65,.63)*(reflection*.57+lace*(.37+.22*small)+glimmer*.108+outer*.31+archFoot*.26+bayWake*.41);
         gl_FragColor=vec4(water,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`});
   const mesh=new T.Mesh(geom,material);mesh.userData={geometry:true,material:true};root.add(mesh);
-  return {time,level};
+  let lastTrack;
+  return {time,level,get wake(){return wake.value.w;},wash(track,clock,still){
+    if(still)lastTrack=null;
+    if(track)lastTrack=track;
+    if(!lastTrack){wake.value.w=0;return;}
+    const elapsed=clock-lastTrack.started;
+    const strength=smooth(.304,.59,elapsed)*(1-smooth(.91,2.14,elapsed));
+    wake.value.set(lastTrack.origin[0]+lastTrack.dx*.74,-18.71,Math.max(0,elapsed-.305),strength);
+    if(elapsed>=2.14)lastTrack=null;
+  }};
 }
 
 function fishingSkiff(root,x,z,heading,clock,index) {
@@ -257,6 +282,7 @@ export function pierCourt(root,height) {
   const {add,flush}=batches(root),rand=seeded(28446);
   const sea=harborWater(root);
   seaCliffs(root);
+  const coast=pierCoast(root,height);
   const deck=plankDeck(root);
   const center=(dock.left+dock.right)*.5,dockWidth=dock.right-dock.left,depth=dock.near-dock.far;
   for(let row=0;row<16;row++) {
@@ -307,8 +333,12 @@ export function pierCourt(root,height) {
   flush();
   const boats=[[3.05,-23.0,-.78],[13.1,-22.1,.71],[-6.91,-23.3,-.12]]
     .map(([x,z,a],i)=>fishingSkiff(root,x,z,a,sea.time,i));
-  return {time:sea.time,wash:deck.wash,get deck(){return deck.report;},update(quality,scale,frame){
+  return {time:sea.time,wash(track,time,still){
+    deck.wash(track,time,still);
+    sea.wash(track,time,still);
+  },get deck(){return deck.report;},get coast(){return {...coast.report,wake:sea.wake};},update(quality,scale,frame){
     if(!frame)return;
+    coast.update(frame.still?0:sea.time.value);
     const target=frame.lowTide?-.20:.060;
     sea.level.value=frame.still?target:sea.level.value+(target-sea.level.value)*Math.min(1,frame.dt*1.55);
     boats.forEach((boat,i)=>{

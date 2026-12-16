@@ -22,7 +22,7 @@ function surgeMesh(parent){
   geometry.setIndex(index);
   const flow={value:0},survival={value:0};
   function material(transmitted){
-    const m=new T.MeshPhysicalMaterial({color:transmitted?"#c5f3ed":"#459899",transparent:true,depthWrite:false,
+    const m=new T.MeshPhysicalMaterial({color:transmitted?"#cff6ed":"#459899",transparent:true,depthWrite:false,
       side:T.DoubleSide,forceSinglePass:true,roughness:.20,transmission:transmitted?.83:0,ior:1.333,thickness:.47,
       attenuationColor:"#54b9c8",attenuationDistance:1.15,clearcoat:.51,clearcoatRoughness:.22});
     m.customProgramCacheKey=()=>"pier-breaking-water";
@@ -40,7 +40,7 @@ function surgeMesh(parent){
           float broken=.037*sin(st.x*73.+surgeTime*12.)+.023*sin(st.x*171.-surgeTime*17.);
           float cap=smoothstep(.71,.94,st.y+broken);
           float rake=pow(.5+.5*sin(st.x*55.-st.y*34.+twist*1.15-surgeTime*21.),7.);
-          float lip=clamp(cap*(.56+.27*veins)+rake*cap*.54+small*.16,0.,.97);
+          float lip=clamp(cap*(.71+.25*veins)+rake*cap*.54+small*.16,0.,.99);
           float edge=smoothstep(0.,.14,st.x)*(1.-smoothstep(.86,1.,st.x))*smoothstep(.0,.23,st.y);
           diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.30,.68,.78),vec3(.78,.94,.91),.18+lip*.79);
           diffuseColor.a*=surgeFade*edge*(.59+lip*.41);
@@ -49,7 +49,7 @@ function surgeMesh(parent){
           roughnessFactor+=lip*.31;
         `).replace("#include <emissivemap_fragment>",`
           #include <emissivemap_fragment>
-          totalEmissiveRadiance+=vec3(.36,.69,.73)*lip*.74;
+          totalEmissiveRadiance+=vec3(.44,.72,.71)*lip*.86;
         `).replace("#include <transmission_fragment>",`
           #include <transmission_fragment>
           #ifdef USE_TRANSMISSION
@@ -82,7 +82,7 @@ function surgeMesh(parent){
 }
 
 function seaSpray(parent){
-  const capacity=106,random=seeded(37921);
+  const capacity=124,random=seeded(37921);
   const mesh=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshPhysicalMaterial({
     color:"#a9d5dd",roughness:.26,clearcoat:.76,clearcoatRoughness:.13,
     emissive:"#92d8db",emissiveIntensity:.19
@@ -110,7 +110,7 @@ function seaSpray(parent){
           z=blend(origin[2],target[2],point)+dz*along+dx*side;
           vertical=lift*(.71+(1-Math.abs(lane))*.39);
           y=blend(origin[1],target[1],point)+vertical+Math.sin(elapsed*7.4)*(.06+.20*c);
-          size=(.014+c*.042)*smooth(.011,.085,elapsed);
+          size=(.017+c*.045)*smooth(.011,.085,elapsed);
         }else{
           const t=after-a*.091,life=.35+b*.30;
           if(t<0||t>=life)continue;
@@ -141,9 +141,9 @@ function seaSpray(parent){
 }
 
 export function pierWave(parent){
-  const crest=surgeMesh(parent),spray=seaSpray(parent);
+  const crest=surgeMesh(parent),wash=surgeMesh(parent),spray=seaSpray(parent);
   let event,origin,reach,phase="",wetTrack=null;
-  function clear(){crest.hide();spray.clear();phase="";wetTrack=null;}
+  function clear(){crest.hide();wash.hide();spray.clear();phase="";wetTrack=null;}
   function draw(fx,age,contact,source,target,sockets,light){
     const after=age-contact;
     if(event!==fx){event=fx;origin=reach=null;}
@@ -163,6 +163,12 @@ export function pierWave(parent){
     phase=after<0?"surge":after<.37?"contact":after<.73?"drain":"";
     if(power>.015)crest.draw(age,origin[0]+deltaX*front,blend(origin[1],reach[1],progress),
       origin[2]+deltaZ*front,dx,dz,width,lift,power,light);
+    const secondFace=power*smooth(.41,.54,age)*(1-smooth(.11,.39,after));
+    if(!light&&secondFace>.08){
+      const tail=Math.max(0,front-.31);
+      wash.draw(age-.081,origin[0]+deltaX*tail,Math.min(origin[1],reach[1])+.022,
+        origin[2]+deltaZ*tail,dx,dz,width*1.26,lift*.48,secondFace*.65,true);
+    }
     spray.draw(age,TIDE_RELEASE,contact,origin,reach,dx,dz,progress,width,lift,light);
     wetTrack={started:fx.time,origin,dx,dz,reach:span*front,width};
   }

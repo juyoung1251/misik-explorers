@@ -5,6 +5,7 @@ import { marketGuardian, poseMarketGuardian, hornGuardian } from "./guardian-cra
 import { gardenGuardian, poseGardenGuardian } from "./garden-guardian.mjs";
 import { forgeGuardian, plantForgeHammer } from "./forge-guardian.mjs";
 import { pierGuardian } from "./pier-guardian.mjs";
+import { pierFooting } from "./pier-footing.mjs";
 import { moonRegent, poseMoonRegent } from "./moon-regent.mjs";
 import { poseSpringGuardian, springGuardian, springScratch } from "./spring-guardian.mjs";
 import { balanceForestDuel, forestOtterStance } from "./dew-duel-motion.mjs";
@@ -383,12 +384,13 @@ export function creature(key,spec) {
     correction:new T.Quaternion(),identity:new T.Quaternion()
   }:null;
   const forestFeet=groups.otter||groups.elder?balanceForestDuel(body,groups.legs,groups.otter?-.117:-.242):null;
+  const reefFeet=groups.reef?pierFooting(body,groups.reef.limbs):null;
   const sootFeet=groups.soot?sootGait(body,groups.soot):null;
   let gait=0,guardPose=0,regard=0,forestPlanted=false;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
-    arrival=null,cutRecoil=0,otterWater=null,emberForm=null,springForm=null,galeForm=null,forgePlant=0,terrain,forestStance}) {
+    arrival=null,cutRecoil=0,otterWater=null,emberForm=null,springForm=null,galeForm=null,forgePlant=0,terrain,forestStance,reefDuel}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -561,11 +563,17 @@ export function creature(key,spec) {
       }
     }
     if(groups.reef) {
-      const {energy,fans,limbs,eyes}=groups.reef;
+      const {energy,fans,limbs,eyes,gills}=groups.reef;
       const preparing=element==="tideSweep"?charge:0;
       const cast=element==="tideSweep"?strike:0;
       const sway=still?0:Math.sin(time*2.75)*.046;
       energy.value=clamp(.10+preparing*.85+cast*.48+landing*.33+sway,0,1);
+      const gaze=reefDuel?clamp(Math.sin(reefDuel.direction-turn),-.61,.61):0;
+      for(const {brim,side,roll,rank} of gills){
+        const opening=preparing*.34+cast*.23+(still?0:Math.sin(time*3.02-rank*.54)*.051);
+        brim.rotation.x=.14+rank*.09+opening*.67;
+        brim.rotation.z=roll-side*(opening-flinch*.19);
+      }
       for(const {branch,side,pitch,roll,rank} of fans){
         const flutter=still?0:Math.sin(time*5.1+rank*.76+side*.23)*(.037+cast*.081);
         branch.rotation.set(pitch+preparing*.27-cast*.46+flutter,side*(.12+preparing*.27+cast*.13),
@@ -578,9 +586,10 @@ export function creature(key,spec) {
         toe.rotation.set(-hip.rotation.x-knee.rotation.x,side*.093,-hip.rotation.z-knee.rotation.z);
       }
       const blink=still?0:1-smooth(.021,.104,Math.abs((time+faceOffset)%4.18-2.21));
-      for(const {stalk,lens,side} of eyes){
-        stalk.rotation.set(-.12*preparing+.24*cast+.28*flinch,side*(.14+preparing*.18-cast*.21),side*(.13+preparing*.27));
+      for(const {stalk,lens,iris,side} of eyes){
+        stalk.rotation.set(-.12*preparing+.24*cast+.28*flinch,side*(.14+preparing*.18-cast*.21)+gaze*.24,side*(.13+preparing*.27));
         lens.scale.y=Math.max(.18,(1-blink*.81)*(1-preparing*.31-flinch*.64+cast*.09));
+        iris.position.set(-side*.009-gaze*.032,.001-preparing*.012+cast*.008,-.058);
       }
       if(element==="tideSweep") {
         body.position.y-=preparing*.105+landing*.054;
@@ -811,6 +820,7 @@ export function creature(key,spec) {
     }
     if(firstGrowth)firstGrowth.visible=level>=3;
     if(secondGrowth)secondGrowth.visible=level>=6;
+    reefFeet?.plant(reefDuel?terrain:null,turn,1-smooth(.03,.23,jump));
     sootFeet?.({x,y,z,turn,dt,time,terrain,motion:Math.max(motion,strike*.58),still,arrival,hurt,charge,strike});
     shadow.material.opacity=Math.max(.13,.31-(jump+hover)*.25);
   }
@@ -846,7 +856,8 @@ export function creature(key,spec) {
     if(element==="forgeSlam"&&groups.forge)return groups.forge.hammers.map(({tip})=>tip.getWorldPosition(out).toArray());
     return null;
   }
-  return {root,body,cloak:groups.elder?.cloak,contactShadow:shadow,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors};
+  return {root,body,cloak:groups.elder?.cloak,contactShadow:shadow,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors,
+    get pierStance(){return reefFeet?.report;}};
 }
 
 export function vanish(actor) {
