@@ -219,6 +219,11 @@ function finishImpactHealth() {
     }
   }
   if(!pending) {
+    const attackResult=gameRoot.querySelector("[data-attack-result]");
+    if(attackResult) {
+      attackResult.textContent=state.battle.log;
+      delete attackResult.dataset.attackResult;
+    }
     const windup=gameRoot.querySelector("[data-counter-windup]");
     if(windup) {
       windup.textContent=state.battle.log;
@@ -360,6 +365,11 @@ function createSoundtrack() {
     const when=audio.currentTime+delay/1000+.014;
     if(effect==="sporeGust"&&delay>=240) whoosh(when-.244,true,.185,.19);
     else if(effect==="tideSweep"&&delay>=240) whoosh(when-.231,true,.092,.24);
+    else if(effect==="water"&&delay>=400) {
+      tone(432,when-.355,.12,.019,"sine");
+      tone(641,when-.282,.098,.024,"sine");
+      whoosh(when-.194,true,.092,.19);
+    }
     else if(delay>100) whoosh(when-.102,true,.063,.122);
     whoosh(when,false,effect==="ember"?.148:.106,.23);
     tone(bass,when,.19,.088,"triangle");
@@ -368,6 +378,7 @@ function createSoundtrack() {
       tone(722,when+.033,.12,.028,"sine");
     }
     if(effect==="tideSweep") whoosh(when+.052,false,.067,.20);
+    if(effect==="water") whoosh(when+.050,false,.044,.17);
     if(effect==="double"){
       whoosh(when+.198,false,.090,.16);
       tone(bass*.87,when+.197,.16,.070,"triangle");

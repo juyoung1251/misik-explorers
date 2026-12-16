@@ -49,13 +49,30 @@ export function sceneFinish(renderer) {
         float mask=smoothstep(-2.5,-.28,z-centerDepth);
         return vec4(texture2D(sceneColor,uv).rgb*mask,mask);
       }
+      float luma(vec3 color){return dot(color,vec3(.21,.71,.08));}
+      vec3 resolveEdge(vec2 uv,vec3 center){
+        vec2 span=pixel*.85;
+        float left=luma(texture2D(sceneColor,uv-vec2(span.x,0.)).rgb);
+        float right=luma(texture2D(sceneColor,uv+vec2(span.x,0.)).rgb);
+        float below=luma(texture2D(sceneColor,uv-vec2(0.,span.y)).rgb);
+        float above=luma(texture2D(sceneColor,uv+vec2(0.,span.y)).rgb);
+        float darkest=min(min(left,right),min(min(below,above),luma(center)));
+        float brightest=max(max(left,right),max(max(below,above),luma(center)));
+        float edge=brightest-darkest;
+        vec2 gradient=vec2(right-left,above-below);
+        float directed=length(gradient);
+        if(edge<.048+brightest*.11||directed<edge*.38)return center;
+        vec2 tangent=vec2(-gradient.y,gradient.x)/directed*pixel*.71;
+        vec3 aligned=(texture2D(sceneColor,uv+tangent).rgb+texture2D(sceneColor,uv-tangent).rgb)*.5;
+        return mix(center,aligned,.50*smoothstep(.12,.46,edge/(.065+brightest)));
+      }
       void main(){
         vec2 uv=screenUV;
         vec2 radial=uv-shockCenter;
         float distanceToHit=length(radial*vec2(1.18,1.));
         float wave=smoothstep(.026,.061,distanceToHit)*(1.-smoothstep(.067,.13,distanceToHit));
         uv-=radial*shock*wave*.04;
-        vec3 base=texture2D(sceneColor,uv).rgb;
+        vec3 base=resolveEdge(uv,texture2D(sceneColor,uv).rgb);
         float depth=texture2D(sceneDepth,uv).r;
         vec3 eye=eyePosition(uv,depth);
         vec3 dx=dFdx(eye),dy=dFdy(eye);

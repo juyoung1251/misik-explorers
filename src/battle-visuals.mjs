@@ -27,6 +27,7 @@ const styles={
 };
 const neutral={live:false,age:0,charge:0,forward:0,lift:0,strike:0,hurt:0,flinch:0,counterweight:0,recover:0,twist:0,camera:0,contact:0,orbit:0,bank:0,look:0,firstCut:0,secondCut:0,cutRecoil:0,lateral:0,landing:0};
 export const SPRING_PLANT=.442;
+const WATER_RELEASE=.263;
 
 const movements={
   water:{step:.51,rise:.14,twist:.25,withdraw:.19,orbit:.24},
@@ -88,6 +89,11 @@ export function combatPose(fx,time,still) {
     beat(age,style.follow,style.follow+.23)*1.11:0;
   const lateral=(firstCut*.54-secondCut*.58)*power;
   const ember=element==="ember";
+  const otterWater=element==="water"?{
+    cup:smooth(.028,.156,age)*(1-smooth(.216,.336,age)),
+    push:smooth(.176,.284,age)*(1-smooth(.412,.785,age)),
+    brace:beat(age,.41,.88)
+  }:null;
   const landing=spring?beat(age,SPRING_PLANT-.012,.635):ember||forge?beat(age,style.contact-.028,style.contact+.22):0;
   const advance=forge?smooth(.32,style.contact,age)*(1-smooth(.68,1.29,age)):
     tide?smooth(.28,.48,age)*(1-smooth(.57,1.18,age)):
@@ -105,7 +111,7 @@ export function combatPose(fx,time,still) {
     recover:beat(age,style.contact+.12,style.duration),twist:element==="double"?firstCut*motion.twist-secondCut*.81:surge*motion.twist,
     camera:self?0:.19*aim+.44*followThrough+contact*.45*power,contact,
     orbit:self?0:motion.orbit*(aim-.67*followThrough),bank:self?0:(contact-second*.45)*motion.orbit,
-    look:self?0:followThrough*.61+contact*.26,firstCut,secondCut,cutRecoil,lateral,landing
+    look:self?0:followThrough*.61+contact*.26,firstCut,secondCut,cutRecoil,lateral,landing,otterWater
   };
 }
 
@@ -753,10 +759,12 @@ function waterCharge(parent) {
         vec3 n=normalize(vNormal),v=normalize(vToEye);
         float edge=pow(1.-max(0.,dot(n,v)),2.35);
         float shine=pow(max(0.,dot(reflect(-normalize(vec3(-.58,.79,.60)),n),v)),32.);
-        float stream=sin(12.*vObject.y+4.3*cos(vObject.x*4.+vObject.z*3.)-age*32.);
-        vec3 deep=mix(vec3(.019,.14,.36),vec3(.13,.51,.77),.5+.5*stream);
-        vec3 color=mix(deep,vec3(.54,.89,1.),edge*.85)+shine*vec3(1.,1.,.95);
-        gl_FragColor=vec4(color,opacity*clamp(.49+edge*.33+shine*.44,0.,1.));
+        float phi=atan(vObject.z,vObject.x);
+        float stream=sin(13.*vObject.y+phi*2.+1.9*cos(vObject.x*4.+vObject.z*3.)-age*38.);
+        float foam=pow(max(0.,stream),6.)*(.23+.77*sin(vObject.x*31.+phi*6.)*.5);
+        vec3 deep=mix(vec3(.015,.12,.30),vec3(.082,.47,.67),.5+.5*stream);
+        vec3 color=mix(deep,vec3(.61,.93,1.),edge*.68+foam*.29)+shine*vec3(1.,1.,.95);
+        gl_FragColor=vec4(color,opacity*clamp(.56+edge*.35+shine*.44,0.,1.));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
@@ -771,11 +779,11 @@ function waterCharge(parent) {
   vessel.add(lens,drops);parent.add(vessel);
   vessel.visible=false;
   return {clear(){vessel.visible=false;},draw(age,press,source,alongX,alongZ){
-    const strength=smooth(.05,.17,age)*(1-smooth(.232,.350,age));
+    const strength=smooth(.048,.163,age)*(1-smooth(WATER_RELEASE-.027,WATER_RELEASE+.056,age));
     if(strength<.015)return;
-    const radius=(.069+.113*press)*Math.sqrt(strength);
-    vessel.position.set(source[0]+alongX*.19,source[1]+.020,source[2]+alongZ*.19);
-    lens.scale.set(radius*1.09,radius,radius);
+    const radius=(.099+.143*press)*Math.sqrt(strength);
+    vessel.position.set(source[0],source[1],source[2]);
+    lens.scale.set(radius*1.13,radius*.93,radius);
     lens.material.uniforms.age.value=age;
     lens.material.uniforms.opacity.value=strength;
     for(let i=0;i<drops.count;i++) {
@@ -820,7 +828,7 @@ export function battleSpectacle(parent) {
   const tower=new T.PointLight("#ffffff",0,7,1.8);
   parent.add(tower);
   const color=new T.Color(),core=new T.Color(),rim=new T.Color(),aim=new T.Vector3();
-  let lastGroundStrike,groundCenter,lastTide,waveOrigin,springStage="";
+  let lastGroundStrike,groundCenter,lastTide,waveOrigin,lastWater,releasedAt,springStage="",waterStage="";
   function clear(){
     for(const arrow of arrows)arrow.mesh.visible=false;
     for(const surface of floor)surface.visible=false;
@@ -832,11 +840,11 @@ export function battleSpectacle(parent) {
     blossoms.clear();
     brokenWard.clear();
     ironDust.clear();
-    springStage="";
+    springStage=waterStage="";
     tower.intensity=0;
   }
 
-  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light,wardRadius,muzzle,contactAnchored,sockets,strikeGround}) {
+  function draw(fx,pose,source,target,sourceFloor,targetFloor,camera,{still,light,wardRadius,contactAnchored,sockets,strikeGround}) {
     clear();
     if(!pose.live||!fx)return;
     const {age,element,charge,contact}=pose;
@@ -848,14 +856,40 @@ export function battleSpectacle(parent) {
     const groundStrike=slam||spring;
     const flameWake=fire&&sockets?.length;
     const self=["heal","recruit","stanceShift"].includes(element);
-    const [sx,sy,sz]=source;
+    const pawCast=liquid&&sockets?.length===2&&!still;
+    if(pawCast){
+      if(lastWater!==fx){lastWater=fx;releasedAt=null;}
+      if(age>=WATER_RELEASE&&!releasedAt)releasedAt=source;
+      waterStage=age<WATER_RELEASE?"gather":age<style.contact?"flight":age<style.contact+.35?"contact":"";
+    }
+    const [sx,sy,sz]=pawCast&&releasedAt?releasedAt:source;
     let [ex,ey,ez]=target;
     if(self)[ex,ey,ez]=source;
     color.set(fx.element||["water","double","ember","heal"].includes(element)?style.tint:fx.color||style.tint);
     core.set(style.core);rim.set(style.rim);
     const distance=Math.hypot(ex-sx,ez-sz)||1;
     const perpendicularX=(ez-sz)/distance,perpendicularZ=-(ex-sx)/distance;
-    if(liquid&&muzzle&&!light&&!still)gathering.draw(age,charge,source,-perpendicularZ,perpendicularX);
+    if(pawCast&&!light) {
+      const cup=pose.otterWater?.cup??0;
+      gathering.draw(age,Math.max(cup,charge*.72),source,-perpendicularZ,perpendicularX);
+      const stream=smooth(.058,.158,age)*(1-smooth(.234,.311,age));
+      for(let i=0;i<2&&stream>.025;i++){
+        const arrow=arrows[i],hand=sockets[i],side=i?1:-1;
+        for(let j=0;j<waveSteps;j++){
+          const t=j/(waveSteps-1),arch=Math.sin(t*PI);
+          const swing=arch*(.074+side*.14*Math.cos(t*3.8-age*13.5))*stream;
+          const width=arch*.051*(1+.33*Math.sin(t*7.-age*28.));
+          const x=blend(hand[0],source[0],t)+perpendicularX*swing;
+          const y=blend(hand[1],source[1],t)+side*arch*.14;
+          const z=blend(hand[2],source[2],t)+perpendicularZ*swing;
+          arrow.pos.setXYZ(j*2,x,y-width,z);
+          arrow.pos.setXYZ(j*2+1,x+perpendicularX*width*.70,y+width,z+perpendicularZ*width*.70);
+        }
+        arrow.mesh.visible=true;arrow.pos.needsUpdate=true;
+        arrow.uniforms.color.value.copy(color);arrow.uniforms.hot.value.copy(core);
+        arrow.uniforms.kind.value=0;arrow.uniforms.strength.value=stream*.96;arrow.uniforms.drift.value=age;
+      }
+    }
     if(liquid&&!contactAnchored) {
       ex=blend(ex,sx,.13);ey=blend(ey,sy,.13);ez=blend(ez,sz,.13);
     }
@@ -905,19 +939,19 @@ export function battleSpectacle(parent) {
       if(!spring)fragments.draw(tide?"water":element,age,first,source,[ex,tide?Math.min(ey,targetFloor+.98):ey,ez],targetFloor,light);
       if(element==="break")brokenWard.draw(ex,targetFloor,ez,wardRadius,after,color,light);
       if(liquid&&!light){
-        const launch=smooth(.14,first,age),trailing=smooth(.34,first+.285,age);
+        const launch=smooth(pawCast?WATER_RELEASE:.14,first,age),trailing=smooth(pawCast?.36:.34,first+.285,age);
         splash.draw(after,ex,ey,ez,-perpendicularZ,perpendicularX);
         if(launch-trailing>.006) {
           current.mesh.visible=true;
           for(let i=0;i<waveSteps;i++) {
             const t=i/(waveSteps-1),p=blend(trailing,launch,t);
-            const arc=Math.sin(p*PI),sway=Math.sin(p*5.1)*arc*.36;
+            const arc=Math.sin(p*PI),sway=Math.sin(p*5.1)*arc*(pawCast?.57:.36);
             const x=blend(sx,ex,p)+perpendicularX*sway, z=blend(sz,ez,p)+perpendicularZ*sway;
-            const y=blend(sy,ey,p)+arc*.52;
-            const width=(.039+.22*Math.sin(t*PI*.86))*(.64+.36*launch)*smooth(0,.19,p)+.021;
+            const y=blend(sy,ey,p)+arc*(pawCast?.66:.52);
+            const width=(.038+(pawCast?.27:.22)*Math.sin(t*PI*.86))*(.64+.36*launch)*smooth(0,.19,p)+.021;
             for(let j=0;j<=waterSides;j++) {
               const a=j/waterSides*TAU;
-              const radius=width*(1.+.18*Math.sin(a*3.+p*28.-age*25.));
+              const radius=width*(1.+.18*Math.sin(a*3.+p*28.-age*25.)+(pawCast?.12:0)*Math.sin(a*2.+p*14.));
               const side=Math.cos(a)*radius;
               current.position.setXYZ(i*(waterSides+1)+j,x+perpendicularX*side,y+Math.sin(a)*radius*.80,z+perpendicularZ*side);
             }
@@ -1066,6 +1100,7 @@ export function battleSpectacle(parent) {
         peak*(light?20:lantern?30:flameWake?42:slam?38:74)+charge*(light?9:26);
     }
   }
-  return {draw,clear,get waterGathering(){return gathering.visible;},get sporeGust(){return spores.report;},
+  return {draw,clear,get waterGathering(){return gathering.visible;},
+    get waterCast(){return {stage:waterStage,stream:current.mesh.visible};},get sporeGust(){return spores.report;},
     get leafCuts(){return cuts.report;},get springStep(){return {stage:springStage,wave:breaker.mesh.visible&&springStage!==""};}};
 }

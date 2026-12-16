@@ -629,12 +629,12 @@ export function createScene(canvas, worldData) {
     const enemyScale=blend(.84,theater?.size??(observatory?1.59:forest?1.59:f.castle?1.50:f.guardian?1.40:1.20),settle);
     const animation={time:frame.time,dt:frame.dt,still:frame.still};
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element,
-      firstCut:pose.firstCut,secondCut:pose.secondCut,landing:pose.landing};
+      firstCut:pose.firstCut,secondCut:pose.secondCut,landing:pose.landing,otterWater:pose.otterWater};
     const receiving={hurt:pose.hurt,flinch:pose.flinch,counterweight:pose.counterweight,cutRecoil:pose.cutRecoil};
     const otter=frame.friend.key==="current";
-    const defaultTurn=forest?(otter?-2.05:-1.88):-1.14;
+    const defaultTurn=forest?(otter?-2.30:-1.88):otter&&theater?-1.60:-1.14;
     const focusTurn=liquid&&!hostile&&otter?
-      blend(defaultTurn,Math.atan2(-xAxis,-zAxis),Math.max(pose.charge*.28,pose.strike*.76)):defaultTurn;
+      blend(defaultTurn,Math.atan2(-xAxis,-zAxis),pose.otterWater?.push*.66||0):defaultTurn;
     const enemyTurn=observatory?2.02:forest?2.14:forge?1.99:pier?2.04:market?2.22:valley?2.08:1.95;
     const arrivalHop=intro===null?0:Math.sin(clamp((intro-.07)/.49,0,1)*PI);
     const arrivalPulse=(start,end)=>Math.sin(clamp((intro-start)/(end-start),0,1)*PI);
@@ -662,7 +662,7 @@ export function createScene(canvas, worldData) {
     });
     hero.root.visible=!arena;
     if(!arena) {
-      const homeX=x-(observatory?4.32:forest?3.30:theater?3.42:4.05),homeZ=z+(observatory?2.55:forest?1.44:theater?2.16:1.68);
+      const homeX=x-(observatory?4.32:forest?3.17:theater?3.42:4.05),homeZ=z+(observatory?2.55:forest?1.74:theater?2.16:1.68);
       const approach=(frame.still?0:reveal)*(defeat?.94:.76);
       const meet=Math.max(approach,trust*.91);
       const greetX=accepted?blend(movedA-.85,movedA-.79,trust):movedA-.85;
@@ -726,9 +726,11 @@ export function createScene(canvas, worldData) {
     const A=[movedA,footA+(frame.friend.key==="current"?.92:.76)*friendlyScale+pose.lift*(hostile?0:1),arcA];
     const B=[movedB,footB+(theater?.center??(stance?1.15:f.enemy==="gForest"?1.09:f.enemy==="gObservatory"?1.12:.75))*enemyScale+pose.lift*(hostile?1:0),arcB];
     const caster=hostile?1:0,receiver=hostile?0:1;
-    const waterStart=liquid?fightActors[caster].waterAnchor(true,waterOrigin)?.toArray():null;
-    const waterEnd=liquid?fightActors[receiver].waterAnchor(false,waterContact)?.toArray():null;
     const sockets=pose.live&&!frame.still?fightActors[caster].attackAnchors(pose.element,waterOrigin):null;
+    const paws=liquid&&sockets?.length===2?sockets:null;
+    const waterStart=paws?[(paws[0][0]+paws[1][0])*.5+xAxis*.28,(paws[0][1]+paws[1][1])*.5+.065,
+      (paws[0][2]+paws[1][2])*.5+zAxis*.28]:null;
+    const waterEnd=liquid?fightActors[receiver].waterAnchor(waterContact)?.toArray():null;
     let strikeGround;
     if((pose.element==="forgeSlam"||pose.element==="springStep")&&sockets?.length===2) {
       const [a,b]=sockets;
@@ -754,7 +756,7 @@ export function createScene(canvas, worldData) {
     const mode=frame.battle?"battle":frame.story?frame.story:frame.intro?"intro":"field";
     const changed=mode!==currentMode;
     currentMode=mode;
-    const desiredFov=isDuel?.forest?(portrait?54:34):isDuel?.observatory?(portrait?53:40):
+    const desiredFov=isDuel?.forest?(portrait?54:32.5):isDuel?.observatory?(portrait?53:40):
       isDuel?.theater?(portrait?53:isDuel.theater.lens):forestWild?(portrait?58:36):portrait?58:mode==="battle"?43:mode==="field"?55:49;
     if(Math.abs(camera.fov-desiredFov)>.10) {
       camera.fov=blend(camera.fov,desiredFov,Math.min(1,frame.dt*5));
@@ -767,12 +769,12 @@ export function createScene(canvas, worldData) {
       focus.set(.02+wobble,COURT_FLOOR+(portrait?1.77:2.15),COURT_Z-1.26);
     } else if(isDuel?.forest) {
       const wobble=frame.still?0:isDuel.pose.contact*.11*Math.sin(frame.time*63);
-      const waterTurn=!isDuel.hostile&&frame.friend.key==="current"&&isDuel.pose.element==="water";
-      const lean=waterTurn?Math.max(isDuel.pose.charge*.65,isDuel.pose.strike*.29)*(portrait?.37:1):0;
+      const gathering=!isDuel.hostile&&frame.friend.key==="current"?(isDuel.pose.otterWater?.cup??0):0;
+      const lean=gathering*(portrait?.18:.61);
       const crouch=hero.gesture.cover*(portrait?.23:.46);
-      desired.set((portrait?-1.81:-2.35)+wobble+lean-crouch, (portrait?4.07:2.91)-lean*.23,
-        DEW_ENCOUNTER_Z+(portrait?9.94:7.53)+crouch*.73);
-      focus.set((portrait?.02:-.08)+wobble-crouch*.65,(portrait?1.55:1.63)-crouch*.24,DEW_ENCOUNTER_Z-.73);
+      desired.set((portrait?-1.81:-2.36)+wobble+lean-crouch, (portrait?4.07:2.82)-lean*.25,
+        DEW_ENCOUNTER_Z+(portrait?9.94:7.35)+crouch*.73+lean*.34);
+      focus.set((portrait?.02:-.08)+wobble-crouch*.65-lean*.30,(portrait?1.55:1.68)-crouch*.24-lean*.22,DEW_ENCOUNTER_Z-.74);
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;
@@ -953,7 +955,7 @@ export function createScene(canvas, worldData) {
       if(!duel.stance)moonCourt.clear();
       if(duel.attempt||duel.joined||royalAttack)spectacle.clear();
       else spectacle.draw(frame.fx,duel.pose,waterStart??(hostile?B:A),waterEnd??(hostile?A:B),hostile?footB:footA,hostile?footA:footB,camera,
-        {still:frame.still,light,wardRadius,muzzle:Boolean(waterStart),contactAnchored:Boolean(waterEnd),sockets,strikeGround});
+        {still:frame.still,light,wardRadius,contactAnchored:Boolean(waterEnd),sockets,strikeGround});
       camera.updateMatrixWorld();
       const actorDepth=-projected.set(...A).applyMatrix4(camera.matrixWorldInverse).z;
       const rivalDepth=-projected.set(...B).applyMatrix4(camera.matrixWorldInverse).z;
@@ -987,7 +989,7 @@ export function createScene(canvas, worldData) {
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
-      waterGathering:spectacle.waterGathering,sporeGust:spectacle.sporeGust,leafCuts:spectacle.leafCuts,
+      waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,sporeGust:spectacle.sporeGust,leafCuts:spectacle.leafCuts,
       springStep:spectacle.springStep,gorge:environment?.gorge?.report,market:environment?.market,frameTime:avgInterval};}
   };
 }

@@ -1,11 +1,12 @@
 {
   "name": "misik-explorers",
-  "version": "1.39.0",
+  "version": "1.40.0",
   "private": true,
   "license": "MIT",
   "scripts": {
     "build": "node tools/build.mjs",
     "portraits:studio": "node tools/build-portrait-studio.mjs",
+    "prepackage": "npm run build",
     "package": "node tools/release.mjs",
     "deploy": "wrangler deploy"
   },

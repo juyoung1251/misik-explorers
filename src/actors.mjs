@@ -371,7 +371,7 @@ export function creature(key,spec) {
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,
-    entranceCrouch=0,entranceBounce=0,entranceLand=0,cutRecoil=0}) {
+    entranceCrouch=0,entranceBounce=0,entranceLand=0,cutRecoil=0,otterWater=null}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -566,32 +566,38 @@ export function creature(key,spec) {
     }
     if(groups.otter) {
       const {dew,paddle,jaw,mouth,whiskers}=groups.otter;
-      const press=element==="water"?charge:0;
-      const launch=element==="water"?strike:0;
-      const inhale=smooth(.20,.96,press),release=smooth(.18,.73,launch);
-      const open=Math.max(.12+regard*.09+celebrate*.34,inhale*.77,release)+hurt*.29;
+      const {cup=0,push=0,brace=0}=otterWater??{};
+      const open=Math.max(.13+regard*.10+celebrate*.34,cup*.32,push*.67)+hurt*.29;
       jaw.rotation.x=-.47*open-flinch*.14;
       mouth.scale.set(1+open*.10,.085+open*.62,.90+open*.09);
       mouth.position.y=-.165-open*.028;
-      groups.head.rotation.x-=press*.23+regard*.13+celebrate*.21;
-      groups.head.rotation.y+=regard*.31+release*.15;
-      groups.waterOutlet.position.y=-.175-open*.037;
-      groups.tail.rotation.x-=press*.38;
-      paddle.rotation.x=.69+press*.19-launch*.41-celebrate*.49;
-      paddle.rotation.y=.23+celebrate*.36+flinch*.27-release*.31;
+      groups.head.rotation.x-=cup*.18+regard*.075+celebrate*.21;
+      groups.head.rotation.y+=regard*.21+cup*.23+push*.12;
+      groups.tail.rotation.x-=cup*.42+push*.13;
+      paddle.rotation.x=.69+cup*.31-push*.41-celebrate*.49+brace*.19;
+      paddle.rotation.y=.23+celebrate*.36+flinch*.27-push*.31;
       for(const [i,{drop,turn}] of dew.entries()) {
-        drop.rotation.z=turn+(still?0:Math.sin(time*4.4+i*1.9)*.072)+((i?1:-1)*launch*.40);
-        drop.rotation.x=launch*.55-press*.34+flinch*.46;
-        drop.scale.set(1-press*.09,1+press*.23-flinch*.24,1-press*.06);
+        drop.rotation.z=turn+(still?0:Math.sin(time*4.4+i*1.9)*.072)+((i?1:-1)*push*.40);
+        drop.rotation.x=push*.55-cup*.34+flinch*.46;
+        drop.scale.set(1-cup*.09,1+cup*.23-flinch*.24,1-cup*.06);
       }
       for(const [i,fan] of whiskers.entries()) {
-        fan.rotation.set(.09*inhale,.16*release*(i?1:-1), (i?1:-1)*(.23*release-.19*flinch+(still?0:Math.sin(time*5+i)*.048)));
+        fan.rotation.set(.14*cup,.16*push*(i?1:-1), (i?1:-1)*(.26*push-.19*flinch+(still?0:Math.sin(time*5+i)*.048)));
       }
       for(const [i,arm] of groups.arms.entries()) {
-        arm.rotation.x+=press*(i?.73:.49)-launch*(i?.51:1.07)-celebrate*(i?1.01:.52);
-        arm.rotation.z+=(i?1:-1)*(.21*press+flinch*.30+celebrate*.51-release*(i?.21:.12));
+        const side=i?1:-1;
+        arm.scale.y=1+cup*.09+push*.14;
+        arm.rotation.x-=celebrate*(i?1.01:.52);
+        arm.rotation.z+=side*(flinch*.30+celebrate*.51);
+        if(otterWater){
+          const lift=Math.max(cup,push);
+          arm.rotation.x=blend(arm.rotation.x,1.53+push*.24+(i?.16:0),lift);
+          arm.rotation.y=blend(arm.rotation.y,side*(.17+cup*.26-push*.44),lift);
+          arm.rotation.z=blend(arm.rotation.z,-side*(.35+cup*.32-push*.44),lift);
+          groups.legs[i].rotation.x+=cup*.16+(i?-.22:.31)*push-brace*.12;
+        }
         if(element==="double"){
-          const cut=i?secondCut:firstCut,other=i?firstCut:secondCut,side=i?1:-1;
+          const cut=i?secondCut:firstCut,other=i?firstCut:secondCut;
           arm.rotation.x-=cut*.88+charge*.37-other*.45;
           arm.rotation.y-=side*(cut*.96-charge*.39);
           arm.rotation.z+=side*(charge*.61-cut*.48+other*.27);
@@ -603,8 +609,8 @@ export function creature(key,spec) {
         groups.head.rotation.y-=cross*.18;
         paddle.rotation.z=-cross*.37;
       } else paddle.rotation.z=0;
-      body.position.y+=celebrate*.23-inhale*.085;
-      body.rotation.z+=celebrate*.16;
+      body.position.y+=celebrate*.23-cup*.12-brace*.055;
+      body.rotation.z+=celebrate*.16+(cup*.089-push*.12+brace*.055);
     }
     if(key==="pebble") {
       groups.head.rotation.x+=regard*.13+collapse*.25;
@@ -701,9 +707,14 @@ export function creature(key,spec) {
       const cycle=(time+faceOffset+x*.11)%4.73;
       const blink=still?0:1-smooth(.021,.108,Math.abs(cycle-2.17));
       const openness=Math.max(.055,(1-blink*.96)*(1-charge*.38-guardPose*.18-regard*.085+hurt*.12+applause*.09-flinch*.84-collapse*.86-yielding*.26+alert*.11-curiosity*.16));
-      for(const [i,{socket,gaze}] of eyes.entries()) {
-        socket.scale.y=openness;
-        gaze.position.set(.011*regard-.006*twist,.011*regard-.008*collapse,0);
+      const waterCup=otterWater?.cup??0,waterPush=otterWater?.push??0;
+      for(const [i,{socket,gaze,lid}] of eyes.entries()) {
+        socket.scale.y=openness*(1-waterCup*.13+waterPush*.097);
+        if(lid){
+          lid.visible=openness<.14;
+          socket.visible=!lid.visible;
+        }
+        gaze.position.set(.011*regard-.006*twist+(i?-.009:.009)*waterCup,.011*regard-.008*collapse-waterCup*.018+waterPush*.007,0);
         brows[i].position.y=hurt*.044+applause*.018-charge*.020-guardPose*.013-flinch*.021-collapse*.009;
         brows[i].rotation.z=(i?1:-1)*(charge*.28-collapse*.16+celebrate*.16);
       }
@@ -713,9 +724,8 @@ export function creature(key,spec) {
     if(secondGrowth)secondGrowth.visible=level>=6;
     shadow.material.opacity=Math.max(.13,.31-(jump+hover)*.25);
   }
-  function waterAnchor(launching,out) {
-    const socket=launching?groups.waterOutlet:groups.waterContact;
-    return socket?.getWorldPosition(out);
+  function waterAnchor(out) {
+    return groups.waterContact?.getWorldPosition(out);
   }
   function attackAnchors(element,out) {
     if(element==="sporeGust"&&groups.elder)return groups.elder.pores.map(pore=>pore.getWorldPosition(out).toArray());
@@ -726,7 +736,7 @@ export function creature(key,spec) {
       if(sockets)return sockets.map(socket=>socket.getWorldPosition(out).toArray());
     }
     if(element==="double"&&groups.pincers)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
-    if(element==="double"&&groups.otter)return groups.otter.pawTips.map(tip=>tip.getWorldPosition(out).toArray());
+    if((element==="double"||element==="water")&&groups.otter)return groups.otter.pawTips.map(tip=>tip.getWorldPosition(out).toArray());
     if(element==="tideSweep"&&groups.tidalFins)return groups.pincers.map(({tip})=>tip.getWorldPosition(out).toArray());
     if(element==="lanternGust"&&groups.lanternWings)return groups.lanternWings.map(tip=>tip.getWorldPosition(out).toArray());
     if(element==="petalGale"&&groups.gardenWings)return groups.gardenWings.map(tip=>tip.getWorldPosition(out).toArray());

@@ -337,6 +337,7 @@ function createBattle(state, io) {
     const trial = b.expedition ? expeditionStance(b.expedition,b.seal) : null;
     const impact = io.impact();
     const opening = b.garden && impact?.effect === "gardenBloom" && impact.pending > 0;
+    const casting = !opening && impact?.side === "friend" && impact.pending > 0;
     const gardenSeals = shownGardenSeals(b,opening);
     const lights = stance ? `<div class="trials" style="--stance:${stance.ink}">
       <span class="trial-stance">${stance.name}</span><span class="trial-lights" aria-label="시련 ${b.seal}개 완료">${CASTLE_TRIALS.map((area,i) => `<i class="${i < b.seal ? "lit" : i === b.seal ? "current" : ""}" style="--jewel:${CASTLE_LAMPS[i]}" title="${AREA_LABELS[area]}"></i>`).join("")}</span></div>` : "";
@@ -380,11 +381,13 @@ function createBattle(state, io) {
         <span aria-hidden="true">${move.mark}</span>${name} · ${b.advanced || question.advanced ? "심화 연습문제" : "연습문제"}</span>
         <span class="badge">${AREA_LABELS[question.stage]}</span>${questionTypeBadge(question)}${difficulty}</div>`;
       const context = questionContext(question);
+      const attackLog = opening ? "봉인에 빛이 다가가요." :
+        casting ? b.move === "water" && state.active === "current" ? "물결해달이 앞발로 물을 모아요." : "공격이 날아가고 있어요." : html(b.log);
       content = b.phase === "question"
         ? `${heading}<h2 tabindex="-1" data-battle-focus>${html(question.prompt)}</h2>
           <div class="duel-question">${context}${optionsFor(question,"answer")}</div>`
         : `${heading}<h2 tabindex="-1" data-battle-focus>${result}</h2>
-          ${explainQuestion(question,b.choice)}<p class="battle-log"${opening ? ' data-garden-result aria-live="polite"' : ""}>${opening ? "봉인에 빛이 다가가요." : html(b.log)}</p>
+          ${explainQuestion(question,b.choice)}<p class="battle-log"${opening ? ' data-garden-result aria-live="polite"' : casting ? ' data-attack-result aria-live="polite"' : ""}>${attackLog}</p>
           <div class="battle-actions">${control(b.outcome === "joined" ? "동료로 맞이하기" : b.outcome ? "결과 확인" : "확인 · 다음 턴", "advance", "", "gold")}</div>
           <details class="review-answers"><summary>문제와 보기 다시 보기</summary><p>${html(question.prompt)}</p>
           ${context}${optionsFor(question,"",b.choice)}</details>`;
