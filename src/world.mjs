@@ -116,6 +116,7 @@ export function createScene(canvas, worldData) {
   gl.outputColorSpace=T.SRGBColorSpace;
   gl.toneMapping=T.ACESFilmicToneMapping;
   gl.toneMappingExposure=1.04;
+  gl.transmissionResolutionScale=.58;
   gl.shadowMap.type=T.PCFShadowMap;
   const finish=sceneFinish(gl);
   const scene=new T.Scene();
@@ -729,8 +730,9 @@ export function createScene(canvas, worldData) {
     const caster=hostile?1:0,receiver=hostile?0:1;
     const sockets=pose.live&&!frame.still?fightActors[caster].attackAnchors(pose.element,waterOrigin):null;
     const paws=liquid&&sockets?.length===2?sockets:null;
-    const waterStart=paws?[(paws[0][0]+paws[1][0])*.5+xAxis*.28,(paws[0][1]+paws[1][1])*.5+.065,
-      (paws[0][2]+paws[1][2])*.5+zAxis*.28]:null;
+    const throwOffset=(hostile?-.15:.15);
+    const waterStart=paws?[(paws[0][0]+paws[1][0])*.5+xAxis*throwOffset,(paws[0][1]+paws[1][1])*.5+.04,
+      (paws[0][2]+paws[1][2])*.5+zAxis*throwOffset]:null;
     const waterEnd=liquid?fightActors[receiver].waterAnchor(waterContact)?.toArray():null;
     let strikeGround;
     if((pose.element==="forgeSlam"||pose.element==="springStep")&&sockets?.length===2) {

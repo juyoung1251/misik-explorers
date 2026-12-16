@@ -1,6 +1,7 @@
 import * as T from "three";
 import { PI, TAU, clamp, blend, seeded, smooth } from "./visual.mjs";
 import { leafCuts } from "./leaf-cuts.mjs";
+import { WATER_RELEASE, waterStrike } from "./water-strike.mjs";
 
 const styles={
   water: { contact:.46, duration:1.20, tint:"#6ae9ff", core:"#dcfcff", rim:"#278ae7", weight:1.0 },
@@ -27,7 +28,6 @@ const styles={
 };
 const neutral={live:false,age:0,charge:0,forward:0,lift:0,strike:0,hurt:0,flinch:0,counterweight:0,recover:0,twist:0,camera:0,contact:0,orbit:0,bank:0,look:0,firstCut:0,secondCut:0,cutRecoil:0,lateral:0,landing:0};
 export const SPRING_PLANT=.442;
-const WATER_RELEASE=.263;
 
 const movements={
   water:{step:.51,rise:.14,twist:.25,withdraw:.19,orbit:.24},
@@ -117,7 +117,6 @@ export function combatPose(fx,time,still) {
 
 const packetCount=48;
 const waveSteps=38;
-const waterSides=12;
 
 function ribbon(parent) {
   const geom=new T.BufferGeometry();
@@ -161,39 +160,6 @@ function ribbon(parent) {
   mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=5;
   parent.add(mesh);
   return {mesh,pos,uniforms:mat.uniforms};
-}
-
-function currentMesh(parent) {
-  const geo=new T.BufferGeometry(),uv=[],indices=[];
-  const stride=waterSides+1;
-  const position=new T.BufferAttribute(new Float32Array(waveSteps*stride*3),3).setUsage(T.DynamicDrawUsage);
-  for(let i=0;i<waveSteps;i++)for(let j=0;j<=waterSides;j++) {
-    const k=i*stride+j;uv.push(i/(waveSteps-1),j/waterSides);
-    if(i<waveSteps-1&&j<waterSides)indices.push(k,k+1,k+stride,k+1,k+stride+1,k+stride);
-  }
-  geo.setAttribute("position",position);
-  geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);
-  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.FrontSide,toneMapped:false,
-    uniforms:{flow:{value:0},strength:{value:0}},
-    vertexShader:`varying vec2 wave;varying vec3 viewPoint;
-      void main(){wave=uv;vec4 v=modelViewMatrix*vec4(position,1.);viewPoint=v.xyz;gl_Position=projectionMatrix*v;}`,
-    fragmentShader:`varying vec2 wave;varying vec3 viewPoint;uniform float flow,strength;
-      void main(){
-        vec3 normal=normalize(cross(dFdx(viewPoint),dFdy(viewPoint)));
-        float rim=pow(1.-clamp(abs(dot(normal,normalize(-viewPoint))),0.,1.),2.2);
-        float caustic=sin(wave.x*38.+wave.y*22.+sin(wave.y*25.+wave.x*9.)-flow*43.);
-        float ripples=sin(wave.x*59.-wave.y*31.-flow*31.);
-        float filaments=pow(max(0.,caustic*.68+ripples*.32),5.);
-        float froth=pow(wave.x,5.)*.40+.24*pow(.5+.5*sin(wave.y*38.+wave.x*61.-flow*28.),7.);
-        vec3 deep=mix(vec3(.012,.10,.28),vec3(.027,.35,.50),.47+.29*caustic);
-        vec3 milk=mix(deep,vec3(.60,.88,.96),.18*rim+clamp(filaments*.68+froth*.56,0.,.8));
-        gl_FragColor=vec4(milk,strength*(.63+filaments*.23+rim*.07));
-        #include <colorspace_fragment>
-      }`
-  });
-  const mesh=new T.Mesh(geo,material);mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=4;
-  parent.add(mesh);
-  return {mesh,position};
 }
 
 function waterFan(parent) {
@@ -805,7 +771,7 @@ function waterCharge(parent) {
 
 export function battleSpectacle(parent) {
   const arrows=Array.from({length:4},()=>ribbon(parent));
-  const current=currentMesh(parent);
+  const water=waterStrike(parent);
   const gathering=waterCharge(parent);
   const spores=sporeFlight(parent);
   const cuts=leafCuts(parent);
@@ -828,11 +794,12 @@ export function battleSpectacle(parent) {
   const tower=new T.PointLight("#ffffff",0,7,1.8);
   parent.add(tower);
   const color=new T.Color(),core=new T.Color(),rim=new T.Color(),aim=new T.Vector3();
-  let lastGroundStrike,groundCenter,lastTide,waveOrigin,lastWater,releasedAt,springStage="",waterStage="";
+  let lastGroundStrike,groundCenter,lastTide,waveOrigin,springStage="";
   function clear(){
     for(const arrow of arrows)arrow.mesh.visible=false;
     for(const surface of floor)surface.visible=false;
-    halo.visible=dots.points.visible=current.mesh.visible=splash.mesh.visible=breaker.mesh.visible=false;
+    halo.visible=dots.points.visible=splash.mesh.visible=breaker.mesh.visible=false;
+    water.clear();
     gathering.clear();
     spores.clear();
     cuts.clear();
@@ -840,7 +807,7 @@ export function battleSpectacle(parent) {
     blossoms.clear();
     brokenWard.clear();
     ironDust.clear();
-    springStage=waterStage="";
+    springStage="";
     tower.intensity=0;
   }
 
@@ -857,12 +824,7 @@ export function battleSpectacle(parent) {
     const flameWake=fire&&sockets?.length;
     const self=["heal","recruit","stanceShift"].includes(element);
     const pawCast=liquid&&sockets?.length===2&&!still;
-    if(pawCast){
-      if(lastWater!==fx){lastWater=fx;releasedAt=null;}
-      if(age>=WATER_RELEASE&&!releasedAt)releasedAt=source;
-      waterStage=age<WATER_RELEASE?"gather":age<style.contact?"flight":age<style.contact+.35?"contact":"";
-    }
-    const [sx,sy,sz]=pawCast&&releasedAt?releasedAt:source;
+    const [sx,sy,sz]=source;
     let [ex,ey,ez]=target;
     if(self)[ex,ey,ez]=source;
     color.set(fx.element||["water","double","ember","heal"].includes(element)?style.tint:fx.color||style.tint);
@@ -936,32 +898,10 @@ export function battleSpectacle(parent) {
     }
     if(!still&&element!=="miss"){
       if(gale||bloom)blossoms.draw(age,first,source,[ex,ey,ez],targetFloor,sockets,gale,light);
-      if(!spring)fragments.draw(tide?"water":element,age,first,source,[ex,tide?Math.min(ey,targetFloor+.98):ey,ez],targetFloor,light);
+      if(!spring&&!liquid)fragments.draw(tide?"water":element,age,first,source,[ex,tide?Math.min(ey,targetFloor+.98):ey,ez],targetFloor,light);
       if(element==="break")brokenWard.draw(ex,targetFloor,ez,wardRadius,after,color,light);
-      if(liquid&&!light){
-        const launch=smooth(pawCast?WATER_RELEASE:.14,first,age),trailing=smooth(pawCast?.36:.34,first+.285,age);
-        splash.draw(after,ex,ey,ez,-perpendicularZ,perpendicularX);
-        if(launch-trailing>.006) {
-          current.mesh.visible=true;
-          for(let i=0;i<waveSteps;i++) {
-            const t=i/(waveSteps-1),p=blend(trailing,launch,t);
-            const arc=Math.sin(p*PI),sway=Math.sin(p*5.1)*arc*(pawCast?.57:.36);
-            const x=blend(sx,ex,p)+perpendicularX*sway, z=blend(sz,ez,p)+perpendicularZ*sway;
-            const y=blend(sy,ey,p)+arc*(pawCast?.66:.52);
-            const width=(.038+(pawCast?.27:.22)*Math.sin(t*PI*.86))*(.64+.36*launch)*smooth(0,.19,p)+.021;
-            for(let j=0;j<=waterSides;j++) {
-              const a=j/waterSides*TAU;
-              const radius=width*(1.+.18*Math.sin(a*3.+p*28.-age*25.)+(pawCast?.12:0)*Math.sin(a*2.+p*14.));
-              const side=Math.cos(a)*radius;
-              current.position.setXYZ(i*(waterSides+1)+j,x+perpendicularX*side,y+Math.sin(a)*radius*.80,z+perpendicularZ*side);
-            }
-          }
-          current.position.needsUpdate=true;
-          current.mesh.material.uniforms.flow.value=age;
-          current.mesh.material.uniforms.strength.value=1-smooth(.075,.25,after);
-        }
-      }
-      const n=groundStrike||tide||spore||leaves?0:light?2:liquid?0:flameWake?3:4;
+      if(liquid)water.draw(fx,age,first,source,[ex,ey,ez],targetFloor,pawCast,light);
+      const n=groundStrike||tide||spore||leaves||liquid?0:light?2:flameWake?3:4;
       for(let i=0;i<n;i++) {
         const arrow=arrows[i];
         arrow.uniforms.kind.value=lantern||gale||bloom?1:fire?2:0;
@@ -995,35 +935,15 @@ export function battleSpectacle(parent) {
         const tail=clamp((age-cast-.20)/travel,0,1.08);
         const fade=1-smooth(end+.036,end+.23,age);
         const projectile=element!=="glassFall"&&element!=="inkWave"&&!self;
-        const spray=liquid&&after>=i*.013&&after<.39;
-        arrow.mesh.visible=spray||projectile&&head-tail>.032&&fade>.02;
+        arrow.mesh.visible=projectile&&head-tail>.032&&fade>.02;
         if(!arrow.mesh.visible)continue;
-        if(spray) {
-          const wave=smooth(i*.013,.39,after),flare=1-Math.exp(-5.1*wave);
-          const angle=Math.atan2(perpendicularX,-perpendicularZ)+(i?1:-1)*1.84;
-          for(let j=0;j<waveSteps;j++) {
-            const t=j/(waveSteps-1),a=angle+(t-.40)*1.48;
-            const spread=(.10+flare*1.04)*(.64+t*.45);
-            const x=ex+Math.cos(a)*spread,z=ez+Math.sin(a)*spread;
-            const ridge=.10+(.43+flare*.17)*Math.sin(t*PI)-wave*.42;
-            const y=Math.max(targetFloor+.085,ey+ridge-(i%2)*.42),edge=(1.0-wave)*.15*Math.sin(t*PI);
-            arrow.pos.setXYZ(j*2,x,y-edge,z);
-            arrow.pos.setXYZ(j*2+1,x+Math.cos(a)*edge*.85,y+edge,z+Math.sin(a)*edge*.85);
-          }
-          arrow.pos.needsUpdate=true;
-          arrow.uniforms.color.value.copy(i%2?rim:color);
-          arrow.uniforms.hot.value.copy(core);
-          arrow.uniforms.strength.value=(1-wave)**1.42*.49;
-          arrow.uniforms.drift.value=age;
-          continue;
-        }
         for(let j=0;j<waveSteps;j++) {
           const t=j/(waveSteps-1),f=blend(tail,head,t),path=clamp(f,0,1);
           const arc=Math.sin(path*PI);
           const bend=gale?arc*(i%2?-1.35:1.51)*Math.cos(path*PI*.73):lantern?arc*(i%2?-.83:.99):
-            Math.sin(path*TAU*.85+i*.92)*arc*(liquid?.52:.35);
-          const width=Math.sin(t*PI)**.70*(i<2?.24:.11)*(liquid?1.62:fire?1.12:lantern||gale?1.53:.84);
-          const lift=arc*(gale?1.25-i*.29:lantern?.90:fire?.91:liquid?.39:.48);
+            Math.sin(path*TAU*.85+i*.92)*arc*.35;
+          const width=Math.sin(t*PI)**.70*(i<2?.24:.11)*(fire?1.12:lantern||gale?1.53:.84);
+          const lift=arc*(gale?1.25-i*.29:lantern?.90:fire?.91:.48);
           const x=blend(swing[0],ex,path)+perpendicularX*bend,z=blend(swing[2],ez,path)+perpendicularZ*bend;
           const y=blend(swing[1],ey,path)+lift+(i-1.5)*.056;
           arrow.pos.setXYZ(j*2,x-perpendicularX*width*.43,y-width,z-perpendicularZ*width*.43);
@@ -1032,7 +952,7 @@ export function battleSpectacle(parent) {
         arrow.pos.needsUpdate=true;
         arrow.uniforms.color.value.copy((lantern||gale?i%2===1:i%3===2)?rim:color);
         arrow.uniforms.hot.value.copy(core);
-        arrow.uniforms.strength.value=fade*(liquid?.67:i<2?.92:.54);
+        arrow.uniforms.strength.value=fade*(i<2?.92:.54);
         arrow.uniforms.drift.value=age;
       }
     }
@@ -1062,11 +982,11 @@ export function battleSpectacle(parent) {
       halo.material.uniforms.time.value=age;
     }
     if(!still&&element!=="miss"){
-      dots.points.visible=true;
+      dots.points.visible=!liquid;
       dots.uniforms.tint.value.copy(color);
       dots.uniforms.core.value.copy(core);
       dots.uniforms.kind.value=atlas(element);
-      for(let i=0;i<packetCount;i++) {
+      for(let i=0;!liquid&&i<packetCount;i++) {
         const [u,v,w]=dots.seeds[i],a=i*2.399,uLag=u*.10;
         let px,py,pz,alpha,weight;
         if(age<first) {
@@ -1080,27 +1000,27 @@ export function battleSpectacle(parent) {
           const second=element==="double"&&i%2;
           const local=age-(second?follow:first)-uLag*.62;
           const life=.39+v*.27,t=clamp(local/life,0,1);
-          const spread=t*(.57+v*1.63), bounce=element==="water"?1.51:element==="ember"?.91:.98;
+          const spread=t*(.57+v*1.63), bounce=element==="ember"?.91:.98;
           px=ex+Math.cos(a)*spread;
           py=Math.max(targetFloor+.06,ey+(bounce*t-(bounce+.44)*t*t)*(1.31+w*.69)+(v-.38)*.28);
           pz=ez+Math.sin(a)*spread*.80;
-          alpha=!groundStrike&&local>0&&local<life&&i<(light?25:packetCount)?(1-t)**1.65*(liquid||tide?.22:.88):0;
+          alpha=!groundStrike&&local>0&&local<life&&i<(light?25:packetCount)?(1-t)**1.65*(tide?.22:.88):0;
           weight=(.48+w*.74)*(1-.56*t);
         }
         dots.position.setXYZ(i,px,py,pz);dots.weight.setX(i,weight);dots.visible.setX(i,alpha);
       }
-      dots.position.needsUpdate=dots.weight.needsUpdate=dots.visible.needsUpdate=true;
+      if(!liquid)dots.position.needsUpdate=dots.weight.needsUpdate=dots.visible.needsUpdate=true;
       aim.set(ex,ey+.21,ez);
       if(after<0)aim.set(sx,sy,sz);
       else if(liquid)aim.set(ex+perpendicularZ*.67,ey+.38,ez-perpendicularX*.67);
       else if(groundStrike&&groundCenter)aim.set(groundCenter[0],groundCenter[1]+(spring?.74:.45),groundCenter[2]);
       tower.position.copy(aim);
       tower.color.copy(color);
-      tower.intensity=liquid||tide||spring||spore||leaves?peak*(light?5:11)+charge*8:
+      tower.intensity=liquid?peak*(light?3:6)+charge*7:tide||spring||spore||leaves?peak*(light?5:11)+charge*8:
         peak*(light?20:lantern?30:flameWake?42:slam?38:74)+charge*(light?9:26);
     }
   }
   return {draw,clear,get waterGathering(){return gathering.visible;},
-    get waterCast(){return {stage:waterStage,stream:current.mesh.visible};},get sporeGust(){return spores.report;},
+    get waterCast(){return water.report;},get sporeGust(){return spores.report;},
     get leafCuts(){return cuts.report;},get springStep(){return {stage:springStage,wave:breaker.mesh.visible&&springStage!==""};}};
 }
