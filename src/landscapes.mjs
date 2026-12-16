@@ -14,8 +14,8 @@ import { palaceMarble } from "./palace-marble.mjs";
 export const ART = {
   village:{sky:"#6eadd1",horizon:"#c1d7be",ground:"#729954",stone:"#dac098",sun:"#ffdfad",shade:"#b7d4ea",fog:52,light:3.04,ambient:1.61,villageSky:true},
   forest:{sky:"#537b91",horizon:"#446d83",ground:"#527c50",stone:"#b8a78a",sun:"#ffe5b0",shade:"#a7cfe4",fog:38,light:3.48,ambient:1.40},
-  forge:{sky:"#73556f",horizon:"#bc8780",ground:"#857267",stone:"#b2a29b",sun:"#ffe0ae",shade:"#bbc0df",fog:64,light:2.56,ambient:1.49,forgeSky:true,
-    grass:["#726a49","#887854","#776661","#96876a"]},
+  forge:{sky:"#536282",horizon:"#ac8e91",ground:"#70696f",stone:"#a69ca2",sun:"#ffdfb3",shade:"#a1b9dc",fog:76,light:2.47,ambient:1.54,forgeSky:true,
+    grass:["#64684e","#777758","#766b62","#8b8168"]},
   pier:{sky:"#68a8c6",horizon:"#bbd8df",ground:"#7e8e6b",stone:"#b6aa8f",sun:"#ffe3b7",shade:"#9dbfe0",fog:86,light:2.91,ambient:1.61},
   market:{sky:"#171f43",horizon:"#856b89",ground:"#665977",stone:"#a38a86",sun:"#d3d2ff",shade:"#909acb",fog:64,light:1.63,ambient:1.58,night:true,marketSky:true},
   valley:{sky:"#7193ad",horizon:"#6d8a98",ground:"#728773",stone:"#9faba7",sun:"#ffe7bb",shade:"#a9d0e0",fog:46,light:2.67,ambient:1.71},
@@ -89,7 +89,7 @@ export function dreamSky(art) {
        float layers=vapor(downwind)*.58+vapor(downwind*2.16+7.)*.27+vapor(downwind*4.22+19.)*.15;
        float sweep=smoothstep(.025,.126,arc.y)*(1.-smoothstep(.36,.70,arc.y));
        float clouds=smoothstep(.405,.76,layers)*sweep;
-       vec3 glow=mix(vec3(.20,.13,.21),vec3(.58,.40,.40),smoothstep(.10,.50,s));
+       vec3 glow=mix(vec3(.135,.150,.231),vec3(.51,.355,.383),smoothstep(.10,.58,s));
        c=mix(c,glow,clouds*.68)+vec3(.40,.24,.15)*smoothstep(.63,.78,layers)*sweep*pow(s,6.)*.33;
        #endif`,
       "if(night>0.){vec2 a=vec2(atan(d.x,-d.z),atan(d.y,length(d.xz)));vec2 grid=a*vec2(113.,95.);vec2 cell=floor(grid);",

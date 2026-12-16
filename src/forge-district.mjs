@@ -3,6 +3,7 @@ import { PI, batches, joint, mat, seeded, smooth } from "./visual.mjs";
 import { curvedTileRoof } from "./garden-pavilion.mjs";
 import { forgeWorkshopSurface, furnaceFire } from "./forge-materials.mjs";
 import { forgeMistTexture } from "./forge-court.mjs";
+import { forgeRidges } from "./forge-ridges.mjs";
 
 const masonry=["#655350","#725953","#543f43","#8a6255","#7e6358"];
 const slate=["#65676d","#827971","#50545d","#938377"];
@@ -115,40 +116,11 @@ function toolBench(parent,variant){
   flush();
 }
 
-function ridgelines(root){
-  const random=seeded(70211);
-  for(const [layer,z,amplitude,color] of [[0,-35,10.4,"#76535d"],[1,-51,17.7,"#70566a"],[2,-66,21.3,"#64526f"]]){
-    const positions=[],shades=[],faces=[];
-    const tint=new T.Color(color).multiplyScalar(.91);
-    const count=59;
-    for(let i=0;i<count;i++){
-      const x=(i-29)*2.45,crest=(.38+.22*Math.cos(i*.39+layer)+.26*Math.sin(i*.131+layer*2)**2+random()*.27)*amplitude;
-      const shelf=z+Math.sin(i*.43)*3.1+random()*1.8;
-      positions.push(x,-1.8,shelf+2.2,x+random()*.52,crest*.53,shelf+.91,x,crest,shelf-.38,x,-3.8,shelf-4.5);
-      for(let j=0;j<4;j++){
-        const value=(.82+random()*.19)*(j===2?1.12:1);
-        shades.push(tint.r*value,tint.g*value,tint.b*value);
-      }
-      if(i+1<count)for(let j=0;j<3;j++){
-        const a=i*4+j,b=a+4;
-        faces.push(a,b,a+1,b,b+1,a+1);
-      }
-    }
-    const geo=new T.BufferGeometry();
-    geo.setAttribute("position",new T.Float32BufferAttribute(positions,3));
-    geo.setAttribute("color",new T.Float32BufferAttribute(shades,3));
-    geo.setIndex(faces);geo.computeVertexNormals();
-    const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
-    const mountain=new T.Mesh(geo,mat);
-    mountain.userData={geometry:true,material:true};root.add(mountain);
-  }
-}
-
 export function forgeDistrict(root,height,field){
   const time={value:0},heat={value:1},fires=[],smoke=[];
   const layout=field.props.filter(([kind])=>kind==="house"||kind==="forge")
     .map(([kind,x,z])=>[kind,x,z,1]).concat([["forge",-9.31,-19,1.18],["forge",8.55,-21.6,1.15],["house",11.32,-24.11,.95]]);
-  ridgelines(root);
+  const valley=forgeRidges(root);
   for(const [i,[kind,x,z,scale]] of layout.entries()){
     const base=height(x,z),ward=joint(root,x,base,z),open=kind==="forge";
     ward.scale.setScalar(scale);
@@ -204,5 +176,5 @@ export function forgeDistrict(root,height,field){
     const t=time.value;
     heat.value=.89+.105*Math.sin(t*4.6)**2+pulse*.75;
     for(const [i,lamp] of fires.entries())lamp.intensity=10.2+Math.sin(t*7.3+i*1.7)*1.7+pulse*18.5;
-  },get report(){return {workshops:layout.length,litHearths:fires.length,steamWarning:Boolean(signal),flare:pulse};}};
+  },get report(){return {workshops:layout.length,litHearths:fires.length,steamWarning:Boolean(signal),flare:pulse,...valley};}};
 }

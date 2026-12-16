@@ -715,8 +715,9 @@ export function createScene(canvas, worldData) {
     for(const deck of duelDecks)deck.visible=settle>.59&&joinView<.68;
     const natural=field.id==="forest"||theater||!f.guardian;
     const groundMix=arena||observatory?0:natural?1:Math.max(1-settle,trust);
-    const footA=blend(feet,fieldHeight(movedA,arcA)+.024,groundMix);
-    const footB=blend(feet,fieldHeight(movedB,arcB)+.024,groundMix);
+    const actorGround=forge?environment.forgeCourt.surface:fieldHeight;
+    const footA=blend(feet,actorGround(movedA,arcA)+.024,groundMix);
+    const footB=blend(feet,actorGround(movedB,arcB)+.024,groundMix);
     const trailFight=!f.guardian&&!arena;
     const friendlyScale=blend(.78,forest?1.44:theater?1.46:observatory?1.42:trailFight?1.37:1.25,settle);
     const enemyScale=blend(.84,theater?.size??(observatory?1.59:forest?1.59:f.castle?1.50:f.guardian?1.40:trailFight?1.43:1.25),wildSettle);
@@ -757,7 +758,7 @@ export function createScene(canvas, worldData) {
       curiosity:recruitPose*.52,relief:joined?.54:trust*.28,
       ...(hostile?receiving:acting),attention:f.phase==="question",
       applause:victory?(.30+.61*celebrate):0,celebrate,collapse,jump:riseA,
-      terrain:arena?null:fieldHeight,
+      terrain:arena?null:actorGround,
       pebbleDuel:pebble?{direction:fightDirection}:null,
       acornDuel:acorn?{direction:fightDirection}:null,
       forestStance:braceAt(movedA-ax,arcA-az,fightDirection,actingInDew?.otter)
@@ -768,7 +769,7 @@ export function createScene(canvas, worldData) {
       motion:Math.max((arrival?.stride??0)*.92,stepTrust),alert:Math.max((arrival?.watch??0)*.61,flinchAway*.87),
       curiosity:invitation?.48:Math.max(trust*(1-joinView*.67),(arrival?.caution??0)*.91),relief:joinView,
       guard:f.guard,yielding:victory?reveal:0,...(hostile?acting:receiving),jump:riseB,
-      terrain:arena?null:fieldHeight,
+      terrain:arena?null:actorGround,
       reefDuel:pier&&!ending?{direction:fightDirection+PI}:null,
       forestStance:braceAt(movedB-bx,arcB-bz,fightDirection+PI,actingInDew?.elder),
       arrival
@@ -866,7 +867,7 @@ export function createScene(canvas, worldData) {
     if((pose.element==="forgeSlam"||pose.element==="springStep")&&sockets?.length===2) {
       const [a,b]=sockets;
       const x=(a[0]+b[0])*.5,z=(a[2]+b[2])*.5;
-      strikeGround=[x,fieldHeight(x,z)+.048,z];
+      strikeGround=[x,actorGround(x,z)+.048,z];
     }
     const wardRadius=theater?.ward??(forest?2.1:1.7);
     const breaking=!hostile&&!frame.still&&pose.element==="break"&&pose.age*1000<(frame.fx?.delay??0);
@@ -1195,6 +1196,7 @@ export function createScene(canvas, worldData) {
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,mossBlades:environment?.mossBlades??0,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       wildFraming:framingGuard.report,forgeScuff:forgeTrail.report,forgeDistrict:environment?.forgeDistrict?.report,forgeCourtFlare:environment?.forgeCourt?.flare,
+      forgeCourt:environment?.forgeCourt?.report,
       village:field.id==="village"?environment?.report:null,villageCare:villageRest?.report,
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,woodlandRunoff:runoff.report,sporeGust:spectacle.sporeGust,

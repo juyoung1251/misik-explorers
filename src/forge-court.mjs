@@ -1,8 +1,9 @@
 import * as T from "three";
 import { PI, TAU, batches, joint, mat, seeded, smooth } from "./visual.mjs";
-import { furnaceFire } from "./forge-materials.mjs";
+import { forgeHearth } from "./forge-hearth.mjs";
+import { forgeQuench } from "./forge-quench.mjs";
 
-const slate=["#685754","#78615a","#816b61","#665659","#93796a"];
+const slate=["#5d5e69","#716a65","#74736c","#605c64","#8a746a"];
 const brick=["#644249","#79504a","#86594b","#936350"];
 
 let mistTexture;
@@ -24,7 +25,7 @@ export function forgeMistTexture() {
   return mistTexture;
 }
 
-function flagstones(court,height,cx,cz,rand,add) {
+function flagstones(court,height,cx,cz,rand,add,fireHeat) {
   const points=[],colors=[],uv=[],tile=[],index=[];
   const tone=new T.Color(),dark=new T.Color(),edge=new T.Color();
   for(let row=0;row<12;row++)for(let col=0;col<13;col++) {
@@ -67,12 +68,15 @@ function flagstones(court,height,cx,cz,rand,add) {
   geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
   geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geometry.setIndex(index);geometry.computeVertexNormals();
   geometry.setAttribute("tile",new T.Float32BufferAttribute(tile,3));
-  const material=mat("#eee1d2","stone").clone();material.vertexColors=true;
+  const material=mat("#ece1dc","stone").clone();material.vertexColors=true;material.roughness=.79;
   material.customProgramCacheKey=()=>"soot-stained-flagstones";
+  const hearthSpot={value:new T.Vector2(cx+.63,cz-6.93)};
   material.onBeforeCompile=shader=>{
+    shader.uniforms.pavingHeat=fireHeat;
+    shader.uniforms.hearthSpot=hearthSpot;
     shader.vertexShader="attribute vec3 tile;varying vec2 pavingPoint;varying vec3 stone;\n"+shader.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\npavingPoint=uv;stone=tile;");
-    shader.fragmentShader="varying vec2 pavingPoint;varying vec3 stone;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+    shader.fragmentShader="varying vec2 pavingPoint;varying vec3 stone;uniform float pavingHeat;uniform vec2 hearthSpot;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
       #include <color_fragment>
       vec2 q=pavingPoint;
       float marble=sin(q.x*21.+sin(q.y*13.))*.5+cos(q.y*29.-q.x*8.)*.5;
@@ -86,12 +90,50 @@ function flagstones(court,height,cx,cz,rand,add) {
       float crack=(1.-smoothstep(.003,.02+fwidth(fault)*.45,abs(fault)))*smoothstep(.14,.22,stone.x)*(1.-smoothstep(.72,.93,stone.x));
       float fissure=(1.-smoothstep(.003,.013+fwidth(fork)*.35,abs(fork)))*smoothstep(.46,.56,stone.y)*(1.-smoothstep(.65,.83,stone.y));
       float mica=pow(max(0.,cos(q.x*73.+q.y*27.)),17.)*pow(max(0.,sin(q.y*101.+q.x*41.)),13.);
-      float weather=.90+marble*.143+chisel*.091*soft+grit*.074*soft+mica*.51*soft;
-      diffuseColor.rgb*=weather*(1.-ash*.16-max(crack,fissure*.73)*step(.59,stone.z)*.41);
-      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.75,.86,1.),ash*.27);
+      float crater=pow(.5+.5*cos(q.x*176.+q.y*224.+marble*2.1),13.)
+        *pow(.5+.5*sin(q.y*170.-q.x*237.),9.);
+      float weather=.89+marble*.172+chisel*.115*soft+grit*.082*soft+mica*.51*soft;
+      float seal=smoothstep(.13,.67,mottled*.77+.23*marble)*(1.-ash*.67);
+      float edge=max(abs(stone.x-.50),abs(stone.y-.50));
+      float worn=smoothstep(.29,.45,edge)*(1.-smoothstep(.43,.51,edge));
+      diffuseColor.rgb*=weather*(1.-ash*.18-max(crack,fissure*.73)*step(.52,stone.z)*.40-crater*.37*soft);
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.77,.90,1.14),seal*.28);
+      diffuseColor.rgb+=vec3(.09,.053,.038)*worn*(.37+.63*stone.z);
+    `).replace("#include <roughnessmap_fragment>",`
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(.89,.46,seal*(.31+.69*mottled));
+    `).replace("#include <emissivemap_fragment>",`
+      #include <emissivemap_fragment>
+      vec2 d=pavingPoint/.85-hearthSpot;
+      float fireSpill=exp(-dot(d*vec2(.39,.22),d*vec2(.39,.22)));
+      totalEmissiveRadiance+=vec3(.104,.053,.024)*fireSpill*seal*(.63+.37*marble)*pavingHeat;
     `);
   };
   const paving=new T.Mesh(geometry,material);paving.receiveShadow=true;paving.userData={geometry:true,material:true};court.add(paving);
+}
+
+function terraceWings(add,height,cx,cz) {
+  const rand=seeded(12811);
+  for(const side of [-1,1]) {
+    for(let i=0;i<13;i++) {
+      const x=cx+side*(3.6+i*.69),z=cz-9.55-i*.16;
+      const grade=height(x,z),top=3+Math.round(Math.sin(i*.28)*1.3);
+      for(let row=0;row<top;row++) {
+        const step=side*(row%2)*.25;
+        add("box",x+step,grade+.08+row*.25,z-row*.087,.68,.245,.53,
+          slate[Math.floor(rand()*slate.length)],{finish:"stone",turn:(rand()-.5)*.14});
+      }
+      const cap=grade+.08+top*.25;
+      add("pebble",x,cap,z-top*.087,.77,.26,.67,slate[(i+2)%slate.length],
+        {finish:"stone",turn:rand()*TAU});
+      if(i%3!==1) {
+        add("pebble",x+.09,cap+.12,z-.22,.69,.28,.49,"#464e48",
+          {turn:rand()*TAU,shadow:false});
+        add("pebble",x-.23,cap+.16,z-.28,.37,.31,.36,"#525748",
+          {turn:rand()*TAU,shadow:false});
+      }
+    }
+  }
 }
 
 export function forgeCourt(root,height,center) {
@@ -99,7 +141,9 @@ export function forgeCourt(root,height,center) {
   const {add,flush}=batches(court);
   const {x:cx,z:cz}=center;
   const time={value:0},fireHeat={value:1};
-  flagstones(court,height,cx,cz,rand,add);
+  flagstones(court,height,cx,cz,rand,add,fireHeat);
+  const pools=forgeQuench(court,height,cx,cz,time,fireHeat);
+  terraceWings(add,height,cx,cz);
 
   const shedX=cx-5.7,shedZ=cz-3.8,shedY=height(shedX,shedZ);
   for(const a of [-1,1])for(const b of [-1,1]) {
@@ -108,10 +152,18 @@ export function forgeCourt(root,height,center) {
   }
   for(let i=0;i<9;i++)add("box",shedX+(i-4)*.46,shedY+2.66,shedZ,.49,.14,2.75,i%3?"#574747":"#6d5250",{pitch:.21,finish:"wood"});
   add("box",shedX,shedY+2.44,shedZ+1.05,3.95,.22,.16,"#8e634f",{finish:"wood"});
+  for(let i=0;i<11;i++){
+    const px=shedX+(i-5)*.324;
+    add("box",px,shedY+2.528,shedZ+1.08,.112,.103,.43,i%3?"#4c4148":"#8b6859",{pitch:.22,finish:"wood"});
+  }
   add("box",shedX+.53,shedY+.85,shedZ-.15,2.13,.16,.69,"#74534a",{finish:"wood"});
   for(const side of [-1,1])add("box",shedX+.53+side*.83,shedY+.42,shedZ-.15,.18,.83,.61,"#635043",{finish:"wood"});
   add("box",shedX+.70,shedY+1.02,shedZ-.12,.48,.29,.30,"#56535b",{finish:"metal"});
   add("box",shedX+.73,shedY+1.17,shedZ-.12,.84,.10,.26,"#7b7471",{finish:"metal"});
+  for(const side of [-1,1])for(let i=0;i<3;i++){
+    const tone=side>0?"#605962":"#986b58";
+    add("box",shedX+side*(1.09+i*.168),shedY+.917,shedZ-.03,.143,.072,.312,tone,{turn:.31*side,finish:"metal"});
+  }
 
   for(const side of [-1,1]) {
     for(let row=0;row<5;row++)for(let i=0;i<2;i++) {
@@ -125,7 +177,7 @@ export function forgeCourt(root,height,center) {
     }
   }
 
-  const origins=[],smoke=[];
+  const origins=[],smoke=[],hearths=[];
   for(const [offset,depth,size] of [[.63,-7.53,1.23],[4.61,-8.18,.79],[-3.22,-7.88,.83]]) {
     const x=cx+offset,z=cz+depth,y=height(x,z),face=z+.79*size;
     const block=(px,py,pz,w,h,d,tint,options)=>add("box",x+px*size,y+py*size,z+pz*size,w*size,h*size,d*size,tint,options??{finish:"stone"});
@@ -147,15 +199,8 @@ export function forgeCourt(root,height,center) {
     for(const direction of [-1,1])for(let n=0;n<3;n++) {
       block(direction*1.03,.39+n*.46,.19,.57,.45,1.82,brick[(n+1)%4]);
     }
-    for(let i=0;i<=10;i++) {
-      const a=i/10*PI;
-      block(Math.cos(a)*1.05,1.16+Math.sin(a)*.95,.69,.33,.38,.72,brick[(i+2)%4],{tilt:a-PI/2,finish:"stone"});
-    }
     block(0,.49,.62,1.44,.24,.68,"#3b2b30");
-    const flame=furnaceFire(time,fireHeat);
-    flame.position.set(x,y+.51*size,face-.16*size);
-    flame.scale.set(1.59*size,1.48*size,1);
-    court.add(flame);
+    hearths.push(forgeHearth(court,x,y,face-.14*size,size,time,fireHeat,hearths.length));
     for(let i=0;i<10;i++) {
       const px=(rand()-.5)*1.44,py=.56+rand()*.095,pz=.72+(rand()-.5)*.49;
       add("pebble",x+px*size,y+py*size,z+pz*size,.16*size,.13*size,.18*size,i%3?"#624144":"#9f5235",{finish:"stone",shadow:false});
@@ -198,10 +243,12 @@ export function forgeCourt(root,height,center) {
     fragmentShader:`varying float intensity;
       void main(){float rim=1.-smoothstep(.12,.50,length(gl_PointCoord-.5));gl_FragColor=vec4(1.,.54,.22,rim*intensity*.67);}`});
   const motes=new T.Points(geometry,material);motes.frustumCulled=false;motes.userData={geometry:true,material:true};court.add(motes);
-  let flare=0;
+  let flare=0,volume=0;
   return {time,update(quality) {
     motes.visible=quality!=="light";
     const t=time.value;
+    volume=0;
+    for(const hearth of hearths)volume+=hearth.update(quality);
     for(const [i,{plume,x,y,z,shift,size}] of smoke.entries()){
       const life=(t*.26+shift)%1;
       plume.visible=quality!=="light"||i%2===0;
@@ -219,10 +266,13 @@ export function forgeCourt(root,height,center) {
     position.needsUpdate=heat.needsUpdate=true;
   },react(pose,still) {
     const t=time.value;
-    flare=!still&&pose?.element==="forgeSlam"?pose.contact:0;
+    flare=!still&&["forgeSlam","ember"].includes(pose?.element)?pose.contact:0;
     fireHeat.value=.88+.20*Math.sin(t*5.21)**2+flare*1.09;
     for(const [i,fire] of origins.entries()){
       fire.light.intensity=(14+2.5*Math.sin(t*6.7+i)+1.4*Math.sin(t*14.2+i*3)+flare*23)*fire.size;
     }
-  },get flare(){return flare;}};
+  },surface(x,z) {
+    const radius=Math.hypot((x-cx)*.81,(z-cz)*.91);
+    return height(x,z)+.066*(1-smooth(4.12,4.91,radius));
+  },get flare(){return flare;},get report(){return {hearths:hearths.length,fires:volume,pools,flare};}};
 }
