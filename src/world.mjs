@@ -37,7 +37,7 @@ const guardianScenes={
   pier:{distance:7.72,rise:2.75,aim:1.39,lens:36.5,size:1.67,center:.72,ward:1.99,light:"#ace9eb"},
   market:{distance:8.51,rise:2.99,aim:1.77,lens:36.8,size:1.55,center:.81,ward:2.14,light:"#e9a58c"},
   valley:{distance:9.09,rise:3.03,aim:1.88,lens:37,size:1.56,center:1.06,ward:2.06,light:"#a8dfd6"},
-  garden:{distance:8.48,rise:3.12,aim:1.79,lens:34.5,size:1.59,center:.94,ward:1.93,light:"#eed5a6"},
+  garden:{distance:8.71,rise:3.11,aim:1.89,lens:36.2,size:1.60,center:1.02,ward:1.93,light:"#f0c78e"},
   ridge:{distance:8.47,rise:3.10,aim:1.94,lens:41,size:1.45,center:1.06,ward:2.03,light:"#ffe2a8"},
   jangyard:{distance:8.09,rise:2.87,aim:1.58,lens:41,size:1.54,center:.89,ward:1.98,light:"#f1b694"}
 };
@@ -644,13 +644,14 @@ export function createScene(canvas, worldData) {
     const animation={time:frame.time,dt:frame.dt,still:frame.still};
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element,age:pose.age,
       firstCut:pose.firstCut,secondCut:pose.secondCut,landing:pose.landing,otterWater:pose.otterWater,emberForm:ember,
-      springForm:pose.springForm,forgePlant:pose.forgePlant,terrain:forge||valley?fieldHeight:undefined};
+      springForm:pose.springForm,galeForm:pose.galeForm,forgePlant:pose.forgePlant,terrain:forge||valley?fieldHeight:undefined};
     const receiving={hurt:pose.hurt,flinch:pose.flinch,counterweight:pose.counterweight,cutRecoil:pose.cutRecoil};
     const otter=frame.friend.key==="current";
     const defaultTurn=forest?(otter?-2.30:-1.88):otter&&theater?-1.60:-1.14;
     const attackTurn=Math.atan2(-xAxis,-zAxis);
     const {rear=0,reach=0,plant=0}=pose.springForm??{};
-    const facing=ember?ember.crouch*.21+ember.dive*.57+ember.plant*.19:rear*.22+reach*.39+plant*.27;
+    const facing=ember?ember.crouch*.21+ember.dive*.57+ember.plant*.19:
+      pose.galeForm?pose.galeForm.sweep*.42+pose.galeForm.gather*.18:rear*.22+reach*.39+plant*.27;
     const aimTurn=liquid&&otter?(pose.otterWater?.push??0)*.66:facing;
     const focusTurn=hostile?defaultTurn:blendTurn(defaultTurn,attackTurn,aimTurn);
     const enemyRest=observatory?2.02:forest?2.14:forge?1.99:pier?2.04:market?2.22:valley?2.08:1.95;
@@ -865,6 +866,14 @@ export function createScene(canvas, worldData) {
         focus.y+=(rear*.41-plant*.13)*screenScale;
         focus.x+=bias*reach*.24*screenScale;
       }
+      if(isDuel.theater&&pose.galeForm){
+        const {gather,sweep,brake}=pose.galeForm;
+        desired.x+=bias*(gather*.19+sweep*.22)*screenScale;
+        desired.y+=(gather*.17-sweep*.076)*screenScale;
+        desired.z+=gather*.39*screenScale;
+        focus.x+=bias*(gather*.23+sweep*.16)*screenScale;
+        focus.y+=(gather*.13+sweep*.20-brake*.10)*screenScale;
+      }
     }
     if(isDuel?.intro!=null&&!frame.still){
       const drift=Math.sin(clamp(isDuel.intro/.84,0,1)*PI);
@@ -1037,6 +1046,7 @@ export function createScene(canvas, worldData) {
     floor?.update(frame.time,frame.still,hero,duel?fightActors[0]:friend,duel?fightActors[1]:null,duel);
     environment.harbor?.wash(duel?spectacle.tideTrack:null,frame.time);
     environment.marketWind?.(duel?spectacle.lanternTrack:null,frame);
+    environment.gardenWind?.(duel?spectacle.gardenWind:null,frame);
     dewLightFrame(forest,clock,quality);
     finish.draw(scene,camera,quality,scaleFactor,forest,lens,clock,sunlight.shadow);
     paintedEncounter=frame.battle?.enemy??"";
@@ -1051,6 +1061,6 @@ export function createScene(canvas, worldData) {
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,sporeGust:spectacle.sporeGust,
       forgeImpact:spectacle.forgeImpact,pierWave:spectacle.pierWave,pierDeck:environment?.harbor?.deck,leafCuts:spectacle.leafCuts,
       springStep:spectacle.springStep,forestGround:environment?.floor?.report,forestCanopy:environment?.canopy?.report,gorge:environment?.gorge?.report,
-      market:environment?.market,lanternGust:spectacle.lanternGust,emberCharge:spectacle.emberCharge,frameTime:avgInterval};}
+      market:environment?.market,lanternGust:spectacle.lanternGust,emberCharge:spectacle.emberCharge,petalGale:spectacle.petalGale,frameTime:avgInterval};}
   };
 }

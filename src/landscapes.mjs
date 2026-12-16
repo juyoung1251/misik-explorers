@@ -6,7 +6,7 @@ import { buildRiverGorge } from "./river-gorge.mjs";
 import { forgeCourt } from "./forge-court.mjs";
 import { dock, dockHeight, pierBed, pierCourt } from "./pier-court.mjs";
 import { marketCourt } from "./market-court.mjs";
-import { blossomTree, gardenCourt } from "./garden-court.mjs";
+import { gardenCourt } from "./garden-court.mjs";
 
 export const ART = {
   village:{sky:"#66b0d3",horizon:"#d7e5bd",ground:"#729954",stone:"#dac098",sun:"#fff2d2",shade:"#a2c9e1",fog:84,light:2.64,ambient:2.05},
@@ -15,7 +15,7 @@ export const ART = {
   pier:{sky:"#5ba3c9",horizon:"#bddce4",ground:"#8f9b77",stone:"#c2b794",sun:"#ffedcf",shade:"#a6cbe1",fog:73,light:2.87,ambient:1.72},
   market:{sky:"#171f43",horizon:"#856b89",ground:"#665977",stone:"#a38a86",sun:"#d3d2ff",shade:"#909acb",fog:64,light:1.63,ambient:1.58,night:true,marketSky:true},
   valley:{sky:"#7193ad",horizon:"#6d8a98",ground:"#728773",stone:"#9faba7",sun:"#ffe7bb",shade:"#a9d0e0",fog:46,light:2.67,ambient:1.71},
-  garden:{sky:"#8b83b7",horizon:"#f4c8b4",ground:"#8d9d60",stone:"#d5b18c",sun:"#fce2b7",shade:"#b9b7de",fog:68,light:2.47,ambient:1.94},
+  garden:{sky:"#7f8dad",horizon:"#d7b4b3",ground:"#8d9d60",stone:"#d5b18c",sun:"#ffdab2",shade:"#b8cbdc",fog:63,light:2.72,ambient:1.74},
   castle:{sky:"#243f62",horizon:"#67749e",ground:"#39484e",stone:"#9f8c67",sun:"#e6d9bb",shade:"#97acda",fog:76,light:2.28,ambient:1.44},
   ridge:{sky:"#738caf",horizon:"#edba8e",ground:"#9e8c52",stone:"#d1a886",sun:"#ffe3ad",shade:"#c0bfd6",fog:85,light:2.85,ambient:1.60,grass:["#b29354","#c6ab68","#937b49","#b8a26e"]},
   jangyard:{sky:"#3c355f",horizon:"#c17b7e",ground:"#715854",stone:"#ad8374",sun:"#ffcb9c",shade:"#abb0df",fog:65,light:2.04,ambient:1.57,grass:["#805c59","#a46c62","#95736d","#76697b"]},
@@ -274,7 +274,8 @@ export function outdoor(root,field,art) {
   const kiln=field.id==="forge"?forgeCourt(root,(x,z)=>heightAt(field,x,z),field.boss):null;
   const harbor=field.id==="pier"?pierCourt(root,(x,z)=>groundAt(field,x,z)):null;
   const lanternMarket=field.id==="market"?marketCourt(root,(x,z)=>heightAt(field,x,z),field.props.filter(([kind])=>kind==="stall")):null;
-  const flowerCourt=field.id==="garden"?gardenCourt(root,(x,z)=>heightAt(field,x,z),field.boss,field.sealCount):null;
+  const flowerCourt=field.id==="garden"?gardenCourt(root,(x,z)=>heightAt(field,x,z),field.boss,field.sealCount,
+    field.props.filter(([kind])=>kind==="blossom")):null;
   if(gorge)waterClocks.push(gorge.time);
   if(kiln)waterClocks.push(kiln.time);
   if(harbor)waterClocks.push(harbor.time);
@@ -322,9 +323,6 @@ export function outdoor(root,field,art) {
         break;
       case "tree":
         tree(add,field,art,x,z,3.8+rand()*1.6,field.trees,"oak",rand()*TAU);
-        break;
-      case "blossom":
-        blossomTree(add,(px,pz)=>heightAt(field,px,pz),x,z,3.6+rand()*1.35,rand()*TAU,rand);
         break;
       case "grove":
         if(gorge)break;
@@ -451,7 +449,7 @@ export function outdoor(root,field,art) {
   batch.flush();
   return { waterClocks, obstacles, landmarks,gorge,harbor,dispose:gorge?.dispose??lanternMarket?.dispose,update:gorge?.update??kiln?.update??harbor?.update??lanternMarket?.update??flowerCourt?.update,
     get gardenBlooms(){return flowerCourt?.blooms;},get gardenCourt(){return flowerCourt?.report;},
-    marketWind:lanternMarket?.react,get market(){return lanternMarket?.report;} };
+    marketWind:lanternMarket?.react,gardenWind:flowerCourt?.react,get market(){return lanternMarket?.report;} };
 }
 
 export function palace(root,layout,art,arena) {

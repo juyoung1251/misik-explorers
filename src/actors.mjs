@@ -1,7 +1,8 @@
 import * as T from "three";
 import { PI, blend, clamp, put, joint, tube, contact, smooth } from "./visual.mjs";
 import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn, sculptSprig, sculptSpore } from "./character-craft.mjs";
-import { marketGuardian, poseMarketGuardian, hornGuardian, gardenGuardian } from "./guardian-craft.mjs";
+import { marketGuardian, poseMarketGuardian, hornGuardian } from "./guardian-craft.mjs";
+import { gardenGuardian, poseGardenGuardian } from "./garden-guardian.mjs";
 import { forgeGuardian, plantForgeHammer } from "./forge-guardian.mjs";
 import { pierGuardian } from "./pier-guardian.mjs";
 import { moonRegent } from "./moon-regent.mjs";
@@ -382,7 +383,7 @@ export function creature(key,spec) {
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
-    entranceCrouch=0,entranceBounce=0,entranceLand=0,cutRecoil=0,otterWater=null,emberForm=null,springForm=null,forgePlant=0,terrain}) {
+    entranceCrouch=0,entranceBounce=0,entranceLand=0,cutRecoil=0,otterWater=null,emberForm=null,springForm=null,galeForm=null,forgePlant=0,terrain}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -393,7 +394,7 @@ export function creature(key,spec) {
     root.rotation.y=turn;
     root.scale.setScalar(scale*grow);
     const technique=techniqueStance[element]??techniqueStance.hit;
-    const hover=air?.18+breathing*1.9+Math.max(0,strike)*.13:groups.moonRegent?0:stage*.07;
+    const hover=groups.gardenFeathers?0:air?.18+breathing*1.9+Math.max(0,strike)*.13:groups.moonRegent?0:stage*.07;
     const weight=spec.guardian?.64:1;
     body.position.y=hover+jump+(still?0:Math.abs(Math.sin(phase))*gait*.087)+breathing*.38-charge*technique.fold*.73-guardPose*.08+applause*.10-flinch*.095*weight;
     body.position.z=-strike*technique.reach+charge*technique.fold*.73;
@@ -418,25 +419,6 @@ export function creature(key,spec) {
       const flutter=still?0:Math.sin(time*(spec.model==="moth"?12:9))*(.21+gait*.24+theater*strike*.12);
       groups.wings[i].rotation.z=side*(.13+flutter+theater*(guardPose*.69-charge*.27+strike*(.20+technique.wing)));
       groups.wings[i].rotation.y=side*theater*(.048+guardPose*.25+recover*.32);
-      if(groups.gardenFeathers) {
-        const wing=groups.wings[i],gale=element==="petalGale";
-        wing.rotation.x=.26-guardPose*.19-(gale?charge*.43:strike*.27);
-        wing.rotation.z+=side*(charge*.73-(gale?strike*.64:0)+recover*.14);
-        wing.rotation.y+=side*(charge*.42-strike*.49);
-      }
-    }
-    if(groups.gardenFeathers) {
-      const {tail,plume}=groups.gardenFeathers;
-      const display=stage/11;
-      for(const [i,{pivot,fan}] of tail.entries()) {
-        const sway=still?0:Math.sin(time*4.5+i*.63)*.037;
-        pivot.rotation.set(1.02+display*.12-charge*.71+strike*.48+recover*.13+sway,fan*.12,
-          fan*(1+display*.08+guardPose*.31+charge*.36-strike*.23));
-      }
-      for(const [i,{pivot,fan}] of plume.entries()) {
-        pivot.rotation.x=.73+display*.14-charge*.45+strike*.39+flinch*.52+(still?0:Math.sin(time*4.1+i*.42)*.040);
-        pivot.rotation.z=fan*(1+charge*.19-flinch*.24);
-      }
     }
     if(groups.mothPanels)poseMarketGuardian(groups,{time,age,charge,strike,guardPose,recover,flinch,still,gust:element==="lanternGust"});
     for(let i=0;i<groups.ears.length;i++) {
@@ -747,6 +729,7 @@ export function creature(key,spec) {
         knee.rotation.x=step*.71+brace*.23+(front?strike*.08:0);
       }
     }
+    if(groups.gardenFeathers)poseGardenGuardian(body,groups,{time,age,stage,gait,phase,flinch,guardPose,recover,hurt,still,gale:galeForm});
     if(springPose)poseSpringGuardian(body,groups,{phase,gait,still,turn,age,spring:springForm,charge,landing,hurt,flinch,guardPose,terrain},springPose);
     if(groups.expression) {
       const {eyes,brows,mouth}=groups.expression;

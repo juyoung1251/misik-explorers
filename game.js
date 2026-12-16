@@ -370,6 +370,11 @@ function createSoundtrack() {
       tone(175,when-.132,.098,.032,"sine");
       whoosh(when-.147,true,.099,.162);
     }
+    else if(effect==="petalGale"&&delay>=420) {
+      tone(553,when-.339,.15,.029,"sine");
+      tone(738,when-.248,.13,.022,"triangle");
+      whoosh(when-.232,true,.095,.214);
+    }
     else if(effect==="water"&&delay>=400) {
       tone(432,when-.355,.12,.019,"sine");
       tone(641,when-.282,.098,.024,"sine");
@@ -394,6 +399,7 @@ function createSoundtrack() {
     }
     if(effect==="tideSweep") whoosh(when+.052,false,.067,.20);
     if(effect==="springStep") whoosh(when+.037,false,.062,.164);
+    if(effect==="petalGale") whoosh(when+.063,false,.046,.179);
     if(effect==="water") whoosh(when+.050,false,.044,.17);
     if(effect==="double"){
       whoosh(when+.198,false,.090,.16);

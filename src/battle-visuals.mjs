@@ -7,6 +7,7 @@ import { pierWave } from "./pier-wave.mjs";
 import { lanternGust } from "./lantern-gust.mjs";
 import { emberCharge } from "./ember-charge.mjs";
 import { springWater } from "./spring-water.mjs";
+import { GALE_RELEASE, driftingPetal, petalGale } from "./petal-gale.mjs";
 
 const styles={
   water: { contact:.46, duration:1.20, tint:"#6ae9ff", core:"#dcfcff", rim:"#278ae7", weight:1.0 },
@@ -105,6 +106,11 @@ export function combatPose(fx,time,still) {
     reach:smooth(.231,.421,age)*(1-smooth(.469,.692,age)),
     plant:smooth(.418,SPRING_PLANT,age)*(1-smooth(.574,.726,age))
   }:null;
+  const galeForm=element==="petalGale"?{
+    gather:smooth(.046,.195,age)*(1-smooth(GALE_RELEASE-.014,.383,age)),
+    sweep:smooth(GALE_RELEASE,.449,age)*(1-smooth(.627,.881,age)),
+    brake:beat(age,.580,1.067)
+  }:null;
   const otterWater=element==="water"?{
     cup:smooth(.028,.156,age)*(1-smooth(.216,.336,age)),
     push:smooth(.176,.284,age)*(1-smooth(.412,.785,age)),
@@ -122,13 +128,14 @@ export function combatPose(fx,time,still) {
   return {
     live:true,age,element,charge,forward,
     lift:ember?beat(age,.167,style.contact+.033)*.69:
-      spring?beat(age,.115,SPRING_PLANT)*.42:(self?.14:motion.rise)*surge,
+      spring?beat(age,.115,SPRING_PLANT)*.42:
+        galeForm ? .18*galeForm.gather+.48*galeForm.sweep : (self?.14:motion.rise)*surge,
     strike:self?0:strike,
     hurt:self?0:Math.max(first,second*.68)*power,flinch:self?0:flinch,counterweight:self?0:counterweight,
     recover:beat(age,style.contact+.12,style.duration),twist:element==="double"?firstCut*motion.twist-secondCut*.81:surge*motion.twist,
     camera:self?0:.19*aim+.44*followThrough+contact*.45*power,contact,
     orbit:self?0:motion.orbit*(aim-.67*followThrough),bank:self?0:(contact-second*.45)*motion.orbit,
-    look:self?0:followThrough*.61+contact*.26,firstCut,secondCut,cutRecoil,lateral,landing,otterWater,emberForm,springForm,forgePlant
+    look:self?0:followThrough*.61+contact*.26,firstCut,secondCut,cutRecoil,lateral,landing,otterWater,emberForm,springForm,galeForm,forgePlant
   };
 }
 
@@ -251,13 +258,7 @@ function atlas(element) {
 }
 
 function flowerSquall(parent) {
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute("position",new T.Float32BufferAttribute([
-    0,0,-.62,-.37,.035,-.13,-.48,.068,.28,-.31,.075,.52,-.10,.041,.56,
-    .08,.032,.43,.28,.080,.55,.45,.076,.28,.33,.029,-.15,0,.19,.06
-  ],3));
-  geometry.setIndex([9,1,0,9,2,1,9,3,2,9,4,3,9,5,4,9,6,5,9,7,6,9,8,7,9,0,8]);
-  geometry.computeVertexNormals();
+  const geometry=driftingPetal();
   const material=new T.MeshStandardMaterial({color:"#fff0e3",roughness:.62,emissive:"#b64a75",
     emissiveIntensity:.28,side:T.DoubleSide});
   const mesh=new T.InstancedMesh(geometry,material,54);
@@ -269,18 +270,18 @@ function flowerSquall(parent) {
   const petal=new T.Object3D(),shadeA=new T.Color(),shadeB=new T.Color(),shade=new T.Color();
   return {
     clear(){mesh.visible=false;},
-    draw(age,contact,source,target,floor,sockets,gale,light) {
+    draw(age,contact,source,target,floor,light) {
       const [tx,ty,tz]=target;
       const distance=Math.hypot(tx-source[0],tz-source[2])||1;
       const nx=(tz-source[2])/distance,nz=(source[0]-tx)/distance;
-      shadeA.set(gale?"#d66c9c":"#f7a174");
-      shadeB.set(gale?"#fff4e2":"#fff0bb");
+      shadeA.set("#f7a174");
+      shadeB.set("#fff0bb");
       let count=0;
       for(let i=0;i<(light?23:54);i++) {
         const [u,v,w]=grains[i];
         const wing=(i%2?1:-1),angle=i*2.399963;
-        const [sx,sy,sz]=(gale?sockets?.[i%2]:null)??source;
-        const cast=(gale?.12:.18)+u*.12;
+        const [sx,sy,sz]=source;
+        const cast=.18+u*.12;
         const after=age-contact-v*.048;
         if(age<cast||after>.65)continue;
         const fade=1-smooth(.26,.65,after);
@@ -292,8 +293,8 @@ function flowerSquall(parent) {
             tz+Math.sin(angle)*radius+nz*drift);
         } else {
           const t=clamp((age-cast)/(contact-cast),0,1),arch=Math.sin(t*PI);
-          const roll=angle+wing*t*(gale?8.8:5.2);
-          const offset=(gale?wing*1.03:wing*.49)+Math.cos(roll)*(.16+v*.51);
+          const roll=angle+wing*t*5.2;
+          const offset=wing*.49+Math.cos(roll)*(.16+v*.51);
           petal.position.set(blend(sx,tx,t)+nx*arch*offset,
             blend(sy,ty,t)+arch*(.38+Math.sin(roll)*(.19+u*.56)),
             blend(sz,tz,t)+nz*arch*offset);
@@ -633,6 +634,7 @@ export function battleSpectacle(parent) {
   const breakerWave=pierWave(parent);
   const lanternWind=lanternGust(parent);
   const fireRush=emberCharge(parent);
+  const floralWind=petalGale(parent);
   const floor=Array.from({length:3},()=>{
     const disk=new T.Mesh(new T.PlaneGeometry(1,1),circleMaterial());
     disk.rotation.x=-PI/2;disk.visible=false;disk.renderOrder=5;
@@ -663,6 +665,7 @@ export function battleSpectacle(parent) {
     lanternWind.clear();
     fireRush.clear();
     springs.clear();
+    floralWind.clear();
     tower.intensity=0;
   }
 
@@ -711,6 +714,7 @@ export function battleSpectacle(parent) {
     }
     const first=style.contact,after=age-first, follow=style.follow??first;
     if(lantern&&!still)lanternWind.draw(age,first,sockets,source,[ex,ey,ez],targetFloor,light);
+    if(gale&&!still)floralWind.draw(age,first,sockets,source,[ex,ey,ez],targetFloor,light);
     if(fire&&!still)fireRush.draw(fx,pose,first,source,[ex,ey,ez],sourceFloor,targetFloor,terrain,sockets,light);
     if(leaves&&!still)cuts.draw(fx,age,first,follow,source,[ex,ey,ez],targetFloor,sockets,light);
     if(spore&&!still)spores.draw(age,first,sockets,source,[ex,ey,ez],perpendicularX,perpendicularZ,targetFloor,light);
@@ -752,17 +756,17 @@ export function battleSpectacle(parent) {
       }
     }
     if(!still&&element!=="miss"){
-      if(gale||bloom)blossoms.draw(age,first,source,[ex,ey,ez],targetFloor,sockets,gale,light);
+      if(bloom)blossoms.draw(age,first,source,[ex,ey,ez],targetFloor,light);
       if(!spring&&!liquid&&!tide&&!lantern&&!fire)fragments.draw(element,age,first,source,[ex,ey,ez],targetFloor,light);
       if(element==="break")brokenWard.draw(ex,targetFloor,ez,wardRadius,after,color,light);
       if(liquid)water.draw(fx,age,first,source,[ex,ey,ez],targetFloor,pawCast,light);
-      const n=groundStrike||tide||spore||leaves||liquid||lantern||fire?0:light?2:4;
+      const n=groundStrike||tide||spore||leaves||liquid||lantern||fire||gale?0:light?2:4;
       for(let i=0;i<n;i++) {
         const arrow=arrows[i];
-        arrow.uniforms.kind.value=gale||bloom?1:0;
+        arrow.uniforms.kind.value=bloom?1:0;
         const end=first;
-        const swing=gale?(sockets?.[i%2]??source):source;
-        const cast=gale?.25+i*.017:end*.43+i*.014,travel=end-cast;
+        const swing=source;
+        const cast=end*.43+i*.014,travel=end-cast;
         const head=clamp((age-cast)/travel,0,1.08);
         const tail=clamp((age-cast-.20)/travel,0,1.08);
         const fade=1-smooth(end+.036,end+.23,age);
@@ -772,17 +776,16 @@ export function battleSpectacle(parent) {
         for(let j=0;j<waveSteps;j++) {
           const t=j/(waveSteps-1),f=blend(tail,head,t),path=clamp(f,0,1);
           const arc=Math.sin(path*PI);
-          const bend=gale?arc*(i%2?-1.35:1.51)*Math.cos(path*PI*.73):
-            Math.sin(path*TAU*.85+i*.92)*arc*.35;
-          const width=Math.sin(t*PI)**.70*(i<2?.24:.11)*(gale?1.53:.84);
-          const lift=arc*(gale?1.25-i*.29:.48);
+          const bend=Math.sin(path*TAU*.85+i*.92)*arc*.35;
+          const width=Math.sin(t*PI)**.70*(i<2?.24:.11)*.84;
+          const lift=arc*.48;
           const x=blend(swing[0],ex,path)+perpendicularX*bend,z=blend(swing[2],ez,path)+perpendicularZ*bend;
           const y=blend(swing[1],ey,path)+lift+(i-1.5)*.056;
           arrow.pos.setXYZ(j*2,x-perpendicularX*width*.43,y-width,z-perpendicularZ*width*.43);
           arrow.pos.setXYZ(j*2+1,x+perpendicularX*width*.43,y+width,z+perpendicularZ*width*.43);
         }
         arrow.pos.needsUpdate=true;
-        arrow.uniforms.color.value.copy((gale?i%2===1:i%3===2)?rim:color);
+        arrow.uniforms.color.value.copy(i%3===2?rim:color);
         arrow.uniforms.hot.value.copy(core);
         arrow.uniforms.strength.value=fade*(i<2?.92:.54);
         arrow.uniforms.drift.value=age;
@@ -792,7 +795,7 @@ export function battleSpectacle(parent) {
       const lag=(element==="double"&&i===2?follow-first:0)+i*.065;
       const progress=clamp((after-lag)/(.54+i*.05),0,1);
       const ring=floor[i];
-      ring.visible=element!=="miss"&&(!(fire||spring)||still)&&(!(slam||tide)||still||after<0)&&(after>lag&&progress<1||i===0&&charge>.12&&!still);
+      ring.visible=element!=="miss"&&(!(fire||spring||gale)||still)&&(!(slam||tide)||still||after<0)&&(after>lag&&progress<1||i===0&&charge>.12&&!still);
       if(!ring.visible)continue;
       const charging=after<0;
       const width=charging?1.03+charge*.76:.76+progress*(liquid?3.28:groundStrike?4.91:2.95);
@@ -804,7 +807,7 @@ export function battleSpectacle(parent) {
       ring.material.uniforms.offset.value=age*3.2+i*.81;
     }
     const peak=Math.max(contact,style.follow?beat(age,style.follow-.015,style.follow+.18):0);
-    halo.visible=peak>.025&&element!=="miss"&&!still&&!liquid&&!groundStrike&&!tide&&!lantern&&!fire;
+    halo.visible=peak>.025&&element!=="miss"&&!still&&!liquid&&!groundStrike&&!tide&&!lantern&&!fire&&!gale;
     if(halo.visible) {
       halo.position.set(ex,ey,ez);
       halo.quaternion.copy(camera.quaternion);
@@ -814,7 +817,7 @@ export function battleSpectacle(parent) {
       halo.material.uniforms.time.value=age;
     }
     if(!still&&element!=="miss"){
-      dots.points.visible=!liquid&&!tide&&!lantern&&!fire&&!spring;
+      dots.points.visible=!liquid&&!tide&&!lantern&&!fire&&!spring&&!gale;
       dots.uniforms.tint.value.copy(color);
       dots.uniforms.core.value.copy(core);
       dots.uniforms.kind.value=atlas(element);
@@ -849,10 +852,15 @@ export function battleSpectacle(parent) {
       tower.color.copy(color);
       if(lanternWind.track)aim.set(lanternWind.track.x,blend(sy,ey,smooth(.254,first,age))+.21,lanternWind.track.z);
       if(fireRush.heat)aim.set(fireRush.heat.x,fireRush.heat.y+.15,fireRush.heat.z);
+      if(floralWind.track){
+        const bloomSpot=floralWind.track;
+        aim.set(bloomSpot.x,bloomSpot.y,bloomSpot.z);
+      }
       tower.position.copy(aim);
       tower.intensity=liquid?peak*(light?3:6)+charge*7:tide||spring||spore||leaves?peak*(light?5:11)+charge*8:
         lantern?peak*(light?7:15)+charge*10+(lanternWind.track?.power??0)*8:
         fire?(fireRush.heat?.weight??0)*(light?13:27)+peak*(light?4:12):
+        gale?(floralWind.track?.power??0)*(light?9:18)+peak*(light?5:16)+charge*8:
         peak*(light?20:slam?18:74)+charge*(light?9:26);
     }
   }
@@ -862,5 +870,5 @@ export function battleSpectacle(parent) {
     get lanternGust(){return lanternWind.report;},get lanternTrack(){return lanternWind.track;},
     get emberCharge(){return fireRush.report;},get emberHeat(){return fireRush.heat;},
     get tideTrack(){return breakerWave.wetTrack;},get leafCuts(){return cuts.report;},
-    get springStep(){return springs.report;}};
+    get springStep(){return springs.report;},get petalGale(){return floralWind.report;},get gardenWind(){return floralWind.track;}};
 }
