@@ -4,7 +4,7 @@ import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn, 
 import { marketGuardian, poseMarketGuardian, hornGuardian } from "./guardian-craft.mjs";
 import { gardenGuardian, poseGardenGuardian } from "./garden-guardian.mjs";
 import { soleAnchors } from "./ground-contact.mjs";
-import { forgeGuardian, plantForgeHammer } from "./forge-guardian.mjs";
+import { forgeGuardian, poseForgeGuardian } from "./forge-guardian.mjs";
 import { pierGuardian } from "./pier-guardian.mjs";
 import { crabFooting } from "./crab-footing.mjs";
 import { moonRegent, poseMoonRegent } from "./moon-regent.mjs";
@@ -408,7 +408,7 @@ export function creature(key,spec) {
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
     arrival=null,cutRecoil=0,otterWater=null,otterReceive=null,emberForm=null,springForm=null,galeForm=null,leafForm=null,
-    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel,acornDuel,otterFocus,elderFocus}) {
+    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel,acornDuel,otterFocus,elderFocus,forgeFocus,coolingAge=-1}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -837,42 +837,8 @@ export function creature(key,spec) {
       for(const wing of groups.wings)wing.rotation.x+=alert*.24-curiosity*.19;
     } else groups.head.rotation.z=0;
     if(groups.forge) {
-      const {plates,hammers,legs,vents,eyes,coal}=groups.forge;
-      const idle=still?0:.5+.5*Math.sin(time*5.8);
-      const open=clamp(.11+charge*.93+recover*.23-guardPose*.17-flinch*.18,0,1);
-      const heat=clamp(.16+idle*.10+charge*.82+landing*.72+strike*.26-guardPose*.12,0,1);
-      coal.heat.value=heat;
-      coal.time.value=still?0:time;
-      for(const {vent,height} of vents)vent.scale.y=height*(.76+.34*open+.13*landing);
-      for(const {lens,shutter,pupil,side} of eyes){
-        const squint=Math.max(.16,1-charge*.57-flinch*.81+strike*.16+hurt*.13);
-        lens.scale.y=.050*squint;pupil.scale.y=.031*squint;
-        shutter.position.y=.034-charge*.021-flinch*.023+hurt*.016;
-        shutter.rotation.z=side*(-.11-charge*.30+hurt*.26);
-      }
-      for(const {node:plate,side} of plates) {
-        plate.position.x=side*(.210+open*.139);
-        plate.position.y=.490+open*.083;
-        plate.rotation.set(-open*.20+landing*.19,side*(open*.15-counterweight*.11),
-          -side*(.215+open*.61)-flinch*.11);
-      }
-      for(const {hip,knee,sole,side,index} of legs){
-        const foot=still?0:Math.sin(phase+index*.85+side)*gait;
-        hip.rotation.set(foot*.24+charge*(index===0?.10:-.045)-landing*(index===0?.15:.064),
-          side*(.043+foot*.125),side*(.070+charge*.14+landing*.13));
-        knee.rotation.set(-foot*.18-charge*.091+landing*.18,0,side*(-charge*.21-landing*.12));
-        sole.rotation.set(-hip.rotation.x-knee.rotation.x,side*.066,-hip.rotation.z-knee.rotation.z);
-      }
-      for(const {arm,hammer,side} of hammers) {
-        arm.rotation.set(.098+charge*1.25-strike*.89+recover*.16-hurt*.12,
-          side*(.086+charge*.30-strike*.31),side*(.25+charge*.20-strike*.11));
-        hammer.rotation.set(-1.24+charge*.47-strike*.67+landing*.27,side*.042*strike,
-          side*(charge*.24-landing*.19));
-      }
-      body.position.y-=charge*.078+landing*.059;
-      body.rotation.x+=charge*.25-strike*.36;
-      groups.head.rotation.x+=charge*.10+landing*.17;
-      if(forgePlant>.002&&terrain)for(const rig of hammers)plantForgeHammer(body,rig,terrain,forgePlant,forgeScratch);
+      poseForgeGuardian(body,groups,{time,still,phase,gait,charge,landing,strike,recover,flinch,hurt,
+        guardPose,counterweight,age,element,forgePlant,terrain,focusTarget:forgeFocus,coolingAge},forgeScratch);
       forgeFeet.plant(terrain,turn,1-smooth(.055,.29,jump),
         {phase:phase*.83,gait:gait*(1-charge*.78)*(1-landing*.85)});
     }
@@ -957,6 +923,10 @@ export function creature(key,spec) {
   function groundAnchors(out){
     return groups.soot?.legs.map(leg=>leg.toe.getWorldPosition(out).toArray());
   }
+  function exhaustAnchors(out){
+    if(!groups.forge)return null;
+    return [groups.forge.muzzle,...groups.forge.smokeSockets].map(socket=>socket.getWorldPosition(out).toArray());
+  }
   function attackAnchors(element,out) {
     if(element==="sporeGust"&&groups.elder)return groups.elder.pores.map(pore=>pore.getWorldPosition(out).toArray());
     if(groups.moonRegent) {
@@ -975,8 +945,9 @@ export function creature(key,spec) {
     if(element==="forgeSlam"&&groups.forge)return groups.forge.hammers.map(({tip})=>tip.getWorldPosition(out).toArray());
     return null;
   }
-  return {root,body,cloak:groups.elder?.cloak,contactShadow:shadow,soles,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors,
+  return {root,body,cloak:groups.elder?.cloak,contactShadow:shadow,soles,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors,exhaustAnchors,
     get pierStance(){return reefFeet?.report;},get forgeStance(){return forgeFeet?.report;},get waveOtter(){return waveOtter;},
+    get forgeTemper(){return groups.forge?.report;},
     get pebbleStance(){return pebblePose;},
     get acornStance(){return acornPose;},
     get umbrellaElder(){return groups.elder?{...groups.elder.canopy.report,...groups.elder.cloak.report,...groups.elder.sight.report}:null;}};

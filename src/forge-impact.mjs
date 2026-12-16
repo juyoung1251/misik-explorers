@@ -22,10 +22,10 @@ function scorchMark(parent){
         float compression=1.-smoothstep(.025,.079,abs(r-rimRadius+.035*angular));
         float flash=(1.-smoothstep(.014,.19,age))*belly;
         float hot=branch*(1.-smoothstep(.19,.72,age));
-        float ripple=compression*(1.-smoothstep(.10,.37,age));
+        float ripple=compression*(1.-smoothstep(.12,.40,age))*(.61+.39*angular*angular);
         vec3 sooty=vec3(.099,.052,.044)*(1.+noise(floor(pad*128.))*.15);
         vec3 ember=mix(vec3(.89,.205,.027),vec3(1.0,.79,.48),clamp(flash+.33*ripple,0.,1.));
-        float fire=clamp(flash*1.31+hot*.67+ripple*.52,0.,1.);
+        float fire=clamp(flash*1.42+hot*.70+ripple*.88,0.,1.);
         gl_FragColor=vec4(mix(sooty,ember,fire),edge*max(belly*.37,max(fire*.91,branch*.29)));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -41,7 +41,7 @@ export function forgeImpact(parent){
   const marks=[scorchMark(parent),scorchMark(parent)];
   const cap=88,chipCap=45,dustCap=30;
   const sparkMaterial=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
-  const sparks=new T.InstancedMesh(new T.CylinderGeometry(.010,.006,.20,6),sparkMaterial,cap);
+  const sparks=new T.InstancedMesh(new T.CylinderGeometry(.012,.007,.26,6),sparkMaterial,cap);
   const chunks=new T.InstancedMesh(new T.DodecahedronGeometry(.5,0),new T.MeshStandardMaterial({
     color:"#ffffff",roughness:.88,emissive:"#54261b",emissiveIntensity:.20
   }),chipCap);
@@ -98,18 +98,18 @@ export function forgeImpact(parent){
     let written=0;
     for(let i=0;i<limit;i++){
       const [a,b,c,d]=seeds[i+offset],point=contact[i%contact.length];
-      const t=after-a*(chip?.047:.053),life=(chip?.29:.32)+c*(chip?.36:.32);
+      const t=after-a*(chip?.043:.036),life=(chip?.29:.36)+c*(chip?.36:.39);
       if(t<0||t>=life)continue;
-      const angle=i*2.399963+a*.41,r=(chip?.54:.89)+b*(chip?2.22:3.53);
-      const vx=Math.cos(angle)*r+dx*(chip?.36:.86),vz=Math.sin(angle)*r+dz*(chip?.36:.86);
-      const vy=(chip?.54:.87)+c*(chip?2.12:2.78);
-      const x=point[0]+vx*t,z=point[2]+vz*t,y=point[1]+.036+vy*t-(chip?6.12:4.89)*t*t;
-      if(y<(terrain?terrain(x,z)+.063:point[1]))continue;
+      const angle=i*2.399963+a*.41,r=(chip?.65:1.45)+b*(chip?2.36:4.81);
+      const vx=Math.cos(angle)*r+dx*(chip?.50:1.12),vz=Math.sin(angle)*r+dz*(chip?.50:1.12);
+      const vy=(chip?.72:1.30)+c*(chip?2.34:3.99);
+      const x=point[0]+vx*t,z=point[2]+vz*t,y=point[1]+(chip?.049:.112)+vy*t-(chip?6.52:6.05)*t*t;
+      if(y<(terrain?terrain(x,z)+.010:point[1]))continue;
       shape.position.set(x,y,z);
       if(chip)shape.rotation.set(a*TAU+t*13,b*TAU-t*9,c*TAU+t*12);
-      else shape.quaternion.setFromUnitVectors(up,velocity.set(vx,vy-9.78*t,vz).normalize());
+      else shape.quaternion.setFromUnitVectors(up,velocity.set(vx,vy-12.10*t,vz).normalize());
       const fade=1-smooth(life*.64,life,t);
-      const size=(chip?.047+b*.128:.43+b*.53)*fade;
+      const size=(chip?.054+b*.159:.52+b*.67)*fade;
       shape.scale.set(size,size*(chip?.61+d*.63:1.02+b*.84),size);
       shape.updateMatrix();
       mesh.setMatrixAt(written,shape.matrix);
@@ -130,7 +130,7 @@ export function forgeImpact(parent){
     sites=contact.length;
     stage=after<.42?"impact":"settling";
     for(const [i,point] of contact.entries()){
-      const stamp=marks[i],r=.74+smooth(0,.21,after)*1.52;
+      const stamp=marks[i],r=.90+smooth(0,.22,after)*1.78;
       stamp.mesh.position.set(point[0],point[1]+.014+i*.003,point[2]);
       stamp.mesh.scale.set(r,r*.86,1);
       stamp.mesh.visible=true;

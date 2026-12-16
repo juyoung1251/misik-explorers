@@ -98,7 +98,7 @@ const REGIONS = [
     wild: [{ key:"soot",x:4,z:1,mode:"chase" }, { key:"soot",x:-7,z:-5,mode:"chase" }, { key:"valve",x:3,z:-8,mode:"roam", flag:"rescue" }],
     points: [{ kind:"rescue",x:0,z:-9,label:"증기뿔이의 문",action:"빗장 열고 구출" }],
     steam: [{x:0,z:1,w:4},{x:0,z:-4,w:4}],
-    boss: { key:"gForge",x:1,z:-14,area:"ingredients" }
+    boss: { key:"gForge",x:1,z:-14,area:"ingredients",canopy:{halfWidth:5.18,front:3.08} }
   },
   {
     id: "pier", name: "푸른 부두", area: "ingredients", number: "03", sky: "#9fc8d0", grass: "#79a6a5", path: "#b0ad83", trees: "#5d8e84", accent: "#9de0e4",

@@ -2,6 +2,7 @@ import * as T from "three";
 import { PI, TAU, batches, joint, mat, seeded, smooth } from "./visual.mjs";
 import { forgeHearth } from "./forge-hearth.mjs";
 import { forgeQuench } from "./forge-quench.mjs";
+import { forgeWorkshopSurface } from "./forge-materials.mjs";
 
 const slate=["#5d5e69","#716a65","#74736c","#605c64","#8a746a"];
 const brick=["#644249","#79504a","#86594b","#936350"];
@@ -136,6 +137,50 @@ function terraceWings(add,height,cx,cz) {
   }
 }
 
+function foundryCanopy(court,height,{x:cx,z:cz,canopy},random) {
+  const timber="cedarGrain";
+  const {add,flush}=batches(court,finish=>finish===timber?forgeWorkshopSurface(timber):mat("#ffffff",finish));
+  const front=cz+canopy.front;
+  const middle=height(cx,front+.10);
+  const band="#9e7454",frame="#68453a",shadow="#332c32",iron="#51474a";
+  const beam=middle+3.63;
+  for(const side of [-1,1]) {
+    const x=cx+side*canopy.halfWidth,y=height(x,front),heightToBeam=beam-y;
+    add("box",x,y+.134,front,.74,.268,.69,"#6e6764",{finish:"stone"});
+    add("box",x,y+.29,front,.57,.103,.55,"#8e7868",{finish:"stone"});
+    add("box",x,y+heightToBeam*.51,front,.41,heightToBeam-.11,.40,frame,{finish:timber,tilt:side*.014});
+    add("box",x+side*.205,y+heightToBeam*.55,front,.079,heightToBeam*.84,.28,shadow,{finish:timber});
+    for(const a of [.49,2.98,3.16]){
+      add("box",x,Math.min(y+a,beam-.15),front,.45,.128,.454,iron,{finish:"metal"});
+      for(const offset of [-.108,.108]){
+        add("orb",x+offset,Math.min(y+a,beam-.15),front+.234,.059,.052,.031,band,{finish:"metal"});
+      }
+    }
+    add("box",x-side*.57,beam-.46,front,.262,1.67,.303,frame,{finish:timber,tilt:-side*.83});
+    add("box",x-side*.90,beam-.15,front+.02,.85,.147,.32,band,{finish:timber});
+    const hang=cx+side*3.97,hookY=beam-.24;
+    for(let i=0;i<5;i++){
+      add("ring",hang,hookY-i*.087,front+.017,.102,.125,.87,i%2?iron:band,
+        {finish:"metal",turn:i%2?PI/2:.27,shadow:false});
+    }
+    add("ring",hang,hookY-.445,front+.017,.165,.162,1.28,iron,{finish:"metal",turn:.25,shadow:false});
+    add("bowl",hang,hookY-.64,front+.048,.30,.245,.29,shadow,{finish:"metal"});
+    add("box",hang,hookY-.604,front+.151,.141,.092,.019,"#ef9d59",{finish:"glow",shadow:false});
+  }
+  for(const [rise,depth,width,thickness,tint] of [
+    [0,.00,10.95,.33,frame],[.166,-.015,11.04,.087,band],
+    [-.112,.189,11.04,.074,band],[.068,.192,11.01,.036,"#bd926e"]]){
+    add("box",cx,beam+rise,front+depth,width,thickness,.159,tint,{finish:timber});
+  }
+  for(let i=0;i<22;i++){
+    const x=cx+(i-10.5)*.489,slant=.12+(random()-.5)*.028;
+    add("box",x,beam+.223+random()*.026,front+.49,.477,.123,1.43,i%3?"#654d46":"#785e50",
+      {finish:timber,pitch:slant});
+    add("box",x,beam+.066,front+.61,.108,.136,1.62,i%4?shadow:band,{finish:timber,pitch:slant});
+  }
+  flush();
+}
+
 export function forgeCourt(root,height,center) {
   const court=joint(root,0,0,0),rand=seeded(17242);
   const {add,flush}=batches(court);
@@ -144,6 +189,7 @@ export function forgeCourt(root,height,center) {
   flagstones(court,height,cx,cz,rand,add,fireHeat);
   const pools=forgeQuench(court,height,cx,cz,time,fireHeat);
   terraceWings(add,height,cx,cz);
+  foundryCanopy(court,height,center,seeded(23483));
 
   const shedX=cx-5.7,shedZ=cz-3.8,shedY=height(shedX,shedZ);
   for(const a of [-1,1])for(const b of [-1,1]) {

@@ -778,7 +778,7 @@ export function battleSpectacle(parent) {
     if(groundStrike&&groundAfter>=0&&!groundCenter)groundCenter=strikeGround??[ex,targetFloor+.040,ez];
     if(slam&&!still){
       if(after>=0&&!strikeSites)strikeSites=sockets?.length===2?sockets.map(([x,,z])=>
-        [x,terrain?terrain(x,z)+.069:groundCenter[1],z]):[groundCenter];
+        [x,terrain?terrain(x,z)+.012:groundCenter[1],z]):[groundCenter];
       forge.draw(after,strikeSites??[],-perpendicularZ,perpendicularX,light,terrain);
     }
     if(spring&&!still){

@@ -855,6 +855,12 @@ function blocked(x, z) {
     (player.z <= -1.57 || player.z >= .34)) return "강풍이에요. 바람이 잦아들 때 건너거나 서쪽 낙엽길로 돌아가요.";
   if (field.id === "forge" && steamActive() && Math.abs(x) < 2.35 &&
     field.steam.some(vent => Math.abs(z - vent.z) <= .40)) return "뜨거운 김이 사라질 때까지 잠시 기다려요.";
+  if (field.boss?.canopy) {
+    const {x:cx,z:cz,canopy}=field.boss;
+    const distance=(px,pz)=>Math.hypot(Math.abs(px-cx)-canopy.halfWidth,pz-cz-canopy.front);
+    const next=distance(x,z);
+    if(next<.50&&next<=distance(player.x,player.z))return "작업장 기둥 옆으로 돌아가요.";
+  }
   if (field.id === "pier" && !lowTide() && x > 8.7 && z < -5 && z > -15) {
     const retreating = player.x > 8.7 && player.z < -5 && player.z > -15 && x < player.x;
     if (!retreating) return "밀물이에요. 물이 빠지면 모래톱으로 갈 수 있어요.";
