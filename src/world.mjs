@@ -662,7 +662,7 @@ export function createScene(canvas, worldData) {
     });
     hero.root.visible=!arena;
     if(!arena) {
-      const homeX=x-(observatory?4.32:forest?3.17:theater?3.42:4.05),homeZ=z+(observatory?2.55:forest?1.74:theater?2.16:1.68);
+      const homeX=x-(observatory?4.32:forest?3.32:theater?3.42:4.05),homeZ=z+(observatory?2.55:forest?1.97:theater?2.16:1.68);
       const approach=(frame.still?0:reveal)*(defeat?.94:.76);
       const meet=Math.max(approach,trust*.91);
       const greetX=accepted?blend(movedA-.85,movedA-.79,trust):movedA-.85;
@@ -689,8 +689,9 @@ export function createScene(canvas, worldData) {
     }
     const grade=quality==="light"?0:1;
     const highlight=hostile?pose.contact:pose.charge*.66+pose.strike*.44;
-    portraitKey.position.set(movedA+.65,footA+2.25,arcA+2.84);
-    portraitKey.intensity=grade*(5.3+reveal*7.4+highlight*6);
+    portraitKey.position.set(movedA+(forest?-1.72:.65),footA+(forest?2.82:2.25),arcA+(forest?2.33:2.84));
+    portraitKey.color.set(forest?"#ffdeb2":"#ffe0bb");
+    portraitKey.intensity=grade*((forest?10.1:5.3)+reveal*7.4+highlight*6);
     portraitRim.position.set(movedA+.34,footA+(forest?2.91:1.74),arcA-1.95);
     portraitRim.color.set(forest?"#f7daae":"#91d6f4");
     portraitRim.intensity=grade*(5.9+(forest?5.9:0)+reveal*6.3+highlight*3.8);

@@ -565,8 +565,10 @@ export function creature(key,spec) {
       acornLeaf.rotation.z=-.82-rush*.27-flinch*.29+celebrate*.43;
     }
     if(groups.otter) {
-      const {dew,paddle,jaw,mouth,whiskers}=groups.otter;
+      const {dew,tail,jaw,mouth,whiskers}=groups.otter;
       const {cup=0,push=0,brace=0}=otterWater??{};
+      const cut=element==="double"?firstCut-secondCut:0;
+      const sway=still?0:Math.sin(phase-.70)*gait*.19+Math.sin(time*3.1)*.051;
       const open=Math.max(.13+regard*.10+celebrate*.34,cup*.32,push*.67)+hurt*.29;
       jaw.rotation.x=-.47*open-flinch*.14;
       mouth.scale.set(1+open*.10,.085+open*.62,.90+open*.09);
@@ -574,8 +576,8 @@ export function creature(key,spec) {
       groups.head.rotation.x-=cup*.18+regard*.075+celebrate*.21;
       groups.head.rotation.y+=regard*.21+cup*.23+push*.12;
       groups.tail.rotation.x-=cup*.42+push*.13;
-      paddle.rotation.x=.69+cup*.31-push*.41-celebrate*.49+brace*.19;
-      paddle.rotation.y=.23+celebrate*.36+flinch*.27-push*.31;
+      tail.flex.rotation.set(-cup*.29+push*.21+brace*.079-celebrate*.39, .044+sway+.31*cut-flinch*.14, -cut*.13);
+      tail.tip.rotation.set(-cup*.10+push*.30-brace*.14-celebrate*.17, sway*.83+.14*cut+flinch*.19-push*.24, -cut*.25);
       for(const [i,{drop,turn}] of dew.entries()) {
         drop.rotation.z=turn+(still?0:Math.sin(time*4.4+i*1.9)*.072)+((i?1:-1)*push*.40);
         drop.rotation.x=push*.55-cup*.34+flinch*.46;
@@ -604,11 +606,9 @@ export function creature(key,spec) {
         }
       }
       if(element==="double"){
-        const cross=firstCut-secondCut;
-        body.rotation.z-=cross*.21;
-        groups.head.rotation.y-=cross*.18;
-        paddle.rotation.z=-cross*.37;
-      } else paddle.rotation.z=0;
+        body.rotation.z-=cut*.21;
+        groups.head.rotation.y-=cut*.18;
+      }
       body.position.y+=celebrate*.23-cup*.12-brace*.055;
       body.rotation.z+=celebrate*.16+(cup*.089-push*.12+brace*.055);
     }
@@ -751,6 +751,7 @@ export function creature(key,spec) {
 export function vanish(actor) {
   actor.root.removeFromParent();
   actor.root.traverse(node => {
+    if(node.isSkinnedMesh) node.skeleton.dispose();
     if(node.userData.geometry) node.geometry.dispose();
     if(node.userData.material || node.material?.map && node.material.transparent) node.material.dispose();
   });
