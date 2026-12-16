@@ -9,6 +9,7 @@ const styles={
   tideSweep: { contact:.62, duration:1.36, tint:"#8cdeec", core:"#e8fbf7", rim:"#328ea8", weight:1.06 },
   lanternGust: { contact:.58, duration:1.32, tint:"#ffd49a", core:"#fff1cf", rim:"#b778b2", weight:.96 },
   springStep: { contact:.59, duration:1.28, tint:"#97dfd6", core:"#e6ffef", rim:"#42969b", weight:1.10 },
+  sporeGust: { contact:.56, duration:1.32, tint:"#d7cb8b", core:"#fff0b2", rim:"#bd96cd", weight:.90 },
   gardenBloom: { contact:.445, duration:1.18, tint:"#ffc889", core:"#fff4d3", rim:"#dc7791", weight:.88 },
   petalGale: { contact:.61, duration:1.32, tint:"#f5a8cd", core:"#ffe8d9", rim:"#b75d97", weight:.97 },
   hit: { contact:.33, duration:.94, tint:"#e5c6a0", core:"#fff4d7", rim:"#a66c48", weight:.69 },
@@ -33,6 +34,7 @@ const movements={
   tideSweep:{step:.78,rise:.05,twist:.53,withdraw:.24,orbit:.40},
   lanternGust:{step:.59,rise:.54,twist:.49,withdraw:.18,orbit:.44},
   springStep:{step:1.26,rise:.37,twist:.20,withdraw:.14,orbit:.31},
+  sporeGust:{step:.24,rise:.04,twist:.18,withdraw:.09,orbit:.31},
   gardenBloom:{step:.72,rise:.24,twist:.31,withdraw:.14,orbit:.35},
   petalGale:{step:.62,rise:.63,twist:.56,withdraw:.16,orbit:.51},
   inkWave:{step:.42,rise:.08,twist:.28,withdraw:.21,orbit:.30},
@@ -70,10 +72,11 @@ export function combatPose(fx,time,still) {
   const flinch=Math.max(beat(age,style.contact,style.contact+.14),style.follow?beat(age,style.follow,style.follow+.13)*.79:0);
   const back=style.follow??style.contact;
   const counterweight=beat(age,back+.105,back+.415);
-  const forge=element==="forgeSlam",tide=element==="tideSweep",spring=element==="springStep";
+  const forge=element==="forgeSlam",tide=element==="tideSweep",spring=element==="springStep",spores=element==="sporeGust";
   const charge=forge?smooth(.036,.27,age)*(1-smooth(.34,style.contact,age)):
     tide?smooth(.043,.245,age)*(1-smooth(.28,.51,age)):
-      spring?smooth(.06,.28,age)*(1-smooth(.35,.58,age)):beat(age,.001,style.contact*.73);
+      spring?smooth(.06,.28,age)*(1-smooth(.35,.58,age)):
+        spores?smooth(.035,.20,age)*(1-smooth(.24,.42,age)):beat(age,.001,style.contact*.73);
   const surge=(smooth(style.contact*.40,style.contact*.92,age)-smooth(style.contact+.06,style.duration-.06,age));
   const aim=smooth(.015,style.contact*.73,age)*(1-smooth(style.contact+.04,style.contact+.49,age));
   const followThrough=smooth(style.contact-.025,style.contact+.09,age)*(1-smooth(style.contact+.15,style.duration-.07,age));
@@ -647,6 +650,90 @@ function forgeDebris(parent) {
   };
 }
 
+function sporeFlight(parent) {
+  const count=64,random=seeded(672243);
+  const seeds=Array.from({length:count},()=>[random(),random(),random()]);
+  const dust=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({
+    color:"#ffffff",emissive:"#766340",emissiveIntensity:.36,roughness:.64
+  }),count);
+  dust.instanceMatrix.setUsage(T.DynamicDrawUsage);dust.frustumCulled=false;
+  const spot=new T.Object3D(),hue=new T.Color(),gold=new T.Color("#f2dc88"),lilac=new T.Color("#c890c2");
+  const warm=new T.Color("#ddcd87"),violet=new T.Color("#ad7ac3"),core=new T.Color("#fff5c4");
+  const streams=[ribbon(parent),ribbon(parent),ribbon(parent)];
+  parent.add(dust);
+  let stage="";
+  function clear(){
+    dust.count=0;dust.visible=false;stage="";
+    for(const strand of streams)strand.mesh.visible=false;
+  }
+  clear();
+  function draw(age,contact,sockets,from,to,nx,nz,targetFloor,light) {
+    const [x,y,z]=to,wind=.204;
+    const flight=contact-wind;
+    const after=age-contact;
+    let written=0;
+    for(let i=0;i<(light?26:count);i++){
+      const [u,v,w]=seeds[i],side=i%2?1:-1;
+      const source=sockets?.[i%2]??from;
+      const swirl=i*2.399963+age*(4.2+w*7);
+      const delay=.036+u*.094;
+      if(age<delay)continue;
+      const approach=(age-wind-v*.079)/(flight-v*.079);
+      const t=clamp(approach,0,1),arc=Math.sin(PI*t);
+      const orbit=(.19+v*.37)*(1-t)+arc*(.32+w*.51);
+      const offset=Math.cos(swirl)*orbit+side*.40*arc;
+      const lifted=Math.sin(swirl)*orbit*.53+(v-.24)*arc*.49;
+      let px=blend(source[0],x,t)+nx*offset;
+      let py=blend(source[1],y,t)+lifted;
+      let pz=blend(source[2],z,t)+nz*offset;
+      let presence=smooth(delay,delay+.075,age);
+      if(after>=0){
+        const puff=(.19+v*1.23)*smooth(0,.51,after);
+        const bearing=i*2.39996+after*w;
+        px=x+Math.cos(bearing)*puff;
+        pz=z+Math.sin(bearing)*puff;
+        py=Math.max(targetFloor+.14,y+after*(.73+v*1.70)-2.2*after*after+(w-.5)*puff*.72);
+        presence*=1-smooth(.25,.62+w*.11,after);
+      }
+      const size=(.019+w*.031)*presence*(i%5===0?1.45:1);
+      if(size<.004)continue;
+      spot.position.set(px,py,pz);
+      spot.scale.set(size,size*(.82+v*.77),size*.70);
+      spot.rotation.set(swirl,age*3+i,swirl*.8);
+      spot.updateMatrix();dust.setMatrixAt(written,spot.matrix);
+      dust.setColorAt(written++,hue.copy(gold).lerp(lilac,side>0?.18+w*.32:.39+w*.57));
+    }
+    dust.count=written;dust.visible=written>0;
+    dust.instanceMatrix.needsUpdate=true;
+    if(dust.instanceColor)dust.instanceColor.needsUpdate=true;
+    if(written)stage=after>=0?"contact":age>=wind?"flight":"gather";
+    if(light)return;
+    const head=smooth(wind,contact,age),tail=smooth(wind+.11,contact+.22,age);
+    if(head-tail<=.031)return;
+    const fade=smooth(wind,wind+.14,age)*(1-smooth(contact,contact+.22,age));
+    for(const [i,strand] of streams.entries()){
+      const source=sockets?.[i%2]??from;
+      const lane=i===2?.13:i===0?1:-1;
+      for(let j=0;j<waveSteps;j++){
+        const s=j/(waveSteps-1),t=blend(tail,head,s),bow=Math.sin(PI*t);
+        const angle=t*TAU*1.12+age*11.8+i*2.13;
+        const shift=bow*(Math.cos(angle)*.54+lane*.53);
+        const px=blend(source[0],x,t)+nx*shift,pz=blend(source[2],z,t)+nz*shift;
+        const py=blend(source[1],y,t)+bow*(Math.sin(angle)*.42+.23+i*.114);
+        const size=Math.sin(PI*s)*(.17+i*.047);
+        strand.pos.setXYZ(j*2,px-size*nx*.49,py-size,pz-size*nz*.49);
+        strand.pos.setXYZ(j*2+1,px+size*nx*.49,py+size,pz+size*nz*.49);
+      }
+      strand.pos.needsUpdate=true;strand.mesh.visible=true;
+      strand.uniforms.color.value.copy(i===1?violet:warm);
+      strand.uniforms.hot.value.copy(core);
+      strand.uniforms.kind.value=1;strand.uniforms.strength.value=fade*(i===2?.46:.72);
+      strand.uniforms.drift.value=age;
+    }
+  }
+  return {clear,draw,get report(){return {stage,particles:dust.count};}};
+}
+
 function waterCharge(parent) {
   const vessel=new T.Group();
   const lens=new T.Mesh(new T.SphereGeometry(1,32,16),new T.ShaderMaterial({
@@ -715,6 +802,7 @@ export function battleSpectacle(parent) {
   const arrows=Array.from({length:4},()=>ribbon(parent));
   const current=currentMesh(parent);
   const gathering=waterCharge(parent);
+  const spores=sporeFlight(parent);
   const splash=waterFan(parent);
   const breaker=tideCrest(parent);
   const fragments=elementalPieces(parent);
@@ -740,6 +828,7 @@ export function battleSpectacle(parent) {
     for(const surface of floor)surface.visible=false;
     halo.visible=dots.points.visible=current.mesh.visible=splash.mesh.visible=breaker.mesh.visible=false;
     gathering.clear();
+    spores.clear();
     fragments.clear();
     blossoms.clear();
     brokenWard.clear();
@@ -755,7 +844,7 @@ export function battleSpectacle(parent) {
     const liquid=element==="water",leaves=element==="double",fire=element==="ember",slam=element==="forgeSlam",tide=element==="tideSweep";
     const lantern=element==="lanternGust";
     const spring=element==="springStep";
-    const gale=element==="petalGale",bloom=element==="gardenBloom";
+    const gale=element==="petalGale",bloom=element==="gardenBloom",spore=element==="sporeGust";
     const groundStrike=slam||spring;
     const flameWake=fire&&sockets?.length;
     const self=["heal","recruit","stanceShift"].includes(element);
@@ -771,6 +860,7 @@ export function battleSpectacle(parent) {
       ex=blend(ex,sx,.13);ey=blend(ey,sy,.13);ez=blend(ez,sz,.13);
     }
     const first=style.contact,after=age-first, follow=style.follow??first;
+    if(spore&&!still)spores.draw(age,first,sockets,source,[ex,ey,ez],perpendicularX,perpendicularZ,targetFloor,light);
     if(groundStrike&&lastGroundStrike!==fx){lastGroundStrike=fx;groundCenter=null;}
     if(groundStrike&&after>=0&&!groundCenter)groundCenter=strikeGround??[ex,targetFloor+.040,ez];
     if(slam&&groundCenter&&!still)ironDust.draw(groundCenter,after,-perpendicularZ,perpendicularX,light);
@@ -830,7 +920,7 @@ export function battleSpectacle(parent) {
           current.mesh.material.uniforms.strength.value=1-smooth(.075,.25,after);
         }
       }
-      const n=groundStrike||tide?0:light?2:liquid?0:flameWake?3:4;
+      const n=groundStrike||tide||spore?0:light?2:liquid?0:flameWake?3:4;
       for(let i=0;i<n;i++) {
         const arrow=arrows[i];
         arrow.uniforms.kind.value=leaves||lantern||gale||bloom?1:fire?2:0;
@@ -929,7 +1019,7 @@ export function battleSpectacle(parent) {
       halo.quaternion.copy(camera.quaternion);
       halo.scale.setScalar(1.21+peak*.83);
       halo.material.uniforms.tint.value.copy(core).lerp(color,.26);
-      halo.material.uniforms.power.value=peak*(light?.39:leaves?.38:flameWake?.51:.67);
+      halo.material.uniforms.power.value=peak*(light?.39:leaves||spore?.38:flameWake?.51:.67);
       halo.material.uniforms.time.value=age;
     }
     if(!still&&element!=="miss"){
@@ -967,8 +1057,8 @@ export function battleSpectacle(parent) {
       else if(groundStrike&&groundCenter)aim.set(groundCenter[0],groundCenter[1]+(spring?.74:.45),groundCenter[2]);
       tower.position.copy(aim);
       tower.color.copy(color);
-      tower.intensity=liquid||tide||spring?peak*(light?5:11)+charge*8:peak*(light?20:lantern?30:leaves?28:flameWake?42:slam?38:74)+charge*(light?9:26);
+      tower.intensity=liquid||tide||spring||spore?peak*(light?5:11)+charge*8:peak*(light?20:lantern?30:leaves?28:flameWake?42:slam?38:74)+charge*(light?9:26);
     }
   }
-  return {draw,clear,get waterGathering(){return gathering.visible;}};
+  return {draw,clear,get waterGathering(){return gathering.visible;},get sporeGust(){return spores.report;}};
 }

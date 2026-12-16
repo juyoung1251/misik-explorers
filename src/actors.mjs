@@ -329,6 +329,7 @@ const techniqueStance={
   water:{fold:.13,reach:.19,stretch:.17,wing:.10,tail:.37},
   double:{fold:.21,reach:.23,stretch:.10,wing:.34,tail:.46},
   ember:{fold:.32,reach:.35,stretch:.22,wing:.23,tail:.53},
+  sporeGust:{fold:.103,reach:.091,stretch:.047,wing:0,tail:0},
   heal:{fold:.05,reach:.08,stretch:.04,wing:.26,tail:.17},
   hit:{fold:.12,reach:.21,stretch:.10,wing:.17,tail:.31}
 };
@@ -449,7 +450,31 @@ export function creature(key,spec) {
       groups.arms[i].rotation.set(-strike*(i?.61:1.05)-applause*.52+charge*(.21+technique.fold)+hurt*.37-guardPose*.58+recover*.19,
         side*(twist*.48+guardPose*.25),side*(.33+strike*(i?.56:.32)+applause*.62+hurt*.26-charge*.19-guardPose*.32));
     }
-    if(groups.crown)groups.crown.rotation.x=(key==="gForest"?.24:0)+strike*.051-hurt*.084+recover*.042-flinch*.19+counterweight*.12+(still?0:breathing*.72);
+    if(groups.crown)groups.crown.rotation.x=strike*.051-hurt*.084+recover*.042-flinch*.19+counterweight*.12+(still?0:breathing*.72);
+    if(groups.elder) {
+      const {beard,leaves}=groups.elder;
+      const puff=element==="sporeGust"?strike:0;
+      const inhale=element==="sporeGust"?charge:0;
+      const sway=still?0:Math.sin(time*3.1)*.037;
+      groups.crown.rotation.x+=.19+inhale*.27-puff*.265;
+      groups.crown.rotation.z=-.19+inhale*.16-puff*.068+flinch*.14+sway;
+      groups.crown.scale.set(1.12+inhale*.074,1+inhale*.11-puff*.072,1.03+inhale*.056);
+      groups.head.rotation.x+=inhale*.13-puff*.11;
+      body.rotation.x+=inhale*.081-puff*.22;
+      for(const [i,arm] of groups.arms.entries()) {
+        const side=i?1:-1;
+        arm.rotation.x+=inhale*.54-puff*.59;
+        arm.rotation.z+=side*(puff*.57+inhale*.14);
+      }
+      for(const {leaf,pitch,roll,side,weight} of beard) {
+        leaf.rotation.set(pitch+weight*(inhale*.17-puff*.43+flinch*.30+sway),0,roll+side*puff*.21);
+      }
+      for(const [i,{leaf,roll,tilt}] of leaves.entries()) {
+        const drag=still?0:Math.sin(time*3.9+i*.96)*.09;
+        leaf.rotation.x=tilt+drag+inhale*.29-puff*.34+flinch*.22;
+        leaf.rotation.z=roll+drag*.37+puff*.17;
+      }
+    }
     if(groups.pincers) {
       const activeCut=firstCut+secondCut;
       body.rotation.y+=twist*.47;
@@ -646,6 +671,7 @@ export function creature(key,spec) {
     return socket?.getWorldPosition(out);
   }
   function attackAnchors(element,out) {
+    if(element==="sporeGust"&&groups.elder)return groups.elder.pores.map(pore=>pore.getWorldPosition(out).toArray());
     if(groups.moonRegent) {
       const {prongs,ink,shard}=groups.moonRegent;
       const sockets=element==="inkWave"?[ink]:element==="ivoryArc"?prongs.map(p=>p.tip):

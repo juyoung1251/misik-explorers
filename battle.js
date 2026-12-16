@@ -1,6 +1,7 @@
 "use strict";
 
 const GUARDIAN_COUNTERS = {
+  gForest: { effect: "sporeGust", title: "포자 돌개", windup: "우산장로가 갓 아래에서 포자를 모아요!", color: "#dfd393" },
   gForge: { effect: "forgeSlam", title: "모루 내려치기", windup: "황동 등껍질이 집게를 들어 올려요!" },
   gPier: { effect: "tideSweep", title: "너울 밀어치기", windup: "깊은물 집게가 두 집게 사이로 물을 끌어모아요!", color: "#98e8ef" },
   gMarket: { effect: "lanternGust", title: "달빛 날갯짓", windup: "달등불 큰나방이 날개를 치켜들고 빛을 모아요!", color: "#ffce97" },

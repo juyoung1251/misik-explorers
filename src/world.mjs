@@ -726,7 +726,7 @@ export function createScene(canvas, worldData) {
     const mode=frame.battle?"battle":frame.story?frame.story:frame.intro?"intro":"field";
     const changed=mode!==currentMode;
     currentMode=mode;
-    const desiredFov=isDuel?.forest?(portrait?53:32.5):isDuel?.observatory?(portrait?53:40):isDuel?.theater?(portrait?53:isDuel.theater.lens):portrait?58:mode==="battle"?43:mode==="field"?55:49;
+    const desiredFov=isDuel?.forest?(portrait?54:34):isDuel?.observatory?(portrait?53:40):isDuel?.theater?(portrait?53:isDuel.theater.lens):portrait?58:mode==="battle"?43:mode==="field"?55:49;
     if(Math.abs(camera.fov-desiredFov)>.10) {
       camera.fov=blend(camera.fov,desiredFov,Math.min(1,frame.dt*5));
       camera.updateProjectionMatrix();
@@ -741,7 +741,7 @@ export function createScene(canvas, worldData) {
       const waterTurn=!isDuel.hostile&&frame.friend.key==="current"&&isDuel.pose.element==="water";
       const lean=waterTurn?Math.max(isDuel.pose.charge*.65,isDuel.pose.strike*.29)*(portrait?.37:1):0;
       desired.set((portrait?-1.81:-2.35)+wobble+lean, (portrait?4.07:2.91)-lean*.23,DEW_ENCOUNTER_Z+(portrait?9.94:7.53));
-      focus.set((portrait?.02:-.08)+wobble,portrait?1.42:1.53,DEW_ENCOUNTER_Z-.73);
+      focus.set((portrait?.02:-.08)+wobble,portrait?1.55:1.63,DEW_ENCOUNTER_Z-.73);
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;
@@ -943,6 +943,6 @@ export function createScene(canvas, worldData) {
     get hasRoseGlass(){return glass.ready;},
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
-      gardenBlooms:environment?.gardenBlooms??0,characterMaterials:characterMaterialsReady(),waterGathering:spectacle.waterGathering,frameTime:avgInterval};}
+      gardenBlooms:environment?.gardenBlooms??0,characterMaterials:characterMaterialsReady(),waterGathering:spectacle.waterGathering,sporeGust:spectacle.sporeGust,frameTime:avgInterval};}
   };
 }

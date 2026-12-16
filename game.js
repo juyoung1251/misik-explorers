@@ -261,7 +261,7 @@ function createSoundtrack() {
   const hz = midi => 440 * 2 ** ((midi - 69) / 12);
   const notes = {
     encounter: [392, 523.25, 659.25], hit: [212, 130], water: [470, 620, 730],
-    double: [400, 590], ember: [178, 260, 119], forgeSlam: [114, 168], tideSweep: [208, 316],
+    double: [400, 590], ember: [178, 260, 119], forgeSlam: [114, 168], tideSweep: [208, 316], sporeGust: [370, 294, 233],
     lanternGust: [587.33, 440, 739.99], springStep: [180, 392], petalGale: [392, 587, 523],
     gardenBloom: [329.63, 493.88, 659.25], heal: [523, 659, 784],
     recruit: [440, 587.33, 659.25], recruitRefused: [293.66, 220], welcome: [523.25, 659.25, 783.99, 1046.50],
@@ -329,7 +329,7 @@ function createSoundtrack() {
     if(!audio||!state.sound||audio.state!=="running"||document.hidden||!impact)return;
     const accents={
       water:[660,2870,196],double:[910,3210,226],ember:[248,1460,102],forgeSlam:[186,2190,77],tideSweep:[360,2510,112],lanternGust:[530,3010,147],
-      springStep:[390,2240,92],petalGale:[640,2710,176],gardenBloom:[720,2670,220],
+      springStep:[390,2240,92],petalGale:[640,2710,176],gardenBloom:[720,2670,220],sporeGust:[430,2900,110],
       break:[690,2670,160],sealPulse:[524,2412,142],glassFall:[1230,3410,130],
       inkWave:[202,1100,83],ivoryArc:[529,1884,151],hit:[232,1050,118]
     };
@@ -357,7 +357,8 @@ function createSoundtrack() {
       source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
     }
     const when=audio.currentTime+delay/1000+.014;
-    if(effect==="tideSweep"&&delay>=240) whoosh(when-.231,true,.092,.24);
+    if(effect==="sporeGust"&&delay>=240) whoosh(when-.244,true,.185,.19);
+    else if(effect==="tideSweep"&&delay>=240) whoosh(when-.231,true,.092,.24);
     else if(delay>100) whoosh(when-.102,true,.063,.122);
     whoosh(when,false,effect==="ember"?.148:.106,.23);
     tone(bass,when,.19,.088,"triangle");
