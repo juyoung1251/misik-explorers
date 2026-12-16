@@ -109,7 +109,7 @@ function flagstones(court,height,cx,cz,rand,add,fireHeat) {
       totalEmissiveRadiance+=vec3(.104,.053,.024)*fireSpill*seal*(.63+.37*marble)*pavingHeat;
     `);
   };
-  const paving=new T.Mesh(geometry,material);paving.receiveShadow=true;paving.userData={geometry:true,material:true};court.add(paving);
+  const paving=new T.Mesh(geometry,material);paving.receiveShadow=true;paving.userData={geometry:true,material:true,groundContact:true};court.add(paving);
 }
 
 function terraceWings(add,height,cx,cz) {

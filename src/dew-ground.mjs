@@ -79,7 +79,7 @@ function clearingSurface(root,terrain,uniforms){
     shader.fragmentShader=`varying vec3 groundSite,groundPoint;
       uniform sampler2D forestSoil,forestMoss;
       uniform vec4 forestSplash;uniform vec2 forestSplashDirection;
-      ${floorNoise+groundOcclusion}
+      ${floorNoise}
       `+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
         vec2 p=groundPoint.xz;
         float broad=fieldNoise(p*.91)*.59+fieldNoise(p*2.13+2.8)*.41;
@@ -109,15 +109,14 @@ function clearingSurface(root,terrain,uniforms){
         float spray=smoothstep(.64,.88,scatter)*smoothstep(.052,.20,age)*(1.-smoothstep(.16,.61,age));
         soaked=max(soaked,amplitude*spray*.61*(1.-smoothstep(.38,1.48,abs(sprayDistance-spreading*.79))));
         soaked*=forestEdge;
-        vec3 grounded=mix(vec3(.42,.45,.49),vec3(1.),forestShade(p));
-        diffuseColor.rgb*=mix(earth,earth*vec3(.50,.66,.68)+vec3(.007,.024,.029),soaked*.91)*grounded;
+        diffuseColor.rgb*=mix(earth,earth*vec3(.50,.66,.68)+vec3(.007,.024,.029),soaked*.91);
       `).replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.32,soaked);
       `);
   };
   const floor=new T.Mesh(geometry,dappledMaterial(paint,"groundPoint"));
   floor.receiveShadow=true;
-  floor.userData={geometry:true,material:true};
+  floor.userData={geometry:true,material:true,groundContact:true};
   root.add(floor);
 }
 

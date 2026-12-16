@@ -68,7 +68,7 @@ function streetPaving(root,height,clock,wind){
     `);
   };
   const pavement=new T.Mesh(geometry,stone);
-  pavement.receiveShadow=true;pavement.userData={geometry:true,material:true};root.add(pavement);
+  pavement.receiveShadow=true;pavement.userData={geometry:true,material:true,groundContact:true};root.add(pavement);
 }
 
 function paperMaterial(clock,hue,motif){

@@ -149,7 +149,7 @@ function earth(group, field, art,forgeHeat) {
   if(forgeHeat){
     const ground=new T.Mesh(mesh,forgeEarth(forgeHeat));
     ground.receiveShadow=true;
-    ground.userData={geometry:true,material:true};
+    ground.userData={geometry:true,material:true,groundContact:true};
     group.add(ground);
     return;
   }
@@ -174,7 +174,7 @@ function earth(group, field, art,forgeHeat) {
   };
   const ground=new T.Mesh(mesh,material);
   ground.receiveShadow=true;
-  ground.userData={geometry:true,material:true};
+  ground.userData={geometry:true,material:true,groundContact:true};
   group.add(ground);
 }
 

@@ -17,7 +17,7 @@ export function crabFooting(body,limbs,depth=.159){
     plant(terrain,turn,weight,step=null){
       planted=0;largest=0;
       if(!terrain||weight<.02)return;
-      body.updateWorldMatrix(true,true);
+      body.updateWorldMatrix(true,false);
       body.getWorldQuaternion(bodyTurn);
       body.getWorldScale(wear);
       for(const leg of toes){

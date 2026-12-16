@@ -3,6 +3,7 @@ import { PI, blend, clamp, put, joint, tube, contact, smooth } from "./visual.mj
 import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn, sculptSprig, sculptSpore, sculptPouch } from "./character-craft.mjs";
 import { marketGuardian, poseMarketGuardian, hornGuardian } from "./guardian-craft.mjs";
 import { gardenGuardian, poseGardenGuardian } from "./garden-guardian.mjs";
+import { soleAnchors } from "./ground-contact.mjs";
 import { forgeGuardian, plantForgeHammer } from "./forge-guardian.mjs";
 import { pierGuardian } from "./pier-guardian.mjs";
 import { crabFooting } from "./crab-footing.mjs";
@@ -387,8 +388,21 @@ export function creature(key,spec) {
   const acornFeet=groups.acorn?balanceForestDuel(body,groups.legs,-.183):null;
   const acornToe=groups.acorn?new T.Vector3():null;
   const reefFeet=groups.reef?crabFooting(body,groups.reef.limbs):null;
+  const forgeFeet=groups.forge?crabFooting(body,groups.forge.legs.map(({hip,knee,sole,side,index})=>({
+    hip,knee,toe:sole,side,rank:index
+  })),.192):null;
   const pebbleFeet=groups.pebble?crabFooting(body,groups.pebble.limbs,.104):null;
   const sootFeet=groups.soot?sootGait(body,groups.soot):null;
+  const toes=limbs=>limbs.map(({toe})=>toe);
+  let soles;
+  if(groups.otter) soles=soleAnchors(groups.legs,-.117,-.098,.168,.254);
+  else if(groups.elder) soles=soleAnchors(groups.legs,-.242,-.121,.217,.324);
+  else if(groups.acorn) soles=soleAnchors(groups.legs,-.183,-.061,.170,.198);
+  else if(groups.pebble) soles=soleAnchors(toes(groups.pebble.limbs),-.104,-.024,.101,.128);
+  else if(groups.forge) soles=soleAnchors(groups.forge.legs.map(({sole})=>sole),-.192,-.046,.177,.209);
+  else if(groups.reef) soles=soleAnchors(toes(groups.reef.limbs),-.159,-.022,.104,.112);
+  else if(groups.soot) soles=soleAnchors(toes(groups.soot.legs),-.055,-.043,.090,.127);
+  else if(groups.riverLegs) soles=soleAnchors(toes(groups.riverLegs),0,0,.126,.145);
   let gait=0,guardPose=0,regard=0,forestPlanted=false,acornPlanted=false,waveOtter=null,pebblePose=null,acornPose=null;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
@@ -850,6 +864,8 @@ export function creature(key,spec) {
       body.rotation.x+=charge*.25-strike*.36;
       groups.head.rotation.x+=charge*.10+landing*.17;
       if(forgePlant>.002&&terrain)for(const rig of hammers)plantForgeHammer(body,rig,terrain,forgePlant,forgeScratch);
+      forgeFeet.plant(terrain,turn,1-smooth(.055,.29,jump),
+        {phase:phase*.83,gait:gait*(1-charge*.78)*(1-landing*.85)});
     }
     if(groups.moonRegent)poseMoonRegent(body,groups,{stage,still,dt,time,stanceTint,charge,strike,flinch,recover,hurt,age,twist,element});
     if(groups.gardenFeathers)poseGardenGuardian(body,groups,{time,age,stage,gait,phase,flinch,guardPose,recover,hurt,still,gale:galeForm});
@@ -947,8 +963,8 @@ export function creature(key,spec) {
     if(element==="forgeSlam"&&groups.forge)return groups.forge.hammers.map(({tip})=>tip.getWorldPosition(out).toArray());
     return null;
   }
-  return {root,body,cloak:groups.elder?.cloak,contactShadow:shadow,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors,
-    get pierStance(){return reefFeet?.report;},get waveOtter(){return waveOtter;},
+  return {root,body,cloak:groups.elder?.cloak,contactShadow:shadow,soles,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors,
+    get pierStance(){return reefFeet?.report;},get forgeStance(){return forgeFeet?.report;},get waveOtter(){return waveOtter;},
     get pebbleStance(){return pebblePose;},
     get acornStance(){return acornPose;},
     get umbrellaElder(){return groups.elder?{...groups.elder.canopy.report,...groups.elder.cloak.report}:null;}};

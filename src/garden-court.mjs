@@ -116,7 +116,7 @@ function inlaidStone(root,height,center,total) {
     `);
   };
   const mesh=new T.Mesh(geometry,stone);
-  mesh.receiveShadow=true;mesh.userData={geometry:true,material:true};root.add(mesh);
+  mesh.receiveShadow=true;mesh.userData={geometry:true,material:true,groundContact:true};root.add(mesh);
   return {lampCount,tick,gust};
 }
 

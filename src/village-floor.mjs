@@ -59,5 +59,5 @@ export function villageGround(root,height){
   };
   const ground=new T.Mesh(geo,material);
   ground.receiveShadow=true;
-  ground.userData={geometry:true,material:true};root.add(ground);
+  ground.userData={geometry:true,material:true,groundContact:true};root.add(ground);
 }

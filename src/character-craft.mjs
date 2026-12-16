@@ -1,6 +1,7 @@
 import * as T from "three";
 import { PI, TAU, blend, clamp, contact, joint, put, seeded, smooth } from "./visual.mjs";
 import { groundedLegs } from "./grounded-legs.mjs";
+import { soleAnchors } from "./ground-contact.mjs";
 import { directExplorerArms } from "./explorer-arms.mjs";
 import { clothTies, springMotion } from "./explorer-cloth.mjs";
 import { buildElderCanopy } from "./elder-canopy.mjs";
@@ -936,7 +937,8 @@ export function tailoredExplorer() {
   let stride=0,phase=0,regard=0,kneel=0,lookYaw=0,lookPitch=0,pouchSway=0,priorTurn;
   let cue=0,send=0,cover=0,returning=0,impact=0,commit=0,wristLead=0,satchelTravel=0;
   const bagFollow=springMotion(8.4),bagRock=springMotion(10.2),lidFollow=springMotion(12.6);
-  return {root,contactShadow,handAnchor(out){return offering.getWorldPosition(out);},
+  const soles=soleAnchors(legs.map(({ankle})=>ankle),-.230,-.078,.190,.285);
+  return {root,contactShadow,soles,handAnchor(out){return offering.getWorldPosition(out);},
     faceAnchor(out){return head.getWorldPosition(out);},
     bodyAnchor(out){return body.localToWorld(out.set(0,1.13,0));},
     get gesture(){return {cue,send,cover,commit,wristLead,satchelTravel,linenTravel:ties[0].tipTravel};},

@@ -102,7 +102,7 @@ function plankDeck(root){
       `);
   };
   const mesh=new T.Mesh(geometry,lacquer);
-  mesh.receiveShadow=true;mesh.userData={geometry:true,material:true};root.add(mesh);
+  mesh.receiveShadow=true;mesh.userData={geometry:true,material:true,groundContact:true};root.add(mesh);
   let current;
   return {
     wash(track,time,still){
