@@ -487,9 +487,9 @@ function sporeFlight(parent) {
   const warm=new T.Color("#ddcd87"),violet=new T.Color("#ad7ac3"),core=new T.Color("#fff5c4");
   const streams=[ribbon(parent),ribbon(parent),ribbon(parent)];
   parent.add(dust);
-  let stage="";
+  let stage="",folds=0;
   function clear(){
-    dust.count=0;dust.visible=false;stage="";
+    dust.count=0;dust.visible=false;stage="";folds=0;
     for(const strand of streams)strand.mesh.visible=false;
   }
   clear();
@@ -534,8 +534,37 @@ function sporeFlight(parent) {
     if(dust.instanceColor)dust.instanceColor.needsUpdate=true;
     if(written)stage=after>=0?"contact":age>=wind?"flight":"gather";
     if(light)return;
+    if(sockets?.length===2&&age<wind+.073){
+      const pressure=smooth(.065,.154,age)*(1-smooth(wind-.013,wind+.073,age));
+      if(pressure>.032){
+        for(let i=0;i<2;i++){
+          const strand=streams[i];
+          const [sx,sy,sz]=sockets[i],lane=i?1:-1;
+          for(let j=0;j<waveSteps;j++){
+            const t=j/(waveSteps-1),envelope=Math.sin(t*PI);
+            const angle=t*TAU*1.09-age*17.+i*1.89;
+            const swell=.16+.39*t;
+            const across=lane*envelope*.29+Math.cos(angle)*swell;
+            const travel=Math.sin(angle)*swell*.54;
+            const y=sy+Math.sin(angle)*swell*.63-t*.17+.058*envelope;
+            const x=sx+nx*across-nz*travel,z=sz+nz*across+nx*travel;
+            const width=envelope*(.045+.044*t)*pressure;
+            strand.pos.setXYZ(j*2,x-nx*width*.49,y-width,z-nz*width*.49);
+            strand.pos.setXYZ(j*2+1,x+nx*width*.49,y+width,z+nz*width*.49);
+          }
+          strand.pos.needsUpdate=true;strand.mesh.visible=true;
+          strand.uniforms.color.value.copy(i?violet:warm);
+          strand.uniforms.hot.value.copy(core);
+          strand.uniforms.kind.value=1;strand.uniforms.strength.value=pressure*.49;
+          strand.uniforms.drift.value=age*1.40;
+          folds++;
+        }
+        if(age<wind+.040)return;
+      }
+    }
     const head=smooth(wind,contact,age),tail=smooth(wind+.11,contact+.22,age);
     if(head-tail<=.031)return;
+    folds=0;
     const fade=smooth(wind,wind+.14,age)*(1-smooth(contact,contact+.22,age));
     for(const [i,strand] of streams.entries()){
       const source=sockets?.[i%2]??from;
@@ -557,7 +586,7 @@ function sporeFlight(parent) {
       strand.uniforms.drift.value=age;
     }
   }
-  return {clear,draw,get report(){return {stage,particles:dust.count};}};
+  return {clear,draw,get report(){return {stage,particles:dust.count,folds};}};
 }
 
 function waterCharge(parent) {

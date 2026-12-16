@@ -484,7 +484,7 @@ export function creature(key,spec) {
       }
     }
     if(groups.elder) {
-      const {beard,leaves,canopy,face,mouth,lower,hands}=groups.elder;
+      const {beard,leaves,canopy,face,mouth,lower,hands,cloak}=groups.elder;
       const cues=forestStance?.acting;
       const opening=forestStance?.opening;
       const unfold=opening?.lift??0,watch=opening?.eyes??0,plant=opening?.touch??0;
@@ -495,6 +495,8 @@ export function creature(key,spec) {
       const settling=still?0:Math.sin(recover*PI)*counterweight;
       const flare=still?0:inhale*.99+puff*.28+sway;
       const bending=still?0:flinch*1.05-counterweight*.45-puff*.41+settling*.17;
+      cloak.pose(puff*.88+inhale*.31+unfold*.43+sway,
+        flinch*.80+surprise*.31+regain*.35+plant*.21-counterweight*.27);
       canopy.pose(flare+surprise*.21+unfold*.79,bending+regain*.24+plant*.37,still?0:inhale*.91+puff*.39+unfold*.17);
       groups.crown.rotation.x+=.118+inhale*.17-puff*.19+flinch*.13-counterweight*.082;
       groups.crown.rotation.z=-.171+inhale*.14-puff*.070+flinch*.16+sway;
@@ -878,7 +880,8 @@ export function creature(key,spec) {
     return null;
   }
   return {root,body,cloak:groups.elder?.cloak,contactShadow:shadow,update,waterAnchor,attackAnchors,faceAnchor,bodyAnchor,groundAnchors,
-    get pierStance(){return reefFeet?.report;},get waveOtter(){return waveOtter;}};
+    get pierStance(){return reefFeet?.report;},get waveOtter(){return waveOtter;},
+    get umbrellaElder(){return groups.elder?{...groups.elder.canopy.report,...groups.elder.cloak.report}:null;}};
 }
 
 export function vanish(actor) {

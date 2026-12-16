@@ -7,12 +7,15 @@ const colonies=[
   [.88,.57,.16,.36],[.87,-.64,.15,.24],[.73,-1.73,.15,.29],
   [.27,.20,.14,.46],[.77,2.03,.17,.26],[.91,-1.38,.095,.27]
 ];
-const capSegments=240;
-let domeGeometry,gillGeometry,mossGeometry,mossMaterial;
+const capSegments=208,primaryGills=28;
+let domeGeometry,gillGeometry,bladeGeometry,mossGeometry,mossMaterial;
+
+function gillAngle(r,a){
+  return a+.061*Math.sin(a*3-r*3.1)+.023*Math.sin(a*8+r*8.8)+r*.163;
+}
 
 function gillFold(r,a){
-  const angle=a+.064*Math.sin(a*3.0-r*3.1)+.019*Math.sin(a*9.+r*9.4);
-  const phase=angle*28.+5.4*r;
+  const phase=gillAngle(r,a)*primaryGills;
   const main=(.5+.5*Math.cos(phase))**1.04;
   const short=(.5-.5*Math.cos(phase))**3.6;
   return main+.42*short*smooth(.57,.86,r)*(.49+.51*Math.sin(a*5.+r*8.)**2);
@@ -22,10 +25,10 @@ function capProfile(r,a,under){
   const brim=smooth(.27,1,r);
   const spread=1+.065*Math.cos(a*3+.46)+.051*Math.sin(a*5-.73);
   const x=Math.sin(a)*r*1.34*spread,z=-Math.cos(a)*r*1.06*spread;
-  const waves=brim*(.086*Math.sin(a*4+.13)+.056*Math.sin(a*7-.67)+.031*Math.cos(a*10+.52));
+  const waves=brim*(.088*Math.sin(a*4+.13)+.063*Math.sin(a*6-.67)+.032*Math.cos(a*9+.52));
   const root=.176+.203*Math.sin(r*PI*.81)-.039*smooth(.71,1,r)+waves-z*.080;
   const lamella=smooth(.11,.32,r)*(1-smooth(.91,1,r));
-  const wall=under?-gillFold(r,a)*lamella*(.032+r*.017):
+  const wall=under?-gillFold(r,a)*lamella*(.012+r*.008):
     .115+.447*(1-r*r)**.65+brim*(.020*Math.cos(a*8-r*8.)+.014*Math.sin(a*13+r*9.));
   return [x,root+wall,z];
 }
@@ -53,9 +56,9 @@ function closeSeam(normal,rows,sectors){
 function capSection(under){
   const rows=under?36:48,segments=capSegments,columns=segments+1;
   const base=[],uv=[],colors=[],indices=[],bellow=[],bend=[];
-  const plum=new T.Color("#54326e"),purple=new T.Color("#8a539d"),lilac=new T.Color("#c79dd7"),
-    blushed=new T.Color("#dfb6c2"),brimShade=new T.Color("#915a9c"),wheat=new T.Color("#ac7956"),ivory=new T.Color("#ebd0b0"),
-    fern=new T.Color("#47603a"),moss=new T.Color("#9eaa5e"),tone=new T.Color(),sprigs=new T.Color();
+  const plum=new T.Color("#573776"),purple=new T.Color("#884f9a"),lilac=new T.Color("#bc8cce"),
+    blushed=new T.Color("#dcaeac"),brimShade=new T.Color("#8f5498"),wheat=new T.Color("#9b6748"),ivory=new T.Color("#cda684"),
+    fern=new T.Color("#536a38"),moss=new T.Color("#adb060"),tone=new T.Color(),sprigs=new T.Color();
   for(let row=0;row<=rows;row++){
     const t=row/rows,lip=!under&&row>rows-7;
     const rim=lip?smooth(0,1,(row-(rows-7))/7):0;
@@ -73,11 +76,11 @@ function capSection(under){
       if(under){
         const rib=gillFold(r,a);
         const scallop=.5+.5*Math.cos(a*9+r*7.31);
-        tone.copy(wheat).lerp(ivory,.28+rib*.50+(1-r)*.091+scallop*.11);
+        tone.copy(wheat).lerp(ivory,.30+rib*.30+(1-r)*.10+scallop*.11);
       }else{
         const petal=.5+.5*Math.sin(a*12+r*7.1+Math.sin(a*5-r*11.)*.92);
         const grain=.5+.5*Math.cos(a*31+r*16.7+.68*Math.sin(a*9-r*16.));
-        tone.copy(plum).lerp(purple,.50+petal*.42).lerp(lilac,grain*(.15+petal*.29));
+        tone.copy(plum).lerp(purple,.45+petal*.34).lerp(lilac,grain*(.11+petal*.23));
         const pigmented=smooth(.88,1,r)*(.26+grain*.32);
         tone.lerp(blushed,lip?.37+rim*.34+grain*.15:pigmented);
         if(lip)tone.lerp(brimShade,Math.sin(rim*PI)**.76*(.61+.19*grain));
@@ -105,17 +108,67 @@ function capSection(under){
   geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
   geometry.setIndex(indices);geometry.computeVertexNormals();
   closeSeam(geometry.attributes.normal,rows,segments);
+  coverMorph(geometry,base,[bellow,bend],normal=>closeSeam(normal,rows,segments));
+  return geometry;
+}
+
+function coverMorph(geometry,base,poses,seam){
   geometry.morphTargetsRelative=true;
-  geometry.morphAttributes.position=[bellow,bend].map(delta=>new T.Float32BufferAttribute(delta,3));
-  geometry.morphAttributes.normal=[bellow,bend].map((delta)=>{
+  geometry.morphAttributes.position=poses.map(delta=>new T.Float32BufferAttribute(delta,3));
+  geometry.morphAttributes.normal=poses.map(delta=>{
     const deformed=new T.BufferGeometry();
     deformed.setAttribute("position",new T.Float32BufferAttribute(base.map((x,i)=>x+delta[i]),3));
     deformed.setIndex(geometry.index);deformed.computeVertexNormals();
-    closeSeam(deformed.attributes.normal,rows,segments);
+    seam?.(deformed.attributes.normal);
     const target=deformed.attributes.normal.array,rest=geometry.attributes.normal.array;
     for(let i=0;i<target.length;i++)target[i]-=rest[i];
     return deformed.attributes.normal;
   });
+}
+
+function fannedGills(){
+  const positions=[],uv=[],colors=[],indices=[],bellow=[],bend=[];
+  const randomized=seeded(151887),shade=new T.Color();
+  const amber=new T.Color("#9e7455"),almond=new T.Color("#dfba91"),ivory=new T.Color("#ead3af");
+  const rows=23,edges=10,columns=edges+1;
+  for(let blade=0;blade<primaryGills*2;blade++){
+    const short=blade%2===1,sector=(blade*.5+.19)*TAU/primaryGills;
+    const bottom=short?.53+randomized()*.16:.098+randomized()*.065;
+    const top=.938+randomized()*.054,drift=(randomized()-.5)*.058;
+    const size=(short?.40:.83)+randomized()*.21,offset=positions.length/3;
+    for(let row=0;row<=rows;row++){
+      const t=row/rows,r=blend(bottom,top,t);
+      const startShape=smooth(0,.25,t)*(1-smooth(.63,1,t));
+      const root=sector+.066*Math.sin(t*2.9+sector*2.7)-r*.147+t*t*drift;
+      for(let column=0;column<=edges;column++){
+        const braid=column/edges*2-1;
+        const a=root+braid*(short?.050:.080)*(.58+.42*t)*size;
+        const [x,y,z]=capProfile(r,a,true);
+        const wall=(1.001-Math.abs(braid)**1.3)**.55;
+        const lip=.008*Math.sin(t*24+blade*.74)*size;
+        const curl=startShape*wall*(.102+lip)*size*(.85+.15*Math.cos(r*5.));
+        const [open,shake]=capMotion(r,a);
+        positions.push(x,y-curl-.008-.008*startShape,z);
+        uv.push((a+TAU)/TAU,r);
+        shade.copy(amber).lerp(almond,.27+wall*.55+startShape*.13);
+        shade.lerp(ivory,smooth(.55,.98,wall)*(.36+.22*startShape));
+        shade.multiplyScalar(.93+.086*Math.sin(blade*1.66+t*6.5)+lip*4.9);
+        colors.push(shade.r,shade.g,shade.b);
+        bellow.push(open[0],open[1]-curl*.47,open[2]);
+        bend.push(shake[0],shake[1]+curl*.25,shake[2]);
+        if(row<rows&&column<edges){
+          const i=offset+row*columns+column;
+          indices.push(i,i+columns,i+1,i+1,i+columns,i+columns+1);
+        }
+      }
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  coverMorph(geometry,positions,[bellow,bend]);
   return geometry;
 }
 
@@ -198,9 +251,10 @@ function mossTufts(){
   return geometry;
 }
 
-function capLining(glow){
+function capLining(glow,blade=false){
   const lining=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.81,
-    sheen:.44,sheenColor:"#f4ccb0",sheenRoughness:.83,emissive:"#8c5540",emissiveIntensity:.16});
+    sheen:.31,sheenColor:"#f4ccb0",sheenRoughness:.85,emissive:"#9a6841",emissiveIntensity:blade?.14:.11,
+    side:blade?T.DoubleSide:T.FrontSide});
   lining.customProgramCacheKey=()=>"elder-ivory-lamellae";
   lining.onBeforeCompile=shader=>{
     shader.uniforms.elderGlow=glow;
@@ -209,14 +263,14 @@ function capLining(glow){
     shader.fragmentShader="varying vec2 elderGill;uniform float elderGlow;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
       #include <color_fragment>
       float r=elderGill.y,a=elderGill.x*6.283185;
-      float h=a+.064*sin(a*3.-r*3.1)+.019*sin(a*9.+r*9.4);
-      float profile=h*28.+5.4*r;
+      float h=a+.061*sin(a*3.-r*3.1)+.023*sin(a*8.+r*8.8)+r*.163;
+      float profile=h*28.;
       float folds=.5+.5*cos(profile);
       float fibers=.5+.5*cos(h*112.+24.3*r+1.7*sin(a*7.+r*24.));
       float resolved=1.-smoothstep(.35,2.40,fwidth(h)*112.);
       float foot=smoothstep(.09,.31,r);
       float chain=sin(r*90.+a*16.+sin(a*23.)*.77);
-      diffuseColor.rgb*=.88+foot*.11+folds*.082+(fibers-.5)*.077*resolved+chain*.017;
+      diffuseColor.rgb*=.91+foot*.082+folds*.038+(fibers-.5)*.081*resolved+chain*.029;
       float front=max(pow(.5+.5*cos(a-.97),22.),pow(.5+.5*cos(a+1.07),21.));
       float pulse=smoothstep(.29,.73,elderGlow);
       float band=1.-smoothstep(.09,.27,abs(r-mix(.42,.81,pulse)));
@@ -234,15 +288,18 @@ export function buildElderCanopy(hat,outer){
   const glow={value:0},points=[];
   domeGeometry??=capSection(false);
   gillGeometry??=capSection(true);
+  bladeGeometry??=fannedGills();
   mossGeometry??=mossTufts();
   mossMaterial??=dappledMaterial(new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide}));
   const dome=new T.Mesh(domeGeometry,outer),gills=new T.Mesh(gillGeometry,capLining(glow));
+  const blades=new T.Mesh(bladeGeometry,capLining(glow,true));
   const moss=new T.Mesh(mossGeometry,mossMaterial);
   dome.name="Elder cap";gills.name="Elder gills";
   dome.castShadow=moss.castShadow=true;
   dome.receiveShadow=true;
-  gills.userData.material=true;
-  hat.add(dome,gills,moss);
+  gills.userData.material=blades.userData.material=true;
+  blades.name="Elder's fanned lamellae";
+  hat.add(dome,gills,blades,moss);
   return {
     anchor(r,a,under=false){
       const base=capProfile(r,a,under);
@@ -252,7 +309,7 @@ export function buildElderCanopy(hat,outer){
     },
     pose(flare,bend,charge){
       glow.value=charge;
-      for(const surface of [dome,gills,moss]){
+      for(const surface of [dome,gills,blades,moss]){
         surface.morphTargetInfluences[0]=flare;
         surface.morphTargetInfluences[1]=bend;
       }
@@ -260,6 +317,6 @@ export function buildElderCanopy(hat,outer){
         node.position.set(base[0]+open[0]*flare+shake[0]*bend,base[1]+open[1]*flare+shake[1]*bend,
           base[2]+open[2]*flare+shake[2]*bend);
       }
-    }
+    },get report(){return {gills:primaryGills*2,flare:dome.morphTargetInfluences[0],glow:glow.value};}
   };
 }

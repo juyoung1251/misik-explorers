@@ -1189,7 +1189,7 @@ export function createScene(canvas, worldData) {
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,woodlandRunoff:runoff.report,sporeGust:spectacle.sporeGust,
       dewPerformance:actingInDew,dewImpactLitter:dewLitter.report,waveOtter:fightActors[0]?.waveOtter,
-      dewOpening:openingInDew,
+      dewOpening:openingInDew,umbrellaElder:fightActors[1]?.umbrellaElder,
       forgeImpact:spectacle.forgeImpact,pierWave:spectacle.pierWave,pierDeck:environment?.harbor?.deck,leafCuts:spectacle.leafCuts,
       pierStance:fightActors[1]?.pierStance,pierCoast:environment?.harbor?.coast,
       springStep:spectacle.springStep,forestGround:environment?.floor?.report,forestCanopy:environment?.canopy?.report,gorge:environment?.gorge?.report,

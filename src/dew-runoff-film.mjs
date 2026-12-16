@@ -1,7 +1,7 @@
 import * as T from "three";
 import { blend, clamp, smooth } from "./visual.mjs";
 
-const lanes=5,samples=19,steps=15;
+const lanes=5,steps=15;
 const offsets=[-.31,.37,-.82,.74,.07];
 
 export function cloakRunoff(parent){
@@ -54,7 +54,7 @@ export function cloakRunoff(parent){
   parent.add(water);
   const ray=new T.Raycaster(),from=new T.Vector3(),to=new T.Vector3(),direction=new T.Vector3(),hits=[];
   const anchor=new T.Vector3(),local=new T.Vector3(),cross=new T.Vector3(),forward=new T.Vector3(),up=new T.Vector3(0,1,0);
-  const left=new T.Vector3(),right=new T.Vector3(),heading=new T.Vector3();
+  const left=new T.Vector3(),right=new T.Vector3(),heading=new T.Vector3(),tangent=new T.Vector3();
   let cloak=null,paths=[],shown=0;
 
   function clear(){
@@ -65,7 +65,7 @@ export function cloakRunoff(parent){
     clear();
     if(!surface)return;
     const panel=surface.mesh;
-    cloak=panel;
+    cloak=surface;
     panel.updateWorldMatrix(true,false);
     from.set(...source);to.set(...point);
     ray.set(from,direction.subVectors(to,from).normalize());
@@ -76,25 +76,21 @@ export function cloakRunoff(parent){
     panel.worldToLocal(anchor);
     const startingYaw=Math.atan2(anchor.x,-anchor.z);
     const startY=clamp(anchor.y,.66,.99);
-    for(const [i,fan] of offsets.entries()){
-      const path=[];
-      for(let j=0;j<samples;j++){
-        const s=j/(samples-1),y=blend(startY-.022*i,.246-i*.009,s);
-        const angle=startingYaw+fan*(.30+.88*s)+Math.sin(s*6.3+i*.92)*(.021+s*.074);
-        surface.point(angle,y,local);
-        heading.set(Math.sin(angle),0,-Math.cos(angle));
-        path.push({p:local.clone(),out:heading.clone()});
-      }
-      paths.push(path);
-    }
+    paths=offsets.map((fan,i)=>({yaw:startingYaw,fan,top:startY-.022*i,bottom:.246-i*.009,phase:i*.92}));
     return contact;
+  }
+
+  function follow(path,t,out){
+    const angle=path.yaw+path.fan*(.30+.88*t)+Math.sin(t*6.3+path.phase)*(.021+t*.074);
+    cloak.point(angle,blend(path.top,path.bottom,t),out);
+    return angle;
   }
 
   function hem(i,out){
     if(!paths.length||!cloak)return false;
-    const last=paths[i%paths.length].at(-1);
-    out.copy(last.p).addScaledVector(last.out,.025);
-    cloak.localToWorld(out);
+    const angle=follow(paths[i%paths.length],1,out);
+    out.addScaledVector(heading.set(Math.sin(angle),0,-Math.cos(angle)),.025);
+    cloak.mesh.localToWorld(out);
     return true;
   }
 
@@ -109,20 +105,21 @@ export function cloakRunoff(parent){
       const delay=.095+i*.061,speed=.59+i*.033;
       const head=smooth(delay,speed+delay,age),tail=smooth(delay+.25,speed+delay+.51,age);
       if(head-tail<.045)continue;
-      const total=path.length-1,bulk=smooth(delay+.03,delay+.175,age)*(1-smooth(.99,1.79,age));
+      const bulk=smooth(delay+.03,delay+.175,age)*(1-smooth(.99,1.79,age));
       for(let j=0;j<steps;j++){
-        const t=j/(steps-1),p=blend(tail,head,t)*total;
-        const low=Math.min(total-1,Math.floor(p)),mix=p-low;
-        const start=path[low],end=path[low+1];
-        heading.copy(start.out).lerp(end.out,mix).normalize();
-        local.copy(start.p).lerp(end.p,mix).addScaledVector(heading,.019+Math.sin(t*Math.PI)*.009);
-        forward.subVectors(end.p,start.p).normalize();
+        const t=j/(steps-1),p=blend(tail,head,t);
+        const angle=follow(path,p,local);
+        follow(path,Math.max(0,p-.03),forward);
+        follow(path,Math.min(1,p+.03),tangent);
+        forward.subVectors(tangent,forward).normalize();
+        heading.set(Math.sin(angle),0,-Math.cos(angle));
+        local.addScaledVector(heading,.020+Math.sin(t*Math.PI)*.009);
         cross.crossVectors(heading,forward).normalize();
         if(cross.lengthSq()<.02)cross.crossVectors(heading,up);
         const width=(.019+i%2*.005)*(.46+.54*Math.sin(t*Math.PI)**.43)*(1+.22*Math.sin(age*17+t*9+i));
         left.copy(local).addScaledVector(cross,-width);
         right.copy(local).addScaledVector(cross,width);
-        cloak.localToWorld(left);cloak.localToWorld(right);
+        cloak.mesh.localToWorld(left);cloak.mesh.localToWorld(right);
         const n=(i*steps+j)*2;
         position.setXYZ(n,left.x,left.y,left.z);
         position.setXYZ(n+1,right.x,right.y,right.z);
