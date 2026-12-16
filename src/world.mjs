@@ -36,7 +36,7 @@ const guardianScenes={
   forge:{distance:7.76,rise:2.71,aim:1.40,lens:36.5,size:1.75,center:.76,ward:1.97,light:"#ffae68"},
   pier:{distance:7.72,rise:2.75,aim:1.39,lens:36.5,size:1.67,center:.72,ward:1.99,light:"#ace9eb"},
   market:{distance:8.51,rise:2.99,aim:1.77,lens:36.8,size:1.55,center:.81,ward:2.14,light:"#e9a58c"},
-  valley:{distance:8.92,rise:2.92,aim:1.65,lens:37,size:1.56,center:1.06,ward:2.06,light:"#9fd9c6"},
+  valley:{distance:9.09,rise:3.03,aim:1.88,lens:37,size:1.56,center:1.06,ward:2.06,light:"#a8dfd6"},
   garden:{distance:8.48,rise:3.12,aim:1.79,lens:34.5,size:1.59,center:.94,ward:1.93,light:"#eed5a6"},
   ridge:{distance:8.47,rise:3.10,aim:1.94,lens:41,size:1.45,center:1.06,ward:2.03,light:"#ffe2a8"},
   jangyard:{distance:8.09,rise:2.87,aim:1.58,lens:41,size:1.54,center:.89,ward:1.98,light:"#f1b694"}
@@ -644,12 +644,13 @@ export function createScene(canvas, worldData) {
     const animation={time:frame.time,dt:frame.dt,still:frame.still};
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element,age:pose.age,
       firstCut:pose.firstCut,secondCut:pose.secondCut,landing:pose.landing,otterWater:pose.otterWater,emberForm:ember,
-      forgePlant:pose.forgePlant,terrain:forge?fieldHeight:undefined};
+      springForm:pose.springForm,forgePlant:pose.forgePlant,terrain:forge||valley?fieldHeight:undefined};
     const receiving={hurt:pose.hurt,flinch:pose.flinch,counterweight:pose.counterweight,cutRecoil:pose.cutRecoil};
     const otter=frame.friend.key==="current";
     const defaultTurn=forest?(otter?-2.30:-1.88):otter&&theater?-1.60:-1.14;
     const attackTurn=Math.atan2(-xAxis,-zAxis);
-    const facing=ember?ember.crouch*.21+ember.dive*.57+ember.plant*.19:0;
+    const {rear=0,reach=0,plant=0}=pose.springForm??{};
+    const facing=ember?ember.crouch*.21+ember.dive*.57+ember.plant*.19:rear*.22+reach*.39+plant*.27;
     const aimTurn=liquid&&otter?(pose.otterWater?.push??0)*.66:facing;
     const focusTurn=hostile?defaultTurn:blendTurn(defaultTurn,attackTurn,aimTurn);
     const enemyRest=observatory?2.02:forest?2.14:forge?1.99:pier?2.04:market?2.22:valley?2.08:1.95;
@@ -804,7 +805,7 @@ export function createScene(canvas, worldData) {
       const ground=(footA+footB)*.5;
       const {forge,pier,market,valley}=isDuel;
       const wobble=frame.still?0:pose.contact*(forge?.14:.08)*Math.sin(frame.time*59);
-      desired.set(x-(forge?2.44:pier?2.69:market?2.33:valley?1.94:2.06)+wobble,ground+theater.rise+(portrait?.86:0),z+theater.distance+(portrait?2.13:0));
+      desired.set(x-(forge?2.44:pier?2.69:market?2.33:valley?1.61:2.06)+wobble,ground+theater.rise+(portrait?.86:0),z+theater.distance+(portrait?2.13:0));
       focus.set(x+(forge?.10:valley?.16:.22)+wobble,ground+theater.aim,z-(valley?1.08:pier?1.07:.65));
     } else if(frame.battle) {
       const stage=isDuel?.castleStage??0,royal=isDuel?.stance;
@@ -855,6 +856,14 @@ export function createScene(canvas, worldData) {
         desired.z-=track*.70*screenScale;
         focus.x+=bias*(track*.59-crouch*.14)*screenScale;
         focus.y+=dive*.23*screenScale;
+      }
+      if(isDuel.valley&&pose.springForm){
+        const {rear,reach,plant}=pose.springForm;
+        desired.y+=rear*.29*screenScale-plant*.21*screenScale;
+        desired.x+=bias*plant*.17*screenScale;
+        desired.z+=rear*.66*screenScale;
+        focus.y+=(rear*.41-plant*.13)*screenScale;
+        focus.x+=bias*reach*.24*screenScale;
       }
     }
     if(isDuel?.intro!=null&&!frame.still){
@@ -992,7 +1001,7 @@ export function createScene(canvas, worldData) {
       if(duel.attempt||duel.joined||royalAttack)spectacle.clear();
       else spectacle.draw(frame.fx,duel.pose,waterStart??(hostile?B:A),waterEnd??(hostile?A:B),hostile?footB:footA,hostile?footA:footB,camera,
         {still:frame.still,light,wardRadius,contactAnchored:Boolean(waterEnd),sockets,strikeGround,
-          terrain:duel.forge||(duel.pose.emberForm&&(duel.forest||duel.theater))?fieldHeight:undefined});
+          terrain:duel.forge||duel.valley||(duel.pose.emberForm&&(duel.forest||duel.theater))?fieldHeight:undefined});
       camera.updateMatrixWorld();
       const actorDepth=-projected.set(...A).applyMatrix4(camera.matrixWorldInverse).z;
       const rivalDepth=-projected.set(...B).applyMatrix4(camera.matrixWorldInverse).z;

@@ -365,6 +365,11 @@ function createSoundtrack() {
     const when=audio.currentTime+delay/1000+.014;
     if(effect==="sporeGust"&&delay>=240) whoosh(when-.244,true,.185,.19);
     else if(effect==="tideSweep"&&delay>=240) whoosh(when-.231,true,.092,.24);
+    else if(effect==="springStep"&&delay>=350) {
+      tone(126,when-.148,.125,.079,"triangle");
+      tone(175,when-.132,.098,.032,"sine");
+      whoosh(when-.147,true,.099,.162);
+    }
     else if(effect==="water"&&delay>=400) {
       tone(432,when-.355,.12,.019,"sine");
       tone(641,when-.282,.098,.024,"sine");
@@ -388,6 +393,7 @@ function createSoundtrack() {
       tone(722,when+.033,.12,.028,"sine");
     }
     if(effect==="tideSweep") whoosh(when+.052,false,.067,.20);
+    if(effect==="springStep") whoosh(when+.037,false,.062,.164);
     if(effect==="water") whoosh(when+.050,false,.044,.17);
     if(effect==="double"){
       whoosh(when+.198,false,.090,.16);

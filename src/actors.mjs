@@ -5,6 +5,7 @@ import { marketGuardian, poseMarketGuardian, hornGuardian, gardenGuardian } from
 import { forgeGuardian, plantForgeHammer } from "./forge-guardian.mjs";
 import { pierGuardian } from "./pier-guardian.mjs";
 import { moonRegent } from "./moon-regent.mjs";
+import { poseSpringGuardian, springGuardian, springScratch } from "./spring-guardian.mjs";
 
 function detail(root,shape,p,size,color,options) {
   return put(root,shape,...p,...size,color,options);
@@ -355,7 +356,8 @@ export function creature(key,spec) {
   else if(key==="spore") sculptSpore(body,groups);
   else if(key==="gForge") forgeGuardian(body,groups);
   else if(key==="gMarket") marketGuardian(body,groups);
-  else if(["gValley","gRidge"].includes(key)) hornGuardian(body,spec,groups,key==="gRidge");
+  else if(key==="gValley") springGuardian(body,groups);
+  else if(key==="gRidge") hornGuardian(body,spec,groups);
   else if(key==="gGarden") gardenGuardian(body,spec,groups);
   else if(long) pup(body,spec,key,groups);
   else if(heavy) crawler(body,spec,groups);
@@ -370,6 +372,7 @@ export function creature(key,spec) {
   const tailPitch=groups.tail.rotation.x;
   const faceOffset=key.charCodeAt(key.length-1)*.079;
   const moonTint=groups.moonRegent?new T.Color():null;
+  const springPose=groups.riverLegs?springScratch():null;
   const forgeScratch=groups.forge?{
     target:new T.Vector3(),axis:new T.Vector3(),bend:new T.Vector3(),
     upper:new T.Vector3(),lower:new T.Vector3(),world:new T.Vector3(),
@@ -379,7 +382,7 @@ export function creature(key,spec) {
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
-    entranceCrouch=0,entranceBounce=0,entranceLand=0,cutRecoil=0,otterWater=null,emberForm=null,forgePlant=0,terrain}) {
+    entranceCrouch=0,entranceBounce=0,entranceLand=0,cutRecoil=0,otterWater=null,emberForm=null,springForm=null,forgePlant=0,terrain}) {
     const phase=time*(run?14:10)+x*.36;
     gait=blend(gait,motion,Math.min(1,dt*11));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
@@ -409,29 +412,6 @@ export function creature(key,spec) {
     groups.tail.rotation.x=tailPitch+hurt*.36-strike*technique.tail+charge*technique.fold;
     for(let i=0;i<groups.legs.length;i++) {
       groups.legs[i].rotation.x=still?0:Math.sin(phase+i*PI)*gait*.51+(i%2?.33:-.26)*strike-hurt*.12+flinch*(i%2?.12:-.18);
-    }
-    if(groups.riverLegs) {
-      const spring=element==="springStep";
-      for(const {leg,knee,front,side} of groups.riverLegs) {
-        const walking=still?0:Math.max(0,Math.sin(phase+(front?0:PI)+(side<0?0:PI)))*gait;
-        knee.rotation.x=walking*.29;
-        if(!spring)continue;
-        const raised=front?charge*(side<0?.73:1):charge*.19;
-        leg.rotation.x=front?.64*raised+.115*strike-.14*landing:.11-.17*charge+.39*strike;
-        knee.rotation.x+=raised*(front?.78:.40)-landing*(front?.17:.10);
-      }
-      if(spring) {
-        body.rotation.x+=charge*.10-strike*.31;
-        body.scale.y-=landing*.068;
-        body.position.y-=landing*.116;
-        groups.head.rotation.x+=charge*.18-strike*.24+landing*.14;
-      }
-      const {branches,material}=groups.riverAntlers;
-      material.emissiveIntensity=.21+(spring?charge*1.28+landing*.84+strike*.24:0);
-      for(const {twig,side} of branches){
-        twig.rotation.x=(spring?charge*.103-landing*.17:0)+flinch*.11;
-        twig.rotation.z=side*(spring?charge*.08+landing*.12:0);
-      }
     }
     for(let i=0;i<groups.wings.length;i++) {
       const side=i?1:-1,theater=spec.guardian?1:0;
@@ -767,6 +747,7 @@ export function creature(key,spec) {
         knee.rotation.x=step*.71+brace*.23+(front?strike*.08:0);
       }
     }
+    if(springPose)poseSpringGuardian(body,groups,{phase,gait,still,turn,age,spring:springForm,charge,landing,hurt,flinch,guardPose,terrain},springPose);
     if(groups.expression) {
       const {eyes,brows,mouth}=groups.expression;
       const cycle=(time+faceOffset+x*.11)%4.73;

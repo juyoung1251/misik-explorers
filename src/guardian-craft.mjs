@@ -172,86 +172,18 @@ export function marketGuardian(body,groups) {
   swell(head,[0,.079,-.239],[.092,.067,.063],"#e8b285","glaze");
 }
 
-const riverShade=new T.Color("#30475c"),riverIndigo=new T.Color("#576d8a"),
-  riverMoss=new T.Color("#7caaa3"),riverMilk=new T.Color("#d6dfc6");
-
-function riverHideTint(out,a,y,_x,z){
-  const back=smooth(.69,1.24,y),bands=.5+.5*Math.cos(a*11+y*19+z*7);
-  const underside=1-smooth(.66,1.00,y);
-  out.copy(riverShade).lerp(riverIndigo,.49+back*.35+bands*.11)
-    .lerp(riverMoss,back*.24+underside*.09)
-    .lerp(riverMilk,underside*.52*(.61+.39*Math.abs(Math.cos(a))));
-  let freckles=0;
-  for(let i=0;i<7;i++){
-    const row=i%3;
-    const mark=Math.hypot((z-(-.31+i*.156-((row+1)%2)*.079))/.041,
-      (y-(1.087+Math.sin(i*1.69)*.038-row*.040))/.035);
-    freckles=Math.max(freckles,(1-smooth(.43,1.19,mark))*.91);
-  }
-  out.lerp(riverMilk,freckles);
-}
-
-function riverNeckTint(out,a,y){
-  const front=smooth(.48,.97,Math.cos(a)),band=.5+.5*Math.sin(a*8+y*18);
-  const bib=front*(.76+.14*band)*(1-smooth(1.35,1.73,y)*.48);
-  out.copy(riverShade).lerp(riverMoss,.34+smooth(.93,1.37,y)*.31+band*.15).lerp(riverMilk,bib);
-}
-
-function antlerBranch(pivot,points,baseRadius){
-  const curve=new T.CatmullRomCurve3(points.map(point=>new T.Vector3(...point)));
-  const steps=20,sides=9,bones=curve.computeFrenetFrames(steps,false);
-  const positions=[],indices=[],uv=[],colors=[],point=new T.Vector3();
-  const root=new T.Color("#436f70"),middle=new T.Color("#95bdae"),tip=new T.Color("#e0e8c9"),tone=new T.Color();
-  for(let row=0;row<=steps;row++){
-    const t=row/steps,center=curve.getPointAt(t),radius=baseRadius*(.09+.91*(1-t)**.86);
-    for(let i=0;i<=sides;i++){
-      const a=i/sides*TAU,w=radius*(1+.082*Math.sin(a*3+t*12));
-      point.copy(center).addScaledVector(bones.normals[row],Math.cos(a)*w).addScaledVector(bones.binormals[row],Math.sin(a)*w);
-      positions.push(point.x,point.y,point.z);uv.push(i/sides,t);
-      tone.copy(root).lerp(middle,smooth(.06,.54,t)*(.69+.24*Math.cos(a))).lerp(tip,smooth(.49,.98,t)*.88);
-      colors.push(tone.r,tone.g,tone.b);
-      const k=row*(sides+1)+i;
-      if(row<steps&&i<sides)indices.push(k,k+1,k+sides+1,k+1,k+sides+2,k+sides+1);
-    }
-  }
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
-  geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
-  geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
-  geometry.setIndex(indices);geometry.computeVertexNormals();
-  const branch=new T.Mesh(geometry,paint("glaze","#ffffff",true));
-  branch.castShadow=true;branch.userData.geometry=true;pivot.add(branch);
-}
-
-export function hornGuardian(body,spec,groups,ridge=false) {
+export function hornGuardian(body,spec,groups) {
   const {color,pale,detail}=spec;
-  const rootTone=ridge?"#5f4b48":"#4f6578",crest=ridge?"#c68d64":"#82a9ab",horn=ridge?"#c99e76":"#b3d7c9";
-  if(!ridge){
-    groups.riverLegs=[];
-    groups.riverAntlers={branches:[],material:new T.MeshPhysicalMaterial({color:"#b0dfcc",emissive:"#44d2c6",
-      emissiveIntensity:.22,roughness:.28,clearcoat:.71,clearcoatRoughness:.32})};
-  }
-  model(body,ridge?"horn-guardian-body":"spring-deer-dappled-body",[[.56,.103,.29,0,.143],[.65,.30,.582,0,.169],[.83,.398,.769,0,.189],
+  const rootTone="#5f4b48",crest="#c68d64",horn="#c99e76";
+  model(body,"horn-guardian-body",[[.56,.103,.29,0,.143],[.65,.30,.582,0,.169],[.83,.398,.769,0,.189],
     [1.045,.408,.750,0,.189],[1.215,.335,.654,0,.175],[1.307,.25,.50,0,.115],[1.337,.052,.168,0,.052]],
-    [0,0,0],ridge?color:"#ffffff","fur",{around:ridge?49:64,tint:ridge?undefined:riverHideTint,deform:(a,y)=>1+.047*Math.sin(a*5+y*4)});
-  model(body,ridge?"horn-guardian-neck":"spring-deer-bib",[[.83,.18,.217,0,-.044],[.971,.277,.372,0,-.050],[1.182,.286,.328,0,-.171],
+    [0,0,0],color,"fur",{around:49,deform:(a,y)=>1+.047*Math.sin(a*5+y*4)});
+  model(body,"horn-guardian-neck",[[.83,.18,.217,0,-.044],[.971,.277,.372,0,-.050],[1.182,.286,.328,0,-.171],
     [1.399,.227,.255,0,-.223],[1.587,.184,.193,0,-.278],[1.693,.139,.144,0,-.302],[1.725,.10,.11,0,-.309]],
-    [0,0,-.426],ridge?crest:"#ffffff","fur",{around:48,tint:ridge?undefined:riverNeckTint,deform:(a,y)=>1+.074*Math.sin(a*7+y*11)});
+    [0,0,-.426],crest,"fur",{around:48,deform:(a,y)=>1+.074*Math.sin(a*7+y*11)});
   for(const side of [-1,1]) {
     for(const [i,z] of [-.419,.601].entries()) {
       const leg=joint(body,side*.249,.830,z);groups.legs.push(leg);
-      if(!ridge) {
-        model(leg,"river-deer-upper-leg",[[-.431,.087,.094,0,.058],[-.392,.116,.113,0,.049],[-.268,.137,.132,0,.040],
-          [-.078,.162,.153,0,.028],[.104,.137,.133,0,.028]],[0,0,0],i===0?crest:color,"fur",{around:32});
-        const knee=joint(leg,0,-.408,.056);
-        model(knee,"river-deer-cannon",[[-.355,.075,.089,0,-.099],[-.297,.071,.079,0,-.063],[-.218,.064,.069,0,-.014],
-          [-.112,.072,.077,0,.022],[.038,.093,.087,0,.008]],[0,0,0],i===0?"#a4b7bc":"#6f8a9e","fur",{around:27});
-        model(knee,"river-deer-hoof",[[-.431,.055,.071,0,-.093],[-.415,.104,.152,0,-.122],
-          [-.358,.109,.121,0,-.115],[-.302,.077,.076,0,-.054]],[0,0,0],rootTone,"stone",{around:27});
-        stitch(knee,[[0,-.405,-.252],[0,-.365,-.240],[0,-.335,-.197]],.009,crest,"stone");
-        groups.riverLegs.push({leg,knee,toe:joint(knee,0,-.419,-.122),front:i===0,side});
-        continue;
-      }
       model(leg,"horn-guardian-leg",[[-.748,.062,.089,0,-.049],[-.672,.076,.065,0,-.009],[-.570,.067,.070,0,.052],
         [-.417,.10,.098,0,.036],[-.253,.142,.133,0,.053],[-.092,.153,.157,0,.056],[.104,.133,.139,0,.039]],
         [0,0,0],i===0?crest:color,"fur",{around:32});
@@ -265,13 +197,12 @@ export function hornGuardian(body,spec,groups,ridge=false) {
       model(lock,"horn-guardian-neck-lock",[[-.38,.005,.008,.044],[-.293,.043,.043,.022],[-.182,.087,.053],[-.047,.105,.062],[.069,.062,.041]],
         [0,0,0],i%2?pale:crest,"fur",{around:23});
     }
-    if(ridge)for(let i=0;i<6;i++) {
+    for(let i=0;i<6;i++) {
       const z=-.085+i*.126;
       swell(body,[side*(.390-(i%3)*.007),1.034+Math.sin(i*.72)*.078,z],[.023,.077+(i%3)*.017,.090],pale,"fur");
     }
   }
   const head=groups.head;head.position.set(0,1.673,-.750);
-  if(!ridge)groups.waterContact=joint(head,0,-.144,-.284);
   const expression=groups.expression={eyes:[],brows:[]};
   model(head,"horn-guardian-tapered-face",[[-.271,.100,.198,0,-.09],[-.215,.185,.279,0,-.106],[-.107,.229,.283,0,-.114],
     [.032,.235,.242,0,-.018],[.168,.211,.180,0,.049],[.227,.134,.11,0,.052],[.244,.037,.032,0,.046]],
@@ -279,7 +210,7 @@ export function hornGuardian(body,spec,groups,ridge=false) {
   swell(head,[0,-.167,-.365],[.230,.153,.109],pale,"fur");
   swell(head,[0,-.111,-.408],[.147,.082,.069],rootTone,"eye");
   for(const side of [-1,1]) {
-    expression.eyes.push(eye(head,side*.186,.006,-.153,.341,ridge?"#ac7135":"#588b7c",{turn:-side*.69}));
+    expression.eyes.push(eye(head,side*.186,.006,-.153,.341,"#ac7135",{turn:-side*.69}));
     expression.brows.push(stitch(head,[[side*.133,.054,-.193],[side*.186,.069,-.173],[side*.217,.069,-.139]],.012,rootTone,"fur"));
     const ear=joint(head,side*.211,.114,.086);ear.rotation.z=-side*.82;groups.ears.push(ear);
     model(ear,"horn-guardian-ear",[[0,.047,.045],[.082,.107,.068],[.192,.102,.059],[.304,.048,.034],[.346,.007,.009]],
@@ -292,15 +223,12 @@ export function hornGuardian(body,spec,groups,ridge=false) {
       [[[side*.275,.438,.107],[side*.366,.482,.007],[side*.453,.575,-.075]],.056],
       [[[side*.352,.563,.128],[side*.484,.617,.161],[side*.566,.682,.148]],.049]
     ];
-    if(!ridge)groups.riverAntlers.branches.push({twig,side});
     for(const [points,radius] of branches) {
-      if(ridge)stitch(twig,points,radius*.77,horn,"stone");
-      else antlerBranch(twig,points,radius);
+      stitch(twig,points,radius*.77,horn,"stone");
     }
     for(const [x,y,z,size] of [[.453,.575,-.075,.10],[.161,.61,.035,.074],[.438,.734,.075,.09],[.566,.680,.148,.106]]){
-      const gem=put(twig,"jewel",side*x,y,z,size,size*1.55,size,ridge?paint("glaze",detail):groups.riverAntlers.material);
+      const gem=put(twig,"jewel",side*x,y,z,size,size*1.55,size,paint("glaze",detail));
       gem.rotation.z=-side*.21;
-      if(!ridge&&side===-1&&x===.453)gem.userData.material=true;
     }
   }
   const tail=groups.tail;tail.position.set(0,1.05,.86);

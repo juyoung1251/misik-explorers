@@ -304,6 +304,69 @@ function riverBank(root,heightAt,random) {
   instances(root,cliffShape(),wetStone(),stones,false);
 }
 
+function plungeTerrace(root,heightAt,time,splash) {
+  const random=seeded(93161),positions=[],uv=[],colors=[],indices=[];
+  const slate=new T.Color(),palette=["#6c8178","#879883","#7a9190","#647b73","#768775"];
+  for(let row=0;row<12;row++)for(let col=0;col<19;col++){
+    const x=-5.47+(col-9+(row%2)*.44)*.61+(random()-.5)*.22;
+    const z=-14.28+(row-5)*.64+(random()-.5)*.21;
+    const rim=Math.hypot((x+5.22)*.27,(z+14.00)*.31);
+    if(rim>.89+random()*.25||random()<.11+(1-smooth(.24,.74,rim))*.38)continue;
+    const low=-.021+random()*.014,high=.020+random()*.030;
+    const width=.27+random()*.041,depth=.28+random()*.035;
+    const outline=[[-.91,-.65],[-.80,.71],[-.48,.94],[.66,.81],[.99,.42],[.78,-.68],[.43,-.93],[-.58,-.91]]
+      .map(([x,z])=>[x*width+(random()-.49)*.066,z*depth+(random()-.48)*.067]);
+    const offset=positions.length/3;
+    slate.set(palette[(row+col+Math.floor(random()*5))%palette.length]).multiplyScalar(.85+random()*.36);
+    for(const [wrap,bump] of [[1,low],[.86,high]])for(const [dx,dz] of outline){
+      const px=x+dx*wrap,pz=z+dz*wrap;
+      positions.push(px,heightAt(px,pz)+bump,pz);uv.push(px,pz);
+      colors.push(slate.r,slate.g,slate.b);
+    }
+    positions.push(x,heightAt(x,z)+high+.003,z);uv.push(x,z);colors.push(slate.r,slate.g,slate.b);
+    for(let i=0;i<8;i++){
+      const a=offset+i,b=offset+(i+1)%8;
+      indices.push(a,a+8,b,a+8,b+8,b,offset+16,a+8,b+8);
+    }
+  }
+  const slab=new T.BufferGeometry();
+  slab.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  slab.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  slab.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  slab.setIndex(indices);slab.computeVertexNormals();
+  const {stone,moss}=forestTextures(),material=new T.MeshStandardMaterial({vertexColors:true,roughness:.89,side:T.DoubleSide});
+  material.customProgramCacheKey=()=>"spring-terrace";
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.waterfallTime=time;
+    shader.uniforms.splash=splash;
+    shader.uniforms.grit={value:stone};shader.uniforms.growth={value:moss};
+    shader.vertexShader="varying vec2 shore;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nshore=uv;");
+    shader.fragmentShader=`varying vec2 shore;uniform sampler2D grit,growth;
+      uniform float waterfallTime;uniform vec4 splash;
+    `+shader.fragmentShader.replace("#include <color_fragment>",`
+      #include <color_fragment>
+      vec2 p=shore;
+      vec3 ground=texture2D(grit,p*.91).rgb,undergrowth=texture2D(growth,p*.72).rgb;
+      vec2 behind=(p-vec2(-4.14,-19.43))*vec2(.35,.29);
+      float mist=exp(-dot(behind,behind)*1.24);
+      float age=waterfallTime-splash.z;
+      float water=1.-smoothstep(.51,2.27,age);
+      float reach=smoothstep(0.,.68,age)*3.22+.22;
+      float wet=water*splash.w*smoothstep(.0,.09,age)*(1.-smoothstep(reach*.44,reach,length(p-splash.xy)));
+      float edge=sin(p.x*6.25+sin(p.y*8.2)*1.21)*cos(p.y*7.3-p.x*2.19);
+      float seams=pow(max(0.,cos(p.x*54.+p.y*61.+sin(p.y*8.)*.91)),14.);
+      vec3 stoneColor=mix(ground*vec3(.65,.88,.91),undergrowth*vec3(.78,1.01,.74),smoothstep(.22,.82,edge)*.83);
+      diffuseColor.rgb=mix(diffuseColor.rgb,stoneColor,.68)*(1.-seams*.13);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.63,.76,.77),mist*.46+wet*.49);
+    `).replace("#include <roughnessmap_fragment>",`
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(.91,.31,mist*.71+wet*.25);
+    `);
+  };
+  const mesh=new T.Mesh(slab,material);
+  mesh.receiveShadow=true;mesh.userData={geometry:true,material:true};root.add(mesh);
+}
+
 function gorgeFerns(root,heightAt,rand){
   const points=[],indices=[];
   for(const side of [-1,1])for(let i=0;i<10;i++){
@@ -358,11 +421,12 @@ function riverMist(root,origins,time,rand) {
 }
 
 export function buildRiverGorge(root,heightAt) {
-  const rand=seeded(175102),time={value:0};
+  const rand=seeded(175102),time={value:0},splash={value:new T.Vector4(0,0,-8,0)};
   boulders(root,heightAt,rand);
   conifers(root,heightAt,rand);
   riverBank(root,heightAt,rand);
   gorgeFerns(root,heightAt,rand);
+  plungeTerrace(root,heightAt,time,splash);
   const sources=[[6.38,-14.33,5.40,1.23],[-4.24,-21.90,4.91,1.12]];
   const bases=[];
   for(const [x,z,tall,width] of sources){
@@ -402,6 +466,7 @@ export function buildRiverGorge(root,heightAt) {
       if(quality==="light"||scale<=.79)for(const pool of pools)pool.material.uniforms.reflecting.value=0;
     },
     contact(point,clock){
+      splash.value.set(point[0],point[2],clock,1);
       const pool=Math.abs(point[0]-left.position.x)<Math.abs(point[0]-right.position.x)?left:right;
       const dx=point[0]-pool.position.x,dz=point[2]-pool.position.z;
       const shore=Math.min(1,.83/Math.max(.01,Math.hypot(dx/3.12,dz/2.16)));
