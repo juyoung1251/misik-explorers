@@ -16,7 +16,7 @@ import { woodlandRunoff } from "./dew-impact.mjs";
 import { dewImpactLitter } from "./dew-impact-litter.mjs";
 import { entranceStyle, wildEntrance } from "./wild-entrance.mjs";
 import { wildCamera } from "./wild-camera.mjs";
-import { compactDuelCamera } from "./duel-camera.mjs";
+import { duelCamera } from "./duel-camera.mjs";
 import { groundContactMap } from "./ground-contact.mjs";
 import { forgeScuff } from "./forge-scuff.mjs";
 import { forgeVapor } from "./forge-vapor.mjs";
@@ -197,7 +197,7 @@ export function createScene(canvas, worldData) {
   const furnaceVapor=forgeVapor(ambientParticles);
   const contacts=groundContactMap();
   const framingGuard=wildCamera(accessibleView);
-  const compactFraming=compactDuelCamera();
+  const duelFraming=duelCamera();
   const compactLayout=matchMedia("(max-width: 760px), (max-height: 540px) and (orientation: landscape)");
   const moments=encounterVisuals(ambientParticles);
   const moonCourt=moonArena(scene,glass.material.uniforms.map);
@@ -941,10 +941,11 @@ export function createScene(canvas, worldData) {
     const mode=frame.battle?"battle":frame.story?frame.story:frame.intro?"intro":"field";
     const changed=mode!==currentMode;
     currentMode=mode;
-    const desiredFov=isDuel?.forest?(portrait?54:36.2):isDuel?.observatory?(portrait?53:40):
+    const scenic=Boolean(isDuel?.forest&&!compact);
+    const desiredFov=isDuel?.forest?(portrait?52:34.8):isDuel?.observatory?(portrait?53:40):
       isDuel?.theater?(portrait?53:isDuel.theater.lens):roaming?(portrait?56:forestWild?36:37.8):portrait?58:mode==="battle"?43:mode==="field"?55:49;
-    if(!compact){
-      compactFraming.clear(camera);
+    if(!compact&&!scenic){
+      duelFraming.clear(camera);
       if(Math.abs(camera.fov-desiredFov)>.10) {
         camera.fov=blend(camera.fov,desiredFov,Math.min(1,frame.dt*5));
         camera.updateProjectionMatrix();
@@ -962,11 +963,12 @@ export function createScene(canvas, worldData) {
       const low=Math.abs(preparation)*.23+Math.abs(impact)*.16;
       const wide=isDuel.opening?.camera??0;
       const groundView=isDuel.pebble?(portrait?.14:.26):isDuel.acorn?(portrait?.07:.13):0;
-      desired.set((wideShot?-1.81:-2.76)+wobble+(preparation*.48+impact*.57-wide*.98)*lens,
-        (wideShot?4.07:2.48)+(wide*.55-low)*lens-groundView,
-        DEW_ENCOUNTER_Z+(wideShot?9.94:7.67)-Math.abs(preparation)*.56*lens+(impact*.16+wide*.91)*lens);
-      focus.set((wideShot?.02:.115)+wobble+(-preparation*.63+impact*.86+wide*.43)*lens,
-        (wideShot?1.55:1.44)+(-preparation*.24+impact*.145+wide*.28)*lens-groundView*.79,DEW_ENCOUNTER_Z-.79);
+      const staged=!compact&&!wideShot;
+      desired.set((wideShot?-1.81:staged?-2.55:-2.76)+wobble+(preparation*.48+impact*.57-wide*.98)*lens,
+        (wideShot?4.29:staged?2.79:2.48)+(wide*.55-low)*lens-groundView,
+        DEW_ENCOUNTER_Z+(wideShot?9.94:staged?7.55:7.67)-Math.abs(preparation)*.56*lens+(impact*.16+wide*.91)*lens);
+      focus.set((wideShot?.02:staged?-.02:.115)+wobble+(-preparation*.63+impact*.86+wide*.43)*lens,
+        (wideShot?1.46:staged?1.23:1.44)+(-preparation*.24+impact*.145+wide*.28)*lens-groundView*.79,DEW_ENCOUNTER_Z-.79);
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;
@@ -1102,10 +1104,14 @@ export function createScene(canvas, worldData) {
     camera.lookAt(look);
     if(compact){
       const close=isDuel.reveal>.61;
-      compactFraming.compose(camera,look,close?[hero,fightActors[0]]:[hero,...fightActors],size[0],size[1],frame.dt,frame.still);
+      duelFraming.compose(camera,look,close?[hero,fightActors[0]]:[hero,...fightActors],size[0],size[1],frame.dt,frame.still);
     }else{
       if(isDuel?.pose.bank&&!portrait&&!frame.still)camera.rotateZ(isDuel.pose.bank*(isDuel.hostile?1:-1)*.047);
       if(isDuel?.arrival&&!portrait)camera.rotateZ(isDuel.arrival.bank*.029);
+      if(scenic){
+        const close=Math.max(isDuel.reveal,isDuel.joinView)>.68;
+        duelFraming.scenic(camera,close?[hero,fightActors[0]]:[hero,...fightActors],size[0],size[1],desiredFov,frame.dt,frame.still,!close);
+      }
     }
     sky.position.copy(view);
   }
@@ -1224,9 +1230,9 @@ export function createScene(canvas, worldData) {
         lens.heat={x:(projected.x+1)*.50,y:(projected.y+1)*.50,depth:Math.max(depth,actorDepth,rivalDepth)+.33,weight:heat.weight};
       }
       if(frame.fx?.amount&&impactAnchor&&duel.pose.live) {
-        const mark=hostile?A:B;
-        projected.set(mark[0],mark[1]+.91,mark[2]).project(camera);
-        impactAnchor(clamp((projected.x+1)*.50,.13,.87),clamp((1-projected.y)*.50,.22,.76)*size[1]);
+        const victim=fightActors[hostile?0:1];
+        const [x,y]=duelFraming.damage(camera,victim,[hero,...fightActors],size[0],size[1],hostile?-1:1,compactLayout.matches);
+        impactAnchor(x,y);
       }
     }
     const {x,z}=duel?.origin??frame.player;
@@ -1264,7 +1270,8 @@ export function createScene(canvas, worldData) {
     get hasRoseGlass(){return glass.ready;},
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,mossBlades:environment?.mossBlades??0,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
-      wildFraming:framingGuard.report,compactFraming:compactFraming.report,forgeScuff:forgeTrail.report,forgeDistrict:environment?.forgeDistrict?.report,forgeCourtFlare:environment?.forgeCourt?.flare,
+      wildFraming:framingGuard.report,compactFraming:duelFraming.report,forestFraming:duelFraming.scenicReport,
+      forgeScuff:forgeTrail.report,forgeDistrict:environment?.forgeDistrict?.report,forgeCourtFlare:environment?.forgeCourt?.flare,
       forgeCourt:environment?.forgeCourt?.report,groundContact:contacts.report,forgeStance:fightActors[1]?.forgeStance,
       forgeTemper:fightActors[1]?.forgeTemper,forgeVapor:furnaceVapor.report,
       village:field.id==="village"?environment?.report:null,villageCare:villageRest?.report,

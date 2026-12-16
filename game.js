@@ -32,7 +32,7 @@ function makeRenderer(modern) {
         castleHeight: castleElevation,glassData: CASTLE_GLASS_DATA,materialForStance: castleStance,expeditionStance,lamps: CASTLE_LAMPS,
         impactAnchor(x,y) {
           if(impactRoot.hidden) return;
-          impactRoot.style.setProperty("--damage-x", x*100+"%");
+          impactRoot.style.setProperty("--damage-x", x+"px");
           impactRoot.style.setProperty("--damage-y", y+"px");
         }
       });
@@ -163,9 +163,9 @@ function showImpactNumber(amount,seconds) {
   impactRoot.hidden = false;
   impactAnimation = impactRoot.animate([
     { opacity: 0, transform: "translate(-50%, 12px) scale(.68)", offset: 0 },
-    { opacity: 1, transform: "translate(-50%, -5px) scale(1.16)", offset: .12 },
-    { opacity: 1, transform: "translate(-50%, -22px)", offset: .60 },
-    { opacity: 0, transform: "translate(-50%, -46px)", offset: 1 }
+    { opacity: 1, transform: "translate(-50%, -5px) scale(1.09)", offset: .12 },
+    { opacity: 1, transform: "translate(-50%, -18px)", offset: .60 },
+    { opacity: 0, transform: "translate(-50%, -31px)", offset: 1 }
   ], { duration: seconds*1000, fill: "both" });
   impactAnimation.onfinish = () => { impactRoot.hidden = true; };
 }

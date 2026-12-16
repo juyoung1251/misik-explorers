@@ -384,7 +384,7 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
 .trials .trial-lights i{width:10px;height:10px;border:1px solid #a48f73;box-shadow:none;background:#344247}
 .trials .trial-lights i.lit{background:var(--jewel);box-shadow:0 0 8px var(--jewel);border-color:#ebddc4}
 .trials .trial-lights i.current{border-color:var(--stance);background:color-mix(in srgb,var(--stance),#304143 42%)}
-.duel-impact{position:absolute;z-index:4;top:39%;left:62%;pointer-events:none;font:bold clamp(1.8rem,4.8vw,4.3rem)/1 var(--mono);letter-spacing:-.09em;color:#fff4de;text-shadow:2px 3px #211f2c,0 0 18px var(--impact)}
+.duel-impact{position:absolute;z-index:4;top:39%;left:62%;pointer-events:none;font:bold clamp(1.35rem,3.15vw,3rem)/1 var(--mono);letter-spacing:-.075em;color:#fff4de;text-shadow:1px 2px #211f2c,0 0 12px var(--impact);-webkit-text-stroke:.6px #3b2c23;paint-order:stroke fill}
 .duel-impact[data-target="friend"]{left:37%;top:45%}
 @media(max-width:650px){
  .castle-duel .trials{min-height:26px;margin-bottom:5px}
@@ -629,6 +629,12 @@ button.choice:hover,button.region:hover,button.crew-card:hover{border-color:#ffd
   .fieldbook .duel-question:has(.question-card){grid-template-columns:minmax(250px,.86fr) minmax(0,1.14fr);align-items:center;gap:14px}
   .fieldbook .duel-question > .prompt-cards{grid-template-columns:1fr}
   .fieldbook .duel-question:has(.question-card) .answer{font-size:clamp(.82rem,1.3vw,1.02rem)}
+}
+@media(min-width:1030px) and (min-height:720px){
+  #game[data-mode=battle][data-field=forest]:not(:has(.battle-dock[data-material])){--arena-height:clamp(350px,60dvh,740px)}
+  #game[data-mode=battle][data-field=forest] .vignette{background:linear-gradient(180deg,#151d3033,transparent 24% 86%,#0b191963)}
+  #game[data-mode=battle][data-field=forest] .battle-deck:has(.review-answers){padding-block:8px}
+  #game[data-mode=battle][data-field=forest] .battle-deck:has(.review-answers) h2{margin-block:6px 7px}
 }
 @media(min-width:800px) and (min-height:500px){
   .fieldbook-binding{
