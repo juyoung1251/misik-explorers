@@ -1502,7 +1502,7 @@ function elderPlume(root,rank){
 
 export function sculptElder(body,groups) {
   const warm="#d2b18d",bark="#65503b",plum="#785581";
-  const beard=[],face=[],hands=[];
+  const beard=[],face=[],hands=[],toeRoots=[];
   const coat=[[.183,.628,.357,0,.094],[.229,.752,.478,0,.073],[.406,.727,.493,0,.059],[.578,.676,.467,0,.018],
     [.762,.602,.422,0,-.021],[.925,.506,.363,0,-.046],[1.093,.436,.279],[1.196,.322,.247],[1.232,.252,.179]];
   const pleat=(a,y)=>1+(.032+.056*smooth(.53,.18,y))*Math.sin(a*8+y*2.3)+.018*Math.cos(a*12-y*9);
@@ -1515,11 +1515,17 @@ export function sculptElder(body,groups) {
   for(const side of [-1,1]) {
     const foot=joint(body,side*.41,.256,.055);
     groups.legs.push(foot);
+    model(foot,"Elder layered ankle roots",[[-.110,.095,.108,0,-.014],[-.046,.166,.132,0,.017],
+      [.035,.140,.127,0,.029],[.137,.118,.106,0,.042],[.261,.087,.088,0,.062],[.295,.047,.055,0,.069]],
+      [0,0,0],"#786049","elder-root",{around:36,deform:(a,y)=>1+.11*Math.sin(a*5.0+y*15.1)});
     model(foot,"Elder knotted foot",[[-.242,.025,.044],[-.224,.149,.23,0,-.114],[-.143,.184,.213,0,-.090],[-.068,.173,.199,0,-.035],[.051,.138,.150],[.09,.112,.102]],
       [0,0,0],bark,"elder-root",{deform:(a,y)=>1+.086*Math.sin(a*6+y*11)});
+    const roots=[];
+    toeRoots.push(roots);
     for(let i=0;i<3;i++) {
       const toe=joint(foot,(i-1)*.108,-.124,-.206);
       toe.rotation.y=(i-1)*.22;
+      roots.push(toe);
       model(toe,"elder-root-toe",[[-.107,.023,.045,0,-.031],[-.098,.077,.098,0,-.051],[-.061,.079,.135,0,-.028],
         [-.012,.078,.110,0,.018],[.055,.056,.056,0,.039],[.081,.034,.044,0,.056]],
         [0,0,0],i%2?"#8e7352":"#755c42","elder-root",{around:30,deform:(a,y)=>1+.09*Math.sin(a*4+y*19)});
@@ -1652,7 +1658,7 @@ export function sculptElder(body,groups) {
   }
   const pores=[-1.07,.97].map(a=>canopy.anchor(.81,a,true));
   groups.crown=hat;
-  groups.elder={beard,leaves,pores,canopy,face,mouth,lower,hands,cloak,sight:directElderGaze()};
+  groups.elder={beard,leaves,pores,canopy,face,mouth,lower,hands,cloak,toeRoots,sight:directElderGaze()};
 }
 
 const shellGround=new T.Color("#544d4f"),shellSlate=new T.Color("#8b9b90"),shellClay=new T.Color("#d0af88");
