@@ -562,15 +562,6 @@ function patches(root,field,{stone,moss},leaves,duelCover) {
   }
   const {x:cx,z:cz,rx,rz}=field.pond;
   const stoneRows=[];
-  for(let i=0;i<24;i++) {
-    const a=i/24*TAU+rand()*.08;
-    const notch=i%5===1?-.074:i%7===3?.062:0;
-    const x=cx+Math.cos(a)*rx*(.99+rand()*.09+notch),z=cz+Math.sin(a)*rz*(.97+rand()*.11+notch);
-    const s=.29+rand()*.37;
-    const narrow=i%4===2;
-    stoneRows.push([x,forestHeight(field,x,z)+s*.15,z,s*(narrow?1.16:1.55),s*(i%6===0?.98:.66),s*(narrow?1.19:1.46),
-      rand()*TAU,.09,.17,i%4?"#727d6d":"#908f7b"]);
-  }
   for(const [x,z,w,h,d] of [[-5.76,-9.70,1.38,1.26,1.64],[-4.64,-10.45,.8,.62,.63],[-6.83,-15.30,1.6,1.20,1.70],
     [-3.65,-18.9,1.71,2.09,1.55],[-4.82,-18.58,1.35,1.39,1.47],[-6.11,-19.61,1.78,1.48,1.68],
     [4.36,-8.7,.90,.6,.685],[7.15,-14.56,1.5,1.30,1.29],[6.36,-14.85,1.06,.67,.96],
@@ -767,7 +758,7 @@ export function buildDewForest(root,field) {
       `);
   };
   instances(root,leafGeometry(),dappledMaterial(foliage),leaves);
-  const pond=dewPond(root,field.pond,(x,z)=>forestHeight(field,x,z));
+  const pond=dewPond(root,field.pond,(x,z)=>forestHeight(field,x,z),textures);
   return {
     waterClocks:[pond.time],obstacles,duelObstacles:[...obstacles,...duelCover],landmarks:[],pond,floor,canopy,
     get hasWoodlandAtlas(){return textures.ready;},get mossBlades(){return carpet.count;},

@@ -10,7 +10,7 @@ import { encounterVisuals } from "./encounter-visuals.mjs";
 import { moonArena } from "./moon-arena.mjs";
 import { sceneFinish } from "./scene-finish.mjs";
 import { dewLightFrame } from "./dew-light.mjs";
-import { dewCameraBeat, dewPerformance } from "./dew-duel-motion.mjs";
+import { dewCameraBeat, dewChallenge, dewPerformance } from "./dew-duel-motion.mjs";
 import { woodlandRunoff } from "./dew-impact.mjs";
 import { dewImpactLitter } from "./dew-impact-litter.mjs";
 import { entranceStyle, wildEntrance } from "./wild-entrance.mjs";
@@ -163,6 +163,7 @@ export function createScene(canvas, worldData) {
   let arrivalAt=0,arrivalRoots=null,duelOrigin=null;
   let closingPhase="",closingAt=0;
   let dewQuestion=null,dewQuestionAt=0,actingInDew=null;
+  let dewChallengeAt=null,openingInDew=null;
   let pondImpact;
   let view,look,door=0,currentMode="",size=[0,0,0],drawIndex=0,paintedEncounter="";
   let quality="auto",scaleFactor=1,avgInterval=.0165,overBudget=0,stableTime=0,shadowMode="";
@@ -605,6 +606,8 @@ export function createScene(canvas, worldData) {
     dewLitter.clear();
     dewQuestion=null;
     actingInDew=null;
+    dewChallengeAt=null;
+    openingInDew=null;
     forgeTrail.clear();
     moments.clear();
     moonCourt.clear();
@@ -619,6 +622,7 @@ export function createScene(canvas, worldData) {
       const opening=!frame.still&&!f.guardian&&f.phase==="choose"&&!f.turns&&!f.used?.length;
       const wild=f.guardian?null:frame.wild.find(actor=>actor.id===f.spawn);
       duelOrigin=!f.guardian&&field.id!=="castle"?wildDuelSite(f.origin,wild,frame):f.origin;
+      if(field.id==="forest"&&f.guardian&&f.phase==="choose"&&!f.turns&&!f.used?.length&&!frame.still)dewChallengeAt=frame.time;
       if(opening&&wild) {
         const {x,z}=duelOrigin;
         arrivalAt=frame.time;
@@ -647,6 +651,9 @@ export function createScene(canvas, worldData) {
     const pose=combatPose(frame.fx,frame.time,frame.still);
     const effect=frame.fx?.effect;
     const hostile=frame.fx?.side==="enemy";
+    if(frame.still||pose.live||f.turns)dewChallengeAt=null;
+    openingInDew=dewChallengeAt===null?null:dewChallenge(frame.time-dewChallengeAt);
+    if(!openingInDew)dewChallengeAt=null;
     if((forest&&f.phase==="question" ? f.question : null)!==dewQuestion){
       dewQuestion=forest&&f.phase==="question"?f.question:null;
       dewQuestionAt=frame.time;
@@ -685,8 +692,9 @@ export function createScene(canvas, worldData) {
     const liquid=!frame.still&&pose.element==="water";
     const ember=pose.emberForm;
     const step=pose.forward,recoil=pose.hurt*(liquid?.48:ember?.48:.35)-pose.counterweight*.068;
-    const deltaA=hostile?-recoil:step-trust*.12;
-    const deltaB=(hostile?-step:recoil)-trust*(length-.99)*.66+flinchAway*.38;
+    const spread=openingInDew?.distance??0;
+    const deltaA=(hostile?-recoil:step-trust*.12)-spread*.66;
+    const deltaB=(hostile?-step:recoil)-trust*(length-.99)*.66+flinchAway*.38+spread*.10;
     const cutStagger=pose.cutRecoil*.24;
     const sideA=hostile?-cutStagger:pose.lateral,sideB=hostile?-pose.lateral:cutStagger;
     const movedA=blend(arrivalRoots?.friend.x??ax,ax+xAxis*deltaA+zAxis*sideA,settle);
@@ -724,7 +732,7 @@ export function createScene(canvas, worldData) {
     const closeTurn=victory?reveal:joined?joinView*.94:0;
     const duelReady=forest&&!ending?(f.phase==="question"?.94:.72)*(1-pose.strike*.79):0;
     const fightDirection=Math.atan2(movedA-movedB,arcA-arcB);
-    const braceAt=(x,z,turn,acting)=>forest?{quiet:duelReady,direction:turn,feetFrom:[x,z],ground:fieldHeight,acting}:null;
+    const braceAt=(x,z,turn,acting)=>forest?{quiet:duelReady,direction:turn,feetFrom:[x,z],ground:fieldHeight,acting,opening:openingInDew}:null;
     const groundedCast=forest&&otter&&liquid?.29:1;
     const groundedGust=forest&&pose.element==="sporeGust"?.21:1;
     const riseA=(hostile?0:pose.lift*groundedCast)+arrivalHop*.09;
@@ -733,7 +741,8 @@ export function createScene(canvas, worldData) {
       ...animation,x:movedA,y:footA,z:arcA,
       turn:blendTurn(blendTurn(arrivalRoots?.friend.turn??focusTurn,focusTurn,settle),-3.05,frame.still?0:closeTurn),
       scale:friendlyScale,level:frame.friend?.level??1,
-      motion:arrivalHop*.72,alert:arrivalHop*.56,curiosity:recruitPose*.52,relief:joined?.54:trust*.28,
+      motion:Math.max(arrivalHop*.72,(openingInDew?.step??0)*.64),alert:Math.max(arrivalHop*.56,(openingInDew?.eyes??0)*.49),
+      curiosity:recruitPose*.52,relief:joined?.54:trust*.28,
       ...(hostile?receiving:acting),attention:f.phase==="question",
       applause:victory?(.30+.61*celebrate):0,celebrate,collapse,jump:riseA,
       terrain:arena?null:fieldHeight,
@@ -756,26 +765,27 @@ export function createScene(canvas, worldData) {
       const approach=(frame.still?0:reveal)*(defeat?.94:.76);
       const meet=Math.max(approach,trust*.91);
       const greetX=accepted?blend(movedA-.85,movedA-.79,trust):movedA-.85;
-      const hx=blend(arrivalRoots?.hero.x??homeX,blend(homeX,greetX,meet),settle);
-      const hz=blend(arrivalRoots?.hero.z??homeZ,blend(homeZ,arcA+(accepted?.55:.21),meet),settle);
+      const hx=blend(arrivalRoots?.hero.x??homeX,blend(homeX,greetX,meet),settle)-spread*.38;
+      const hz=blend(arrivalRoots?.hero.z??homeZ,blend(homeZ,arcA+(accepted?.55:.21),meet),settle)+spread*.39;
       const tending=defeat?collapse*(frame.still?1:smooth(.94,1.64,elapsed)):0;
       const curtain=victory?smooth(.67,1.50,elapsed)*.71:0;
       const meetSnack=arrival?.amber??0;
       const startled=(arrival?.style==="rush"?arrival.land:arrival?.style==="swoop"?arrival.flight*.52:0);
       const gesture=frame.still||reveal||recruitPose>.1||accepted?null:
-        startled?{cover:startled*.64,impact:startled*.22}:explorerGesture(pose,hostile,frame.fx?.amount);
+        startled?{cover:startled*.64,impact:startled*.22}:
+        openingInDew?{cue:openingInDew.eyes*.51,send:openingInDew.touch*.53}:explorerGesture(pose,hostile,frame.fx?.amount);
       const lookingAtWild=(hostile&&pose.flinch<.31&&!defeat)||(gesture?.send??0)>.32||recruitPose>.1||accepted||
-        (forest&&f.phase==="question"&&!pose.live)||Boolean(arrival);
+        (forest&&f.phase==="question"&&!pose.live)||Boolean(arrival||openingInDew);
       const glanceX=lookingAtWild?movedB:blend(movedA,hx+.55,curtain);
       const glanceZ=lookingAtWild?arcB:blend(arcA,hz+4.30,curtain);
-      const watchHeight=arrival?arrival.height+.99:1.31;
+      const watchHeight=arrival?arrival.height+.99:1.31+(openingInDew?.lift??0)*.89;
       const lookUp=lookingAtWild?footB+(accepted?.87:watchHeight):footA+blend(.97,.50,tending)+curtain*.65;
       const sceneTurn=blend(forest||theater?-.96:-1.11,defeat?Math.atan2(hx-movedA,hz-arcA):-2.16-curtain*.49,approach);
       const offerTurn=Math.atan2(hx-movedB,hz-arcB);
       hero.update({x:hx,y:arena?.037:observatory?feet:fieldHeight(hx,hz),z:hz,
         turn:blendTurn(blendTurn(arrivalRoots?.hero.turn??sceneTurn,sceneTurn,settle),offerTurn,Math.max(recruitPose,trust,meetSnack)*.86),
         ...animation,ready:!arrival&&(meet<.18||meet>.87),
-        motion:frame.still?0:Math.max(arrivalHop*.68,meet*(1-meet)*2.86),
+        motion:frame.still?0:Math.max(arrivalHop*.68,meet*(1-meet)*2.86,(openingInDew?.step??0)*.84),
         command:victory?celebrate*.71:0,
         brace:hostile?pose.hurt*.54:0,attention:Number(f.phase==="question"),comfort:Math.max(tending,trust*.43,meetSnack*.44),offer:Math.max(recruitPose,meetSnack*.92),
         gesture,
@@ -847,6 +857,7 @@ export function createScene(canvas, worldData) {
     ward.draw(f.guard||breaking,B,footB,wardRadius,theater?.light??"#dfe99a",frame);
     return {origin:{x,z},wildYaw:duelOrigin.yaw??0,castleStage,stance,pose,hostile,observatory,forest,forge,pier,market,valley,theater,A,B,footA,footB,wardRadius,
       waterStart,waterEnd,sockets,strikeGround,reveal,defeat,liftFrame,arrival,attempt,refused,joined,elapsed,joinView,
+      opening:openingInDew,
       treads:arrival&&f.enemy==="soot"?fightActors[1].groundAnchors(waterOrigin):null,
       offer:(attempt||arrival?.amber)&&hero.root.visible?hero.handAnchor(offerPoint).toArray():null};
   }
@@ -879,11 +890,12 @@ export function createScene(canvas, worldData) {
       const [preparation,impact]=frame.still?[0,0]:dewCameraBeat(isDuel.pose,isDuel.hostile);
       const lens=portrait?.43:1;
       const low=Math.abs(preparation)*.23+Math.abs(impact)*.16;
-      desired.set((portrait?-1.81:-2.61)+wobble+(preparation*.48+impact*.57)*lens,
-        (portrait?4.07:2.64)-low*lens,
-        DEW_ENCOUNTER_Z+(portrait?9.94:7.67)-Math.abs(preparation)*.56*lens+impact*.16*lens);
-      focus.set((portrait?.02:.115)+wobble+(-preparation*.63+impact*.86)*lens,
-        (portrait?1.55:1.51)+(-preparation*.24+impact*.145)*lens,DEW_ENCOUNTER_Z-.79);
+      const wide=isDuel.opening?.camera??0;
+      desired.set((portrait?-1.81:-2.61)+wobble+(preparation*.48+impact*.57-wide*.98)*lens,
+        (portrait?4.07:2.64)+(wide*.55-low)*lens,
+        DEW_ENCOUNTER_Z+(portrait?9.94:7.67)-Math.abs(preparation)*.56*lens+(impact*.16+wide*.91)*lens);
+      focus.set((portrait?.02:.115)+wobble+(-preparation*.63+impact*.86+wide*.43)*lens,
+        (portrait?1.55:1.51)+(-preparation*.24+impact*.145+wide*.28)*lens,DEW_ENCOUNTER_Z-.79);
     } else if(isDuel?.theater) {
       const {theater,pose,footA,footB}=isDuel;
       const ground=(footA+footB)*.5;
@@ -1168,6 +1180,7 @@ export function createScene(canvas, worldData) {
       gardenBlooms:environment?.gardenBlooms??0,gardenCourt:environment?.gardenCourt,characterMaterials:characterMaterialsReady(),explorerGesture:hero.gesture,
       waterGathering:spectacle.waterGathering,waterCast:spectacle.waterCast,woodlandRunoff:runoff.report,sporeGust:spectacle.sporeGust,
       dewPerformance:actingInDew,dewImpactLitter:dewLitter.report,
+      dewOpening:openingInDew,
       forgeImpact:spectacle.forgeImpact,pierWave:spectacle.pierWave,pierDeck:environment?.harbor?.deck,leafCuts:spectacle.leafCuts,
       springStep:spectacle.springStep,forestGround:environment?.floor?.report,forestCanopy:environment?.canopy?.report,gorge:environment?.gorge?.report,
       market:environment?.market,lanternGust:spectacle.lanternGust,emberCharge:spectacle.emberCharge,petalGale:spectacle.petalGale,frameTime:avgInterval};}

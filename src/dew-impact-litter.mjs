@@ -32,41 +32,50 @@ export function dewImpactLitter(parent){
   });
   const pose=new T.Object3D(),tint=new T.Color(),flow=new T.Vector2();
   const moss=new T.Color("#788441"),copper=new T.Color("#c68f5d"),bark=new T.Color("#705147");
-  let pulse=null,seen=null,lit=0;
+  let pulse=null,seen=null,lit=0,planted=false;
 
   function clear(){
     pulse=seen=null;
     leaves.visible=false;
     leaves.count=0;
     bounce.intensity=lit=0;
+    planted=false;
   }
 
   function draw(hit,duel,time,terrain,light,still){
     if(still||!duel?.forest){clear();return;}
+    const entry=duel.opening;
+    if(!planted&&entry&&entry.age>=.65&&entry.age<.91){
+      const [x,,z]=duel.A;
+      flow.set(duel.B[0]-x,duel.B[2]-z).normalize();
+      pulse={at:time-entry.age+.65,x:x+flow.x*.18,z:z+flow.y*.18,power:.54,kind:"step"};
+      planted=true;
+    }
     if(hit&&hit!==seen&&hit.amount>0&&["water","sporeGust"].includes(hit.effect)&&time-hit.time>=hit.delay/1000){
       const source=duel.hostile?duel.B:duel.A,target=duel.hostile?duel.A:duel.B;
       flow.set(target[0]-source[0],target[2]-source[2]).normalize();
-      pulse={at:hit.time+hit.delay/1000,x:target[0],z:target[2],power:Math.min(1.3,.53+hit.amount*.023),spores:hit.effect==="sporeGust"};
+      pulse={at:hit.time+hit.delay/1000,x:target[0],z:target[2],power:Math.min(1.3,.53+hit.amount*.023),kind:hit.effect};
       seen=hit;
     }
     leaves.visible=false;
     leaves.count=0;
     bounce.intensity=lit=0;
     if(!pulse||time-pulse.at>1.28){pulse=null;return;}
-    const {x,z,at,power,spores}=pulse,age=time-at;
-    if(!light){
+    const {x,z,at,power,kind}=pulse,age=time-at;
+    const step=kind==="step",spores=kind==="sporeGust";
+    if(!light&&!step){
       bounce.color.set(spores?"#ffdc92":"#c6f2ff");
       bounce.position.set(x-flow.x*.35,terrain(x,z)+.64,z-flow.y*.35);
       bounce.intensity=lit=smooth(0,.052,age)*(1-smooth(.12,.405,age))*(spores?17.8:13.1)*power;
     }
-    const max=light?19:count;
+    const max=step?(light?9:17):light?19:count;
     for(let i=0;i<max;i++){
-      const seed=seeds[i],t=(age-seed.delay)/(spores?1.04:.91);
+      const seed=seeds[i],t=(age-seed.delay*(step?.63:1))/(step?.55:spores?1.04:.91);
       if(t<=0||t>=1)continue;
       const drift=(1-Math.pow(1-t,1.72))*seed.reach*power;
       const r=seed.radius+drift*.59,along=drift*(spores?1.03:.54);
       const px=x+seed.x*r+flow.x*along,pz=z+seed.z*r+flow.y*along;
-      const arc=Math.sin(t*Math.PI)*seed.height*power;
+      const arc=Math.sin(t*Math.PI)*seed.height*power*(step?.40:1);
       const scale=seed.size*smooth(0,.12,t)*(1-smooth(.76,1,t));
       pose.position.set(px,terrain(px,pz)+.025+arc,pz);
       pose.rotation.set(seed.a+t*seed.spin,seed.a+t*1.81,t*seed.spin*.46);
@@ -81,5 +90,5 @@ export function dewImpactLitter(parent){
     leaves.instanceMatrix.needsUpdate=true;
     if(leaves.instanceColor)leaves.instanceColor.needsUpdate=true;
   }
-  return {clear,draw,get report(){return {leaves:leaves.count,light:lit};}};
+  return {clear,draw,get report(){return {leaves:leaves.count,light:lit,kind:pulse?.kind??null};}};
 }

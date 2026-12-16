@@ -2,6 +2,7 @@ import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { PI, TAU, joint, put, seeded, smooth } from "./visual.mjs";
 import { dappledMaterial, dewLightGLSL, dewLightUniforms } from "./dew-light.mjs";
+import { dewShore } from "./dew-shore.mjs";
 
 export const DEW_WATER_LEVEL=-.115;
 const level=DEW_WATER_LEVEL;
@@ -30,7 +31,7 @@ function basinSurface(pond,height) {
 const waterShader={
   uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{
     color:{value:null},textureMatrix:{value:null},tDiffuse:{value:null},time:{value:0},reflecting:{value:0},
-    ripple:{value:new T.Vector4(0,0,-8,0)},sediment:{value:null},pondBounds:{value:new T.Vector4()}
+    ripple:{value:new T.Vector4(0,0,-8,0)},sediment:{value:null},pondBounds:{value:new T.Vector4()},shoreContact:{value:null}
   }]),
   vertexShader:`
     #include <fog_pars_vertex>
@@ -54,7 +55,7 @@ const waterShader={
     uniform float time,reflecting;
     uniform vec4 ripple;
     uniform vec4 pondBounds;
-    uniform sampler2D tDiffuse,sediment;
+    uniform sampler2D tDiffuse,sediment,shoreContact;
     varying vec3 worldPoint;
     varying vec4 reflected;
     varying float depth;
@@ -129,6 +130,10 @@ const waterShader={
       vec2 grain=hashPair(floor(p*48.0));
       float edgeFlicker=.29+.34*grain.x+.37*pow(.5+.5*sin(b+a),3.);
       finalColor+=vec3(.76,.93,.88)*(waterline*edgeFlicker*.13+wake.y*(.68+gap.x*.77));
+      vec2 nearStone=(p-pondBounds.xy)/pondBounds.zw*.43+.5;
+      float rim=texture2D(shoreContact,nearStone+slopes*.031).r*smoothstep(.008,.027,depth);
+      float gleam=.40+.37*face+.18*sin(a+b)*cos(wind);
+      finalColor+=vec3(.38,.66,.62)*rim*gleam*(.12+.30*gap.x+wake.y*.81);
       float beads=pow(max(0.,sin(wind+capillary*.17)),9.)*.39+pow(max(0.,cos(capillary)),14.)*.27;
       finalColor+=vec3(1.0,.86,.64)*(sun*(.87+beads*.95)+glints*.19+gap.x*gap.y*.032);
       gl_FragColor=vec4(finalColor,1.);
@@ -373,7 +378,7 @@ function pads(root,pond,ripple) {
   };
 }
 
-export function dewPond(root,pond,height) {
+export function dewPond(root,pond,height,tiles) {
   const sediment=pondSediment();
   const mesh=new Reflector(basinSurface(pond,height),{textureWidth:640,textureHeight:448,multisample:0,clipBias:.0028,shader:waterShader});
   mesh.position.set(pond.x,level,pond.z);
@@ -386,7 +391,9 @@ export function dewPond(root,pond,height) {
   root.add(mesh);
   const renderReflection=mesh.onBeforeRender.bind(mesh);
   const {time,reflecting,ripple,pondBounds}=mesh.material.uniforms;
+  const shore=dewShore(root,pond,height,tiles,time,level);
   mesh.material.uniforms.sediment.value=sediment;
+  mesh.material.uniforms.shoreContact.value=shore.water;
   pondBounds.value.set(pond.x,pond.z,pond.rx,pond.rz);
   const swaying=pads(root,pond,ripple);
   const blooming=waterFlowers(root,pond,ripple);
@@ -399,7 +406,8 @@ export function dewPond(root,pond,height) {
   };
   return {
     time,
-    report(){return {reflection:Boolean(reflecting.value),ripples:pulses,rippleActive:ripple.value.w>0&&time.value>=ripple.value.z&&time.value-ripple.value.z<2.35};},
+    report(){return {reflection:Boolean(reflecting.value),ripples:pulses,rippleActive:ripple.value.w>0&&time.value>=ripple.value.z&&time.value-ripple.value.z<2.35,
+      shoreStones:shore.count,shoreFerns:shore.ferns};},
     update(quality,scale,frame) {
       mode=quality;resolution=scale;
       swaying(time.value,frame.still);blooming(time.value,frame.still);
@@ -414,6 +422,6 @@ export function dewPond(root,pond,height) {
       ripple.value.set(pond.x+dx*offset,pond.z+dz*offset,clock,.33*reach*strength);
       pulses++;
     },
-    dispose() {mesh.dispose();sediment.dispose();}
+    dispose() {mesh.dispose();sediment.dispose();shore.dispose();}
   };
 }

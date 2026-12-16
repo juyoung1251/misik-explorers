@@ -484,6 +484,8 @@ export function creature(key,spec) {
     if(groups.elder) {
       const {beard,leaves,canopy,face,mouth,lower,hands}=groups.elder;
       const cues=forestStance?.acting;
+      const opening=forestStance?.opening;
+      const unfold=opening?.lift??0,watch=opening?.eyes??0,plant=opening?.touch??0;
       const puff=cues?.exhale??(element==="sporeGust"?strike:0);
       const inhale=cues?.inhale??(element==="sporeGust"?charge:0);
       const surprise=cues?.surprise??0,regain=cues?.settle??0;
@@ -491,34 +493,37 @@ export function creature(key,spec) {
       const settling=still?0:Math.sin(recover*PI)*counterweight;
       const flare=still?0:inhale*.99+puff*.28+sway;
       const bending=still?0:flinch*1.05-counterweight*.45-puff*.41+settling*.17;
-      canopy.pose(flare+surprise*.21,bending+regain*.24,still?0:inhale*.91+puff*.39);
+      canopy.pose(flare+surprise*.21+unfold*.79,bending+regain*.24+plant*.37,still?0:inhale*.91+puff*.39+unfold*.17);
       groups.crown.rotation.x+=.118+inhale*.17-puff*.19+flinch*.13-counterweight*.082;
       groups.crown.rotation.z=-.171+inhale*.14-puff*.070+flinch*.16+sway;
+      groups.crown.rotation.x+=unfold*.21-plant*.11;
+      groups.crown.rotation.z+=unfold*.13-plant*.07;
       groups.crown.scale.set(1.08+inhale*.039,1+inhale*.067-puff*.056,1.04+inhale*.046);
       groups.head.rotation.x+=inhale*.206-puff*.164-flinch*.11+counterweight*.085;
       groups.head.rotation.x-=surprise*.16-regain*.14;
-      groups.head.rotation.y-= (cues?.read??0)*.071+surprise*.064;
+      groups.head.rotation.y-=(cues?.read??0)*.071+surprise*.064+watch*.15;
       body.rotation.x+=inhale*.091-puff*.238;
+      body.rotation.x-=unfold*.13-plant*.18;
       body.scale.x+=inhale*.06-puff*.023;
-      body.position.y+=inhale*.079-puff*.073-regain*.081;
+      body.position.y+=inhale*.079-puff*.073-regain*.081+unfold*.13-plant*.12;
       const cycle=(time+faceOffset+x*.11)%4.73;
       const blink=still?0:1-smooth(.021,.108,Math.abs(cycle-2.17));
-      const opening=Math.max(.029,(1-blink*.97)*(1.00-inhale*.59-puff*.38-flinch*.96-yielding*.45+hurt*.22+surprise*.27));
+      const openLids=Math.max(.029,(1-blink*.97)*(1.00-inhale*.59-puff*.38-flinch*.96-yielding*.45+hurt*.22+surprise*.27-watch*.17));
       const speaking=.053+inhale*.13+puff*.87+flinch*.27+surprise*.19;
       mouth.scale.set(1+inhale*.23,.22+speaking*.96,1);
       mouth.position.y=-.188-speaking*.055;
       lower.position.y=-.258-speaking*.043;
       for(const {lids,brow,side} of face){
-        lids.value.set(opening,-.11-twist*.20+side*inhale*.070-surprise*.15,-.07+inhale*.23-puff*.18-surprise*.11,side*(.31+inhale*.82+flinch*.31-surprise*.34));
-        const lift=-inhale*.017+hurt*.018-counterweight*.009+surprise*.029;
+        lids.value.set(openLids,-.11-twist*.20+side*inhale*.070-surprise*.15-watch*.13,-.07+inhale*.23-puff*.18-surprise*.11-watch*.095,side*(.31+inhale*.82+flinch*.31-surprise*.34+watch*.24));
+        const lift=-inhale*.017+hurt*.018-counterweight*.009+surprise*.029+unfold*.011;
         brow.position.y=.094+lift;
         brow.position.z=-.197+lift*.47;
         brow.rotation.z=side*(.10+inhale*.29+flinch*.17-hurt*.08);
       }
       for(const [i,arm] of groups.arms.entries()) {
         const side=i?1:-1;
-        arm.rotation.x+=inhale*.51-puff*.79+surprise*.24;
-        arm.rotation.z+=side*(puff*.61+inhale*.14+regain*.14);
+        arm.rotation.x+=inhale*.51-puff*.79+surprise*.24+unfold*.28-plant*.19;
+        arm.rotation.z+=side*(puff*.61+inhale*.14+regain*.14+unfold*.57-plant*.12);
         const {palm,fingers}=hands[i];
         palm.rotation.set(inhale*.19-puff*.35+regain*.16,-side*puff*.29,side*(surprise*.21+inhale*.13));
         for(const {digit,turn,index} of fingers){
@@ -787,8 +792,9 @@ export function creature(key,spec) {
       if(forestStance&&!collapse&&!celebrate&&!yielding&&jump<.16){
         const {cup=0,push=0}=otterWater??{};
         const spores=element==="sporeGust";
-        const lead=groups.otter?push*.26-cup*.082:spores?strike*.31-charge*.15:0;
-        const lift=groups.otter?Math.min(.097,jump*.45+push*(1-push)*.24):spores?strike*(1-strike)*.19:0;
+        const {step=0,lift:unfold=0,touch=0}=forestStance.opening??{};
+        const lead=groups.otter?push*.26-cup*.082+step*.14+touch*.054:spores?strike*.31-charge*.15:unfold*.17;
+        const lift=groups.otter?Math.min(.12,jump*.45+push*(1-push)*.24+step*.13):spores?strike*(1-strike)*.19:unfold*.087;
         forestFeet.pose({...forestStance,turn,lead,lift,spread:groups.otter?.016+cup*.022:.036+charge*.028,
           rootTravel:groups.otter?.53+cup*.33:spores?.71:.49});
         forestPlanted=true;

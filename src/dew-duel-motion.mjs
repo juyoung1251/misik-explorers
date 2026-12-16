@@ -4,6 +4,16 @@ import { clamp, smooth } from "./visual.mjs";
 const turnToward=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const cue=(age,inAt,peak,hold,outAt)=>smooth(inAt,peak,age)*(1-smooth(hold,outAt,age));
 
+export function dewChallenge(age){
+  if(age<0||age>1.39)return null;
+  const distance=1-smooth(.08,.65,age);
+  const step=cue(age,.10,.24,.33,.48)+cue(age,.36,.49,.56,.73);
+  const lift=cue(age,.13,.34,.48,.91);
+  const eyes=cue(age,.10,.43,.65,.96);
+  const touch=cue(age,.61,.72,.775,1.14);
+  return {age,distance,step,lift,eyes,touch,camera:1-smooth(.13,1.10,age)};
+}
+
 // These poses follow the windup, release, and contact of the existing attacks.
 // Wide expressions stay readable when the actors are seen in profile.
 export function dewPerformance(pose,hostile,ageOfQuestion){
@@ -65,7 +75,7 @@ export function balanceForestDuel(body,feet,sole) {
 }
 
 export function forestOtterStance(body,groups,duel) {
-  const {turn,direction,still,time,cup,push,hurt,flinch,brace,quiet,acting}=duel;
+  const {turn,direction,still,time,cup,push,hurt,flinch,brace,quiet,acting,opening}=duel;
   const eyeTurn=clamp(turnToward(turn,direction),-.53,.57);
   const bated=still?0:Math.sin(time*3.1)*.034;
   const read=acting?.read??0,shield=acting?.shield??0,settle=acting?.settle??0;
@@ -74,14 +84,19 @@ export function forestOtterStance(body,groups,duel) {
   body.rotation.x+=ready*.24+cup*.12-push*.26+shield*.26-settle*.14;
   body.rotation.z+=ready*.13-hurt*.16+shield*.11-settle*.06;
   body.position.y-=shield*.21+settle*.059;
+  const plant=opening?.touch??0,step=opening?.step??0;
+  body.position.y+=step*.065-plant*.043;
+  body.rotation.x+=step*.18-plant*.08;
   groups.head.rotation.y+=eyeTurn*(.59+quiet*.32)*(1-push*.26)-read*.38-shield*.23;
   groups.head.rotation.x-=quiet*.16+cup*.10-push*.10-hurt*.22+shield*.27-settle*.26;
+  groups.head.rotation.x-=(opening?.eyes??0)*.13;
   for(const [i,arm] of groups.arms.entries()){
     if(cup+push>.012)continue;
     const side=i?1:-1;
     arm.rotation.x+=ready*(i?.66:1.25)-hurt*.40+brace*.23+shield*(i?.81:1.54)-settle*.30;
     arm.rotation.z+=side*(ready*.40-hurt*.17-shield*.38+settle*.26);
-    arm.rotation.y-=side*shield*.24;
+    arm.rotation.y-=side*(shield*.24+plant*.31);
+    arm.rotation.z+=side*plant*.32;
   }
   return {focus:anticipation,sight:eyeTurn-read*.53-shield*.32,shield};
 }
