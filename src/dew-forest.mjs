@@ -6,6 +6,8 @@ import { dappledMaterial } from "./dew-light.mjs";
 import { dewGround } from "./dew-ground.mjs";
 import { addLeafSprays } from "./dew-leaf-sprays.mjs";
 import { stoneMoss } from "./dew-moss.mjs";
+import { placeWoodlandFungi } from "./dew-fungi.mjs";
+import { growFernBanks } from "./dew-fern-banks.mjs";
 import woodlandAtlas from "../assets/dew-forest-materials.webp";
 
 export const DEW_ENCOUNTER_Z = -13;
@@ -237,28 +239,6 @@ function instances(root,geometry,material,rows,{shadow=false,receive=true}={}) {
   render.computeBoundingSphere();root.add(render);
 }
 
-function shelfMushrooms(root,point) {
-  const caps=[],gills=[];
-  for(const [i,[cx,cy,cz,w,d,tilt]] of [[.58,1.91,.58,.30,.18,-.19],[.95,1.56,.48,.44,.24,-.22],
-    [.81,1.31,.59,.37,.21,-.13],[.55,1.02,.63,.26,.16,.19],[.43,.55,1.05,.31,.19,-.09],
-    [1.18,.58,.48,.42,.27,.11],[1.35,.46,.36,.27,.18,.16],[-.30,.82,.75,.24,.14,.26]].entries()){
-    const [x,y,z]=point([cx,cy,cz]);
-    caps.push([x,y,z,w,w*.70,d,.21+i*.62,.08-i*.013,tilt,i%3?"#a67fa0":"#b886a8"]);
-    gills.push([x,y-.01,z,w,w*.55,d,.21+i*.62,.08-i*.013,tilt,"#e0c29b"]);
-  }
-  const shape=rows=>new T.LatheGeometry(rows.map(([r,y])=>new T.Vector2(r,y)),25);
-  const top=shape([[0,.046],[.87,.017],[.97,.067],[1.0,.11],[.92,.175],[.68,.27],[.28,.37],[.04,.39],[0,.40]]);
-  const base=shape([[0,-.153],[.44,-.104],[.86,-.040],[.97,.012],[.96,.097],[.80,.067]]);
-  const cap=dappledMaterial(new T.MeshStandardMaterial({roughness:.67,color:"#fff5e8"}));
-  const underside=new T.MeshStandardMaterial({roughness:.88});
-  underside.defines={USE_UV:""};
-  underside.onBeforeCompile=shader=>shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
-    float channels=.77+.23*cos(vUv.x*150.796+saturate(vUv.y)*1.23);
-    diffuseColor.rgb*=channels;`);
-  instances(root,top,cap,caps);
-  instances(root,base,dappledMaterial(underside),gills);
-}
-
 function oldClearingTree(root,field,x,z,{bark,moss},obstacles) {
   const y=forestHeight(field,x,z)-.12;
   const wood={positions:[],uv:[],indices:[],seams:[]};
@@ -299,7 +279,8 @@ function oldClearingTree(root,field,x,z,{bark,moss},obstacles) {
     float stained=smoothstep(.47,.78,dewNoise(p.xz*4.31+p.y*vec2(1.96,-2.84)))*(1.-smoothstep(.52,2.18,p.y));
     diffuseColor.rgb*=mix(vec3(.72,.68,.60),vec3(1.64,1.48,1.25),ridges*.57+striae*.43);
     diffuseColor.rgb=mix(diffuseColor.rgb,patina*1.19,stained*.83);`,{oldTreeMoss:moss});
-  root.add(branchMesh(wood,barkMaterial));
+  const treeMesh=branchMesh(wood,barkMaterial);
+  root.add(treeMesh);
 
   const leaves=[],tufts=[];
   const palette=["#4d6639","#5b783f","#71934d","#84a157","#b9aa68","#454f35"];
@@ -341,12 +322,13 @@ function oldClearingTree(root,field,x,z,{bark,moss},obstacles) {
   };
   instances(root,canopyLeaf(),dappledMaterial(leafMaterial),leaves,{shadow:true});
   instances(root,new T.IcosahedronGeometry(.72,1),dappledMaterial(new T.MeshStandardMaterial({roughness:.96})),tufts);
-  shelfMushrooms(root,point);
+  return placeWoodlandFungi(root,treeMesh,point,(x,z)=>forestHeight(field,x,z));
 }
 
 function trees(root,field,{bark,moss},rand,obstacles,forest) {
   const branches={positions:[],uv:[],indices:[],seams:[]},deepBranches={positions:[],uv:[],indices:[]};
   const crowns=[],baseSprays=[],looseSprays=[];
+  let fungi=null;
   const barkMaterial=forestSurface(new T.MeshStandardMaterial({color:"#f4dfc8",map:bark,bumpMap:bark,bumpScale:.125,roughness:.98}),"bark",`
     vec3 p=dewPosition;
     vec2 q=vec2(p.x*.93+p.z*.61+p.y*.084,p.y);
@@ -408,7 +390,7 @@ function trees(root,field,{bark,moss},rand,obstacles,forest) {
   }
 
   for(const [x,z,s,sign,old] of field.forestTrees){
-    if(old)oldClearingTree(root,field,x,z,{bark,moss},obstacles);
+    if(old)fungi=oldClearingTree(root,field,x,z,{bark,moss},obstacles);
     else groveTree(x,z,s,sign,s>1.68);
   }
   const nearBase=baseSprays.splice(0),nearLoose=looseSprays.splice(0);
@@ -493,7 +475,7 @@ function trees(root,field,{bark,moss},rand,obstacles,forest) {
       foreground.count=light?nearBase.length:frontLimit;
       background.count=light?baseSprays.length:backLimit;
     },
-    get report(){return {trees:deepTrees,sprays:foreground.count+background.count,total:frontLimit+backLimit};}
+    get report(){return {trees:deepTrees,sprays:foreground.count+background.count,total:frontLimit+backLimit,fungi};}
   };
 }
 
@@ -758,9 +740,10 @@ export function buildDewForest(root,field) {
       `);
   };
   instances(root,leafGeometry(),dappledMaterial(foliage),leaves);
+  const fernBanks=growFernBanks(root,(x,z)=>forestHeight(field,x,z));
   const pond=dewPond(root,field.pond,(x,z)=>forestHeight(field,x,z),textures);
   return {
-    waterClocks:[pond.time],obstacles,duelObstacles:[...obstacles,...duelCover],landmarks:[],pond,floor,canopy,
+    waterClocks:[pond.time],obstacles,duelObstacles:[...obstacles,...duelCover],landmarks:[],pond,floor,canopy,fernBanks,
     get hasWoodlandAtlas(){return textures.ready;},get mossBlades(){return carpet.count;},
     update(quality,scale,frame){canopy.update(quality,scale);carpet.update(quality,scale);pond.update(quality,scale,frame);},
     dispose() {pond.dispose();}

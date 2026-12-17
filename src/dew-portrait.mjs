@@ -45,11 +45,11 @@ const lighting=castLighting+`
     float pondDistance=dot(towardPond,towardPond);
     float underlight=pow(clamp(.34+.66*dot(n,towardPond*inversesqrt(max(.04,pondDistance))),0.,1.),1.6);
     float lake=underlight/(1.+pondDistance*.075);
-    vec3 faceFill=vec3(.155,.179,.208)*pow(viewFace,.77)*horizon*(.68+.32*window)*response.x;
-    vec3 groundBounce=vec3(.12,.089,.045)*max(0.,-n.y)*(.46+.54*window);
+    vec3 faceFill=vec3(.188,.181,.194)*pow(viewFace,.77)*horizon*(.68+.32*window)*response.x;
+    vec3 groundBounce=vec3(.19,.131,.069)*max(0.,-n.y)*(.46+.54*window);
     float sunRim=pow(1.-viewFace,2.27)*smoothstep(-.16,.79,dot(n,dewSunDirection));
     float skyRim=pow(1.-viewFace,3.2)*smoothstep(.08,.78,n.y);
-    vec3 transmission=vec3(.96,.60,.30)*sunRim*(.12+.29*window)*response.y;
+    vec3 transmission=vec3(.97,.65,.32)*sunRim*(.13+.36*window)*response.y;
     vec3 reflectedSky=vec3(.19,.35,.56)*skyRim*.19;
     float ripple=.82+.18*cos(p.x*4.1-p.z*5.1+woodlandPortrait.z*1.42+
       .82*sin(p.z*3.2+woodlandPortrait.z*.77));

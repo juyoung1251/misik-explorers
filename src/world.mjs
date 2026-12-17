@@ -864,7 +864,7 @@ export function createScene(canvas, worldData) {
     const highlight=hostile?pose.contact:pose.charge*.66+pose.strike*.44;
     portraitKey.position.set(movedA+(forest?-1.39:.65),footA+(forest?2.79:2.25),arcA+(forest?2.66:2.84));
     portraitKey.color.set(forest?"#ffdeb2":"#ffe0bb");
-    portraitKey.intensity=grade*((forest?8.2:5.3)+reveal*7.4+highlight*6);
+    portraitKey.intensity=grade*((forest?9.3:5.3)+reveal*7.4+highlight*6);
     portraitRim.position.set(movedA+(forest?1.27:.34),footA+(forest?2.54:1.74),arcA-(forest?2.44:1.95));
     portraitRim.color.set(forest?"#b4deef":"#91d6f4");
     portraitRim.intensity=grade*(5.9+(forest?5.5:0)+reveal*6.3+highlight*3.8);
@@ -1300,7 +1300,8 @@ export function createScene(canvas, worldData) {
       acornStance:(fightActors[0]??friend)?.acornStance,
       forgeImpact:spectacle.forgeImpact,pierWave:spectacle.pierWave,pierDeck:environment?.harbor?.deck,leafCuts:spectacle.leafCuts,
       pierStance:fightActors[1]?.pierStance,pierCoast:environment?.harbor?.coast,
-      springStep:spectacle.springStep,forestGround:environment?.floor?.report,forestCanopy:environment?.canopy?.report,gorge:environment?.gorge?.report,
+      springStep:spectacle.springStep,forestGround:environment?.floor?.report,forestCanopy:environment?.canopy?.report,
+      forestFerns:environment?.fernBanks,gorge:environment?.gorge?.report,
       market:environment?.market,lanternGust:spectacle.lanternGust,emberCharge:spectacle.emberCharge,petalGale:spectacle.petalGale,frameTime:avgInterval};}
   };
 }
