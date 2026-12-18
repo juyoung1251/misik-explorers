@@ -1,11 +1,11 @@
 import * as T from "three";
 import { clamp, smooth } from "./visual.mjs";
 
-export function sculptExplorerEyes(mesh) {
+export function sculptExplorerEyes(mesh,keeper) {
   const eyes=[new T.Vector4(1,0,0,0),new T.Vector4(1,0,0,0)];
   const source=mesh.material,prepare=source.onBeforeCompile,key=source.customProgramCacheKey();
   const material=source.clone();
-  material.customProgramCacheKey=()=>key+"-explorer-almond-eyes";
+  material.customProgramCacheKey=()=>key+(keeper?"-keeper-amber-eyes":"-explorer-teal-eyes");
   material.onBeforeCompile=function(shader,renderer){
     prepare.call(this,shader,renderer);
     shader.uniforms.explorerLeft={value:eyes[0]};
@@ -20,13 +20,13 @@ export function sculptExplorerEyes(mesh) {
       vec3 skinPoint=explorerFacePoint;
       float side=skinPoint.x<0.?-1.:1.;
       vec4 explorerEye=side<0.?explorerLeft:explorerRight;
-      vec2 eye=vec2((skinPoint.x-side*.094)/.061,(skinPoint.y+.022+side*(skinPoint.x-side*.094)*.092)/.042);
+      vec2 eye=vec2((skinPoint.x-side*.105)/.069,(skinPoint.y+.022+side*(skinPoint.x-side*.105)*.092)/.052);
       float front=1.-smoothstep(-.127,-.086,skinPoint.z);
       float painted=front*(1.-smoothstep(.98,1.02,abs(eye.x)));
       float edge=pow(max(0.,1.-eye.x*eye.x),.78);
       float tilt=explorerEye.w;
-      float floorLine=-.31*edge+.108*tilt*eye.x;
-      float topLine=floorLine+edge*(1.12*explorerEye.x);
+      float floorLine=-.41*edge+.108*tilt*eye.x;
+      float topLine=floorLine+edge*(1.18*explorerEye.x);
       float margin=min(eye.y-floorLine,topLine-eye.y);
       float antialias=max(.025,fwidth(margin));
       float opening=painted*smoothstep(-antialias,antialias,margin);
@@ -34,14 +34,14 @@ export function sculptExplorerEyes(mesh) {
       float lower=1.-smoothstep(.015,.140,abs(eye.y-floorLine));
       float lashes=painted*edge*(1.-smoothstep(.018,.054+antialias,abs(eye.y-topLine-.024)));
       diffuseColor.rgb*=1.-(fold*.47+lower*.23)*edge*painted;
-      vec2 aim=(eye-vec2(explorerEye.y,.045+explorerEye.z))*vec2(1.80,1.38);
+      vec2 aim=(eye-vec2(explorerEye.y,.045+explorerEye.z))*vec2(1.65,1.28);
       float r=length(aim);
       float fibers=.5+.5*cos(atan(aim.y,aim.x)*31.+r*49.+sin(r*18.)*2.1);
-      vec3 brown=mix(vec3(.105,.045,.023),vec3(.44,.212,.074),(.34+.51*fibers)*smoothstep(.25,.61,r));
-      brown*=1.-.63*smoothstep(.64,.82,r);
+      vec3 irisColor=mix(${keeper?"vec3(.14,.062,.027),vec3(.55,.32,.098)":"vec3(.019,.10,.14),vec3(.10,.59,.57)"},(.30+.51*fibers)*smoothstep(.19,.64,r));
+      irisColor*=1.-.63*smoothstep(.64,.82,r);
       float pupils=smoothstep(.32,.45,r);
-      vec3 iris=mix(vec3(.032,.016,.014),brown,pupils);
-      vec3 white=mix(vec3(.82,.70,.55),vec3(.65,.42,.31),smoothstep(.67,.98,abs(eye.x))*.48);
+      vec3 iris=mix(vec3(.032,.016,.014),irisColor,pupils);
+      vec3 white=mix(vec3(.92,.89,.83),vec3(.72,.55,.51),smoothstep(.67,.98,abs(eye.x))*.48);
       vec3 pigment=mix(iris,white,smoothstep(.77,.89,r));
       float shade=smoothstep(0.,.24,topLine-eye.y);
       pigment*=.55+.45*shade;
@@ -49,7 +49,7 @@ export function sculptExplorerEyes(mesh) {
         (1.-smoothstep(.016,.086,length(aim-vec2(.266,-.163))))*.54;
       pigment=mix(pigment,vec3(1.,.92,.77),min(1.,shine)*.92);
       diffuseColor.rgb=mix(diffuseColor.rgb,pigment,opening);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.146,.066,.037),lashes*.66);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.060,.038,.068),lashes*.85);
     `).replace("#include <roughnessmap_fragment>",`
       #include <roughnessmap_fragment>
       roughnessFactor=mix(roughnessFactor,.26,opening);
@@ -73,16 +73,18 @@ const lipLayers=[
   [.87,0,.008,"#83504d"],[1,0,-.004,"#b07a66"],[1,-.008,.006,"#d09b80"],[1,-.016,.012,"#dba780"]
 ];
 
-export function sculptExplorerMouth(root,material) {
+export function sculptExplorerMouth(root,material,skin) {
   const columns=22,stride=columns+1;
   const position=new T.BufferAttribute(new Float32Array(stride*lipLayers.length*3),3).setUsage(T.DynamicDrawUsage);
   const uv=[],indices=[],color=[],tone=new T.Color();
-  const surrounding=new T.Color("#daa681"),tooth=new T.Color("#e7c8ac");
+  const surrounding=new T.Color(skin[1]),tooth=new T.Color("#f3ded0");
+  const lipTint=new T.Color(skin[2]);
   const pigments=lipLayers.map(row=>new T.Color(row[3]));
   for(let row=0;row<lipLayers.length;row++)for(let i=0;i<=columns;i++){
     const u=i/columns*2-1,k=row*stride+i;
     uv.push(i/columns,row/(lipLayers.length-1));
     tone.copy(pigments[row]);
+    if(row<3||row>6)tone.lerp(lipTint,.42).lerp(surrounding,row===0||row===9?.61:.18);
     if(row===3)tone.lerp(tooth,1-smooth(.43,.85,Math.abs(u)));
     tone.lerp(surrounding,smooth(.74,1,Math.abs(u)));
     color.push(tone.r,tone.g,tone.b);
@@ -105,7 +107,7 @@ export function sculptExplorerMouth(root,material) {
     const gape=.005+open*.045;
     for(let i=0;i<=columns;i++){
       const u=i/columns*2-1,edge=u*u,curve=Math.sqrt(1-edge);
-      const height=-.130+edge*(.012+smile*.018-tense*.010)+open*curve*.008;
+      const height=-.130+edge*(.016+smile*.019-tense*.010)+open*curve*.008;
       const depth=-.207+edge*.026;
       for(let row=0;row<lipLayers.length;row++){
         const [line,pinch,tuck]=lipLayers[row];
@@ -121,48 +123,52 @@ export function sculptExplorerMouth(root,material) {
   return {shape};
 }
 
-export function sweptExplorerLocks(head,material){
-  const positions=[],uv=[],colors=[],indices=[],dye=new T.Color();
-  const point=new T.Vector3(),tangent=new T.Vector3(),normal=new T.Vector3(),across=new T.Vector3();
-  const shades=["#4a342b","#60483a","#392a27","#503930","#654b3a"].map(value=>new T.Color(value));
-  const paths=[
-    [-.70,.095, .23,.219,.024],[.02,.105,.50,.225,.026],[.47,.119,.84,.229,.028],
-    [.89,.119,1.20,.231,.031],[1.21,.095,1.49,.229,.032],[1.54,.089,1.77,.222,.032],
-    [1.85,.062,2.07,.214,.033],[2.23,-.019,2.49,.204,.035],[2.62,-.053,2.77,.201,.037],
-    [3.05,-.079,3.00,.199,.037],[-2.86,-.084,-2.78,.204,.034],
-    [-2.50,-.056,-2.41,.208,.032],[-2.11,-.027,-2.08,.210,.031],[-1.73,.019,-1.82,.217,.033],
-    [-1.36,.067,-1.59,.223,.031],[-1.04,.101,-1.38,.224,.028]
+export function sweptExplorerLocks(head,material,colors,keeper){
+  const lines=[
+    // The parted fringe sweeps toward the left eye and opens on the clipped side.
+    [[.125,.230,-.122],[.056,.225,-.184],[-.042,.148,-.224],[-.172,.081,-.177],.073],
+    [[.084,.242,-.108],[-.017,.243,-.165],[-.117,.161,-.222],[-.222,.044,-.122],.071],
+    [[.052,.252,-.073],[-.072,.244,-.123],[-.187,.158,-.186],[-.243,-.006,-.070],.066],
+    [[.129,.218,-.138],[.150,.188,-.165],[.192,.126,-.165],[.230,.063,-.114],.064],
+    [[.141,.211,-.103],[.211,.176,-.106],[.235,.081,-.129],[.228,-.035,-.060],.058],
+    [[-.077,.224,.020],[-.184,.184,.009],[-.238,.092,-.021],[-.224,-.077,.016],.061],
+    [[.086,.239,.035],[.178,.196,.044],[.231,.071,.041],[.213,-.074,.096],.072],
+    [[-.047,.222,.118],[-.151,.151,.178],[-.182,.019,.192],[-.145,-.142,.152],.081],
+    [[.053,.221,.128],[.006,.156,.227],[-.065,.012,.218],[-.052,-.148,.163],.078],
+    [[.134,.206,.107],[.116,.165,.203],[.116,.022,.225],[.074,-.121,.185],.081],
+    [[.086,.242,.018],[-.002,.272,.080],[-.134,.212,.177],[-.219,.074,.191],.082],
+    [[.064,.232,.121],[.120,.245,.144],[.191,.172,.180],[.211,.018,.204],.074]
   ];
-  for(const [id,[angle,y,end,tip,width]] of paths.entries()){
-    const scalp=(a,h,rx,rz,back)=>new T.Vector3(Math.sin(a)*rx,h,back-Math.cos(a)*rz);
-    const side=Math.abs(angle);
-    const arc=new T.CatmullRomCurve3([
-      scalp(angle,y,.214,.154,side<1.6?.056:.073),
-      scalp(angle*.72+end*.28,.123,.223,.175,.036),
-      scalp(angle*.34+end*.66,.176,.195,.173,.039),
-      scalp(end,tip,.135,.143,.049),
-      scalp(end+.23,.249,.067,.075,.059)
-    ]);
-    const count=18,lanes=8,start=positions.length/3;
-    for(let i=0;i<=count;i++){
-      const t=i/count;
-      arc.getPointAt(t,point);arc.getTangentAt(t,tangent);
-      normal.set(point.x,Math.max(.022,point.y-.114)*1.9,point.z-.063).normalize();
-      across.crossVectors(normal,tangent).normalize();
-      normal.crossVectors(tangent,across).normalize();
-      point.addScaledVector(normal,-.007);
-      const envelope=Math.sin(Math.PI*(.04+t*.945))**.81,spread=width*envelope;
-      for(let j=0;j<=lanes;j++){
-        const u=j/lanes*2-1;
-        const ridge=(1-u*u)*spread*(.26+.030*Math.cos(u*13+t*8))-.003;
-        positions.push(point.x+across.x*u*spread+normal.x*ridge,
-          point.y+across.y*u*spread+normal.y*ridge,point.z+across.z*u*spread+normal.z*ridge);
-        uv.push((j/lanes+id*.173)*1.55,t*1.65);
-        dye.copy(shades[id%shades.length]).multiplyScalar((.78+.33*(1-u*u))*(.89+t*.2));
-        colors.push(dye.r,dye.g,dye.b);
-        if(i<count&&j<lanes){
-          const k=start+i*(lanes+1)+j;
-          indices.push(k,k+lanes+1,k+1,k+1,k+lanes+1,k+lanes+2);
+  const positions=[],uv=[],vertexColors=[],indices=[];
+  const dye=new T.Color(),light=new T.Color(colors[1]),shadow=new T.Color(colors[0]);
+  const point=new T.Vector3(),axis=new T.Vector3(),out=new T.Vector3(),side=new T.Vector3();
+  const rings=17,segments=10,stride=segments+1;
+  for(const [index,[first,second,third,tip,width]] of lines.entries()){
+    const line=[first,second,third,tip];
+    const curve=new T.CatmullRomCurve3(line.map(([x,y,z],i)=>new T.Vector3(
+      keeper?-x*.96:x,y+(keeper&&i===3&&index>=7?.049:0),z
+    )));
+    const start=positions.length/3;
+    for(let i=0;i<=rings;i++){
+      const t=i/rings;
+      curve.getPoint(t,point);
+      curve.getTangent(t,axis);
+      out.set(point.x*1.18,(point.y-.053)*1.13,point.z-.032).normalize();
+      side.crossVectors(axis,out).normalize();
+      out.crossVectors(side,axis).normalize();
+      const widthAt=width*Math.max(.008,Math.sin(Math.PI*(.22+t*.78))**.72);
+      const curveDepth=widthAt*(.34+.16*Math.sin(t*Math.PI));
+      for(let j=0;j<=segments;j++){
+        const a=j/segments*Math.PI*2,u=Math.cos(a),v=Math.sin(a);
+        positions.push(point.x+side.x*u*widthAt+out.x*v*curveDepth,
+          point.y+side.y*u*widthAt+out.y*v*curveDepth,point.z+side.z*u*widthAt+out.z*v*curveDepth);
+        uv.push((j/segments+index*.183)*1.55,t*1.65);
+        const glint=smooth(-.45,.93,v)*(.59-.24*t)*(.78+(index%4)*.076);
+        dye.copy(shadow).lerp(light,.07+glint);
+        vertexColors.push(dye.r,dye.g,dye.b);
+        if(i<rings&&j<segments){
+          const k=start+i*stride+j;
+          indices.push(k,k+stride,k+1,k+1,k+stride,k+stride+1);
         }
       }
     }
@@ -170,11 +176,13 @@ export function sweptExplorerLocks(head,material){
   const geometry=new T.BufferGeometry();
   geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
   geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
-  geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
-  geometry.setIndex(indices);geometry.computeVertexNormals();
+  geometry.setAttribute("color",new T.Float32BufferAttribute(vertexColors,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
   const locks=new T.Mesh(geometry,material);
-  locks.name="Sculpted swept hair locks";
-  locks.castShadow=locks.receiveShadow=true;
+  locks.name="Layered asymmetrical fringe and nape";
+  locks.castShadow=true;
+  locks.receiveShadow=true;
   head.add(locks);
 }
 

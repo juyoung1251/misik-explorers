@@ -1,7 +1,6 @@
 import * as T from "three";
 import { PI, TAU, blend, smooth } from "./visual.mjs";
 import { springMotion } from "./explorer-cloth.mjs";
-import { clothingClearance } from "./explorer-fabric-contact.mjs";
 
 const columns=64;
 const chest=[
@@ -24,7 +23,7 @@ const cuff=[
 function clothMaterial(base){
   const material=base.clone(),setup=base.onBeforeCompile,key=base.customProgramCacheKey();
   material.side=T.DoubleSide;
-  material.customProgramCacheKey=()=>key+"-explorer-sewn-lapels";
+  material.customProgramCacheKey=()=>key+"-explorer-trail-jacket";
   material.onBeforeCompile=function(shader,renderer){
     setup.call(this,shader,renderer);
     shader.vertexShader=`
@@ -49,29 +48,21 @@ function clothMaterial(base){
       float t=garmentDetail.x,ring=garmentDetail.y;
       float torso=(1.-smoothstep(.005,.070,t))*
         (1.-smoothstep(-.135,-.071,p.z))*smoothstep(1.025,1.13,p.y);
-      float left=p.x-(.087-(p.y-1.18)*1.115);
-      float right=p.x-((p.y-1.27)*1.52-.020);
-      float lapel=seamBand(left,.042);
-      float under=seamBand(right,.034)*smoothstep(1.281,1.328,p.y);
-      float cut=max(lapel,under*(1.-lapel));
-      float edge=max(seamBand(left+.031,.009),seamBand(right-.025,.008)*under)*(1.-smoothstep(1.46,1.51,p.y));
-      float stitches=pow(.5+.5*cos(p.y*462.+left*15.),5.)*(1.-smoothstep(.93,2.6,fwidth(p.y)*462.));
-      vec3 fabric=diffuseColor.rgb;
-      diffuseColor.rgb=mix(fabric,fabric*vec3(.69,.81,.78),cut*torso*.57);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.54,.32),torso*edge*(.83+.08*stitches));
-      diffuseColor.rgb*=1.-torso*.19*seamBand(left-.048,.012);
-      float binding=(smoothstep(.945,.964,p.y)*(1.-smoothstep(1.026,1.047,p.y)))*(1.-smoothstep(.015,.075,t));
-      float fold1=seamBand(p.y-.970-.005*sin(p.x*17.+p.z*11.),.010);
-      float fold2=seamBand(p.y-1.001+.004*cos(p.x*13.-p.z*17.),.008);
-      diffuseColor.rgb*=1.-binding*(fold1*.19+fold2*.11);
-
-      float cuffs=seamBand(t-.883,.011)+seamBand(t-.940,.010);
-      float hem=seamBand(t-1.965,.007);
-      float thread=pow(.5+.5*cos(ring*221.),5.)*(1.-smoothstep(.23,.69,fwidth(ring)*34.));
-      float cuffbraid=seamBand(t-.916-.010*cos(ring*118.),.009)*smoothstep(.866,.89,t);
-      diffuseColor.rgb*=1.-cuffs*.16-hem*.19;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.52,.32),cuffbraid*thread*.58);
-      diffuseColor.rgb*=1.+hem*thread*.32;
+      float center=p.x+.012;
+      float zip=smoothstep(1.01,1.05,p.y)*(1.-smoothstep(1.451,1.474,p.y));
+      float tooth=pow(.5+.5*cos(p.y*593.),1.6)*(1.-smoothstep(.90,2.3,fwidth(p.y)*593.));
+      float seam=seamBand(center,.018);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.033,.070,.104),torso*zip*seam*.96);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.78,.82),torso*zip*seamBand(center,.0058)*(.35+tooth*.64));
+      float shoulder=p.y-(1.29+(1.-abs(p.z)*5.)*.044-p.x*.090);
+      diffuseColor.rgb*=1.-seamBand(shoulder,.0043)*.24*(1.-smoothstep(.08,.15,t));
+      float pocket=abs(p.x)-(.160+.71*(p.y-1.126));
+      float slash=seamBand(pocket,.0085)*smoothstep(1.036,1.068,p.y)*(1.-smoothstep(1.142,1.161,p.y));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.031,.074,.103),torso*slash*.84);
+      float ribbing=pow(.5+.5*cos(ring*585.),3.)*(1.-smoothstep(.25,.72,fwidth(ring)*93.));
+      float band=smoothstep(1.73,1.91,t)+smoothstep(.9,.947,t)*(1.-smoothstep(1.,1.06,t));
+      diffuseColor.rgb*=1.-band*(.16+ribbing*.10);
+      diffuseColor.rgb*=1.-(seamBand(t-.905,.010)+seamBand(t-1.947,.009))*.24;
     `);
   };
   return material;
@@ -117,7 +108,7 @@ function torsoGrain(angle,y){
 
 function torso(body,arms,material,dye){
   const data=meshArrays(),{points,indices,colors}=data;
-  const sideColors=new T.Color(),linen=new T.Color("#e0c39a"),shadow=new T.Color("#968165"),binding=new T.Color("#d6b68b");
+  const sideColors=new T.Color(),binding=new T.Color("#243449");
   const stride=columns+1,seams=[];
   const sockets=[columns*.75,columns*.25].map(center=>({left:center-sleeveHalf,right:center+sleeveHalf}));
   for(let i=0;i<chest.length;i++){
@@ -126,13 +117,13 @@ function torso(body,arms,material,dye){
       const angle=j/columns*TAU;
       const noise=torsoGrain(angle,y);
       const x=Math.sin(angle)*w*noise;
-      const bias=x-(.087-(y-1.18)*1.115);
+      const bias=x+.012;
       const fold=.009*(1-smooth(.01,.075,Math.abs(bias)))*smooth(1.10,1.22,y);
       const front=Math.cos(angle);
       points.push(x,y,z-(d*noise+fold*Math.max(0,front))*front);
       drawSeams(data,j/columns,(y-chest[0][0])*1.71,0);
       dye(sideColors,angle,y);
-      sideColors.lerp(binding,smooth(.934,.945,y)*(1-smooth(1.026,1.052,y)));
+      sideColors.lerp(binding,1-smooth(.943,.990,y));
       colors.push(sideColors.r,sideColors.g,sideColors.b);
       if(j<columns&&i<chest.length-1&&
         !(i>=underarm&&i<shoulderTop&&sockets.some(({left,right})=>j>=left&&j<right))){
@@ -165,9 +156,8 @@ function torso(body,arms,material,dye){
           .007+point.z*d*surface);
         points.push(...point.p);
         drawSeams(data,j/count,1+t*.83,t);
-        dye(sideColors,side*(PI*.50+point.z*.46),1.36+y*.82);
-        const lip=smooth(.798,.843,t);
-        sideColors.lerp(linen,lip*.96).lerp(shadow,.37*smooth(.952,1,t));
+        dye(sideColors,side*(PI*.50+point.z*.46),1.35+y*.75,t);
+        sideColors.lerp(binding,smooth(.918,.974,t)*.94);
         colors.push(sideColors.r,sideColors.g,sideColors.b);
         const next=(j+1)%count;
         indices.push(row[j],start+j,row[next],row[next],start+j,start+next);
@@ -178,7 +168,7 @@ function torso(body,arms,material,dye){
     });
     return {arm:arms[sideIndex].arm,rim,rings,last:null};
   });
-  const surface=garmentSurface(body,"Explorer coat with joined sleeves",material,data);
+  const surface=garmentSurface(body,"Contoured trail jacket and joined sleeves",material,data);
   const p=new T.Vector3(),point=new T.Vector3();
   function pose(){
     let changed=false;
@@ -203,82 +193,46 @@ function torso(body,arms,material,dye){
   return pose;
 }
 
-function skirt(body,legFabric,material,dye){
-  const rows=24,stride=columns+1,data=meshArrays();
-  const {points,indices,colors}=data;
-  const grid=[],seams=[],tone=new T.Color(),edge=new T.Color("#9aab81");
-  const [waistY,waistWidth,waistDepth,waistZ]=chest[0];
-  for(let i=0;i<=rows+3;i++){
-    const v=Math.min(1,i/rows),lip=Math.max(0,i-rows);
-    const trim=[0,.005,.004,-.009][lip],raise=[0,-.009,-.015,-.010][lip];
+function waistband(body,material,dye){
+  const rows=10,stride=columns+1,data=meshArrays(),grid=[],seams=[];
+  const {points,indices,colors}=data,tone=new T.Color(),edge=new T.Color("#26364d");
+  const [baseY,baseWidth,baseDepth,baseZ]=chest[0];
+  for(let i=0;i<=rows;i++){
+    const v=i/rows;
     for(let j=0;j<=columns;j++){
-      const a=j/columns*TAU;
-      const s=Math.sin(a),c=-Math.cos(a),spread=smooth(.07,1,v);
-      const fold=.069*Math.cos(a*7+.36-v*2.1)+.026*Math.sin(a*11+v*3.7);
-      const grain=1+(torsoGrain(a,waistY)-1)*(1-spread)+spread*fold;
-      const width=blend(waistWidth,.379,v)*grain+trim;
-      const depth=blend(waistDepth,.334,v)*grain+trim;
-      const y=waistY-.281*v+spread*(Math.sin(a*4+.83)*.019+Math.cos(a*2)*.013)+raise;
+      const a=j/columns*TAU, s=Math.sin(a),c=-Math.cos(a);
+      const grain=blend(torsoGrain(a,baseY),1+.018*Math.cos(a*8),v);
+      const width=blend(baseWidth,.330,v)*grain,depth=blend(baseDepth,.244,v)*grain;
+      const y=baseY-.105*v+v*Math.cos(a)*.014;
       const x=s*width,z=c*depth;
-      const r=Math.hypot(x,z);
-      points.push(x,y,waistZ+z);
-      drawSeams(data,j/columns,v*.73,1+v);
+      points.push(x,y,baseZ+z);
+      drawSeams(data,j/columns,v*.31,1+v);
       dye(tone,a,y);
-      tone.lerp(edge,(v>.915?.18:.0)+lip*.09).multiplyScalar(1-.19*lip/3);
+      tone.lerp(edge,.28+v*.63);
       colors.push(tone.r,tone.g,tone.b);
-      grid.push({y,v,a,r,dx:x/r,dz:z/r});
-      if(i<rows+3&&j<columns){
+      grid.push({x,y,z,v});
+      if(i<rows&&j<columns){
         const k=i*stride+j;
         indices.push(k,k+1,k+stride,k+1,k+stride+1,k+stride);
       }
     }
     seams.push([i*stride,i*stride+columns]);
   }
-  const surface=garmentSurface(body,"Continuous explorer skirt and rolled hem",material,data);
-  const clearance=clothingClearance(body,legFabric,waistZ);
-  const bent=new Float32Array(grid.length),physical=new Float32Array(grid.length);
-  const height=new Float32Array(grid.length),angle=new Float32Array(grid.length);
-  const twistSpring=springMotion(8.1),flareSpring=springMotion(12.2);
-  let report={twist:0,flare:0,kneeEase:0};
-  function pose({wave=0,turn=0,cover=0,send=0,kneel=0,recover=0,time=0,dt=0,still=false}={}){
-    clearance.update();
-    const twist=twistSpring(turn*.60-send*.27+cover*.12+wave*.16,dt,still);
-    const flare=flareSpring(Math.abs(wave)*.51+send*.34+cover*.40+kneel*.31-recover*.12,dt,still);
-    for(const [i,{y,v,a,r,dx,dz}] of grid.entries()){
-      const loose=smooth(.14,1,v);
-      const wrinkle=still?0:Math.sin(time*6.2-a*3.0+v*4.4)*.011*Math.abs(wave);
-      const direction=twist*loose;
-      const c=Math.cos(direction),s=Math.sin(direction);
-      const rx=dx*c+dz*s,rz=dz*c-dx*s;
-      angle[i]=Math.atan2(rx,-rz);
-      height[i]=y+(rz*send*.021-rz*cover*.039+rx*kneel*.014)*loose;
-      const start=r+loose*(flare*.076+wrinkle);
-      physical[i]=v>0?clearance.radius(angle[i],height[i]):0;
-      const contact=Math.max(0,physical[i]+.020-start)*smooth(0,.071,v);
-      bent[i]=start+contact;
-    }
-    let eased=0,inside=0;
-    for(const [i,{r,v}] of grid.entries()){
-      const j=i%stride;
-      const left=j===0?i+columns-1:i-1;
-      const right=j===columns?i-columns+1:i+1;
-      const above=v===0?i:Math.max(0,i-stride);
-      const below=i+stride<grid.length?i+stride:i;
-      const relaxed=(bent[left]+bent[right]+bent[above]+bent[below]+bent[i]*2)/6;
-      const size=v===0?r:Math.max(bent[i],relaxed-.003);
-      eased=Math.max(eased,size-r);
-      inside=Math.max(inside,physical[i]-size);
-      surface.positions.setXYZ(i,Math.sin(angle[i])*size,height[i],waistZ-Math.cos(angle[i])*size);
+  const surface=garmentSurface(body,"Ribbed expedition jacket waistband",material,data);
+  const sway=springMotion(13.5);
+  function pose({wave=0,turn=0,send=0,cover=0,kneel=0,dt=0,still=false}={}){
+    const lean=sway(turn*.086+wave*.069-send*.043+cover*.022,dt,still);
+    for(const [i,{x,y,z,v}] of grid.entries()){
+      surface.positions.setXYZ(i,x+(z*lean+x*kneel*.078)*v,y-z*cover*.044*v,baseZ+z-x*lean*v);
     }
     surface.update(seams);
-    report={twist,flare,kneeEase:eased,interference:inside};
   }
-  return {pose,get report(){return report;}};
+  return pose;
 }
 
-export function tailoredCoat(body,arms,legFabric,base,dye){
+export function tailoredCoat(body,arms,base,dye){
   const material=clothMaterial(base);
   const poseSleeves=torso(body,arms,material,dye);
-  const hem=skirt(body,legFabric,material,dye);
-  return {pose(values){poseSleeves();hem.pose(values);},get report(){return hem.report;}};
+  const poseWaist=waistband(body,material,dye);
+  return {pose(values){poseSleeves();poseWaist(values);}};
 }

@@ -354,7 +354,7 @@ export function gardenCourt(root,height,center,total,trees) {
     for(let j=0;j<sides;j++)petals.setColorAt(i*sides+j,color);
   }
 
-  gardenPavilion(garden,height,center.x-.22,center.z-6.68);
+  const pavilion=gardenPavilion(garden,height,center.x-.22,center.z-6.68);
   const blossoms=[];
   for(const [,x,z] of trees)blossomTree(add,blossoms,height,x,z,3.61+random()*1.31,random()*TAU,random);
   for(const [x,z,size,turn] of [[-6.85,-4.94,4.21,.73],[7.05,-6.11,4.84,1.84],
@@ -388,7 +388,7 @@ export function gardenCourt(root,height,center,total,trees) {
   flush();
   const pose=new T.Object3D(),bract=new T.Object3D();
   let visibleBlooms=0,light=false,wind=null;
-  return {time:clocks,get blooms(){return visibleBlooms;},
+  return {time:clocks,rooms:[pavilion],surface:pavilion.surface,get blooms(){return visibleBlooms;},
     get report(){return {lit:floor.lampCount.value,petals:drift.count,flowers:beds,treeFlowers,wind:wind?.power??0};},
     react(track,frame){
       wind=frame.still?null:track;

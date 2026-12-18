@@ -3,6 +3,7 @@ import { PI, TAU, batches, joint, mat, put, seeded } from "./visual.mjs";
 import { curvedTileRoof } from "./garden-pavilion.mjs";
 import { addLeafSprays } from "./dew-leaf-sprays.mjs";
 import { forgeWorkshopSurface } from "./forge-materials.mjs";
+import { coveredView, platformHeight } from "./field-camera.mjs";
 import { villageGround } from "./village-floor.mjs";
 
 const cedar="#794e46",ink="#393e41",jade="#507b71",stone="#af9d82",gold="#dbad6c";
@@ -12,7 +13,9 @@ const materialFor=finish=>["kilnPlaster","cedarGrain"].includes(finish)?forgeWor
 
 function pavilion(parent,{width=3.54,depth=2.61,closed=false,roof=roofTile,distant=false}={}){
   const {add,flush}=batches(parent,materialFor),left=width*.5-.19,front=depth*.5-.16;
-  const timber=(x,y,z,w,h,d,tint=cedar)=>add("box",x,y,z,w,h,d,tint,{finish:"cedarGrain"});
+  const ceiling=joint(parent),rafters=batches(ceiling,materialFor);
+  const timber=(x,y,z,w,h,d,tint=cedar)=>
+    (y>=1.945?rafters.add:add)("box",x,y,z,w,h,d,tint,{finish:"cedarGrain"});
   const base=(x,y,z,w,h,d,tint=stone)=>add("box",x,y,z,w,h,d,tint,{finish:"stone"});
   for(const side of [-1,1])for(let i=0;i<8;i++) {
     const tone=i%3===0?"#948878":stone;
@@ -52,9 +55,11 @@ function pavilion(parent,{width=3.54,depth=2.61,closed=false,roof=roofTile,dista
     for(let i=0;i<13;i++)timber((i-6)*(width-.8)/13,.38,-front+.12,.070,.45,.085,i%2?cedar:jade);
   }
   flush();
-  const eave=joint(parent,0,.12,0);
+  rafters.flush();
+  const eave=joint(ceiling,0,.12,0);
   eave.scale.set((width+.77)/7.66,.616,(depth+.64)/4.22);
   curvedTileRoof(eave,roof,roofTrim,distant);
+  return ceiling;
 }
 
 function paperLamp(group,x,y,z,shade){
@@ -70,14 +75,24 @@ function paperLamp(group,x,y,z,shade){
   put(group,"trunk",x,y-.235,z,.037,.135,.037,cedar,{cast:false});
 }
 
-function exhibit(root,point,height){
+function exhibit(root,point,height,rooms,obstacles){
   if(point.kind==="chest")return null;
   const {kind,x,z}=point,back=kind==="care"?z-1.22:z-.88;
   const building=joint(root,x,height(x,back),back);
   const {add,flush}=batches(building,materialFor);
+  const roofed=(width,depth,options={})=>{
+    const cover=pavilion(building,{width,depth,...options});
+    const room=coveredView(kind,cover,x,back,width+.60,depth+.49);
+    room.deck={y:building.position.y+(kind==="care"?.339:.082),w:width*.5-(kind==="care"?.17:.06),
+      d:depth*.5-(kind==="care"?.14:.05)};
+    rooms.push(room);
+    for(const side of [-1,1])for(const end of [-1,1]){
+      obstacles.push([x+side*(width*.5-.19),building.position.y,back+end*(depth*.5-.16),.12,.123,2.13]);
+    }
+  };
   const box=(x,y,z,w,h,d,c,f="cedarGrain")=>add("box",x,y,z,w,h,d,c,{finish:f});
   if(kind==="care") {
-    pavilion(building,{width:3.56,depth:2.69,roof:["#5d7e78","#374b56","#8ba395"]});
+    roofed(3.56,2.69,{roof:["#5d7e78","#374b56","#8ba395"]});
     box(0,.22,.018,3.26,.214,2.42,"#a1937a","stone");
     for(let i=0;i<16;i++)box((i-7.5)*.196,.305,-.015,.189,.067,2.374,i%4===0?"#ae8966":"#86674c");
     for(const s of [-1,1]){
@@ -94,7 +109,7 @@ function exhibit(root,point,height){
     return {x,y:height(x,back)+.515,z:back-.316,lantern};
   }
   if(kind==="crew"){
-    pavilion(building,{width:3.31,depth:2.31,distant:true});
+    roofed(3.31,2.31,{distant:true});
     for(let i=0;i<9;i++){
       const px=(i-4)*.29;
       box(px,.087,.845,.229,.136,.38,i%2?"#a29881":"#928671","stone");
@@ -106,7 +121,7 @@ function exhibit(root,point,height){
       box(s*.87,.21,-.29,.83,.116,.64,"#b79663","fabric");
     }
   }else if(kind==="study"||kind==="exam") {
-    pavilion(building,{width:2.56,depth:1.79,distant:true,roof:kind==="study"?["#71524e","#422f39","#a57864"]:roofTile});
+    roofed(2.56,1.79,{distant:true,roof:kind==="study"?["#71524e","#422f39","#a57864"]:roofTile});
     box(0,.69,.386,1.84,.107,.76,"#ad8161");
     for(const s of [-1,1]){
       box(s*.76,.355,.32,.132,.703,.65,cedar);
@@ -120,7 +135,7 @@ function exhibit(root,point,height){
       for(let i=0;i<3;i++)box(.64-i*.115,.811,-.016,.082,.139,.103,"#66544d");
     }
   }else{
-    pavilion(building,{width:4.64,depth:1.61});
+    roofed(4.64,1.61);
     box(0,1.665,-.228,1.57,.411,.151,ink);
     box(0,1.676,-.139,1.39,.269,.058,jade);
     add("ring",0,1.678,-.096,.234,.234,.086,gold,{finish:"metal"});
@@ -183,7 +198,9 @@ export function villageHub(root,height,field){
   villageGround(root,height,field.outlook);
   const {add,flush}=batches(root,undefined,14);
   const random=seeded(19863);
-  const care=field.points.map(p=>exhibit(root,p,height)).find(Boolean);
+  const rooms=[];
+  const obstacles=field.props.filter(([kind])=>kind==="house").map(([,x,z])=>[x,height(x,z),z,1.81,1.33,2.69]);
+  const care=field.points.map(p=>exhibit(root,p,height,rooms,obstacles)).find(Boolean);
   for(const [x,z,scale] of [[-9,-7,1.04],[6,-8,1.12],[12,-5,.96],[-13,1,.93],[-11.5,-13,.92],[10.2,-14,1.02]]){
     const rootHouse=joint(root,x,height(x,z),z);
     rootHouse.scale.setScalar(scale);
@@ -219,10 +236,17 @@ export function villageHub(root,height,field){
   put(symbol,"jewel",0,1.19,0,.209,.223,.217,"#c9a363",{finish:"metal"});
   flush();
   const canopy=villageTrees(root,height);
-  const obstacles=field.props.filter(([kind])=>kind==="house").map(([,x,z])=>[x,height(x,z),z,1.81,1.33,2.69]);
-  for(const point of field.points)if(point.kind!=="chest")obstacles.push([point.x,height(point.x,point.z),point.z-.96,point.kind==="portal"?2.36:1.27,.64,2.42]);
   for(const [x,z,scale] of canopy.placements)obstacles.push([x,height(x,z),z,.62*scale,.62*scale,3.55*scale]);
-  return {waterClocks:[],obstacles,landmarks:[],care,
+  return {waterClocks:[],obstacles,rooms,landmarks:[],care,
+    surface(x,z){
+      const ground=height(x,z);
+      let floor=ground;
+      for(const room of rooms){
+        const {y,w,d}=room.deck;
+        floor=Math.max(floor,ground+(y-ground)*platformHeight(x,z,room.x,room.z,w,d));
+      }
+      return floor;
+    },
     update(quality,scale){canopy.sprays.castShadow=quality!=="light"&&scale>.86;},
     get report(){return {stations:field.points.length,trees:canopy.placements.length,careHearth:Boolean(care)};}};
 }

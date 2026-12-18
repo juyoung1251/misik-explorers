@@ -1,5 +1,6 @@
 import * as T from "three";
 import { PI, TAU, batches, joint, mat, seeded, smooth } from "./visual.mjs";
+import { coveredView } from "./field-camera.mjs";
 import { forgeHearth } from "./forge-hearth.mjs";
 import { forgeQuench } from "./forge-quench.mjs";
 import { forgeWorkshopSurface } from "./forge-materials.mjs";
@@ -139,7 +140,8 @@ function terraceWings(add,height,cx,cz) {
 
 function foundryCanopy(court,height,{x:cx,z:cz,canopy},random) {
   const timber="cedarGrain";
-  const {add,flush}=batches(court,finish=>finish===timber?forgeWorkshopSurface(timber):mat("#ffffff",finish));
+  const materials=finish=>finish===timber?forgeWorkshopSurface(timber):mat("#ffffff",finish);
+  const {add,flush}=batches(court,materials);
   const front=cz+canopy.front;
   const middle=height(cx,front+.10);
   const band="#9e7454",frame="#68453a",shadow="#332c32",iron="#51474a";
@@ -167,18 +169,22 @@ function foundryCanopy(court,height,{x:cx,z:cz,canopy},random) {
     add("bowl",hang,hookY-.64,front+.048,.30,.245,.29,shadow,{finish:"metal"});
     add("box",hang,hookY-.604,front+.151,.141,.092,.019,"#ef9d59",{finish:"glow",shadow:false});
   }
+  flush();
+  const roof=joint(court);
+  const canopyMesh=batches(roof,materials);
   for(const [rise,depth,width,thickness,tint] of [
     [0,.00,10.95,.33,frame],[.166,-.015,11.04,.087,band],
     [-.112,.189,11.04,.074,band],[.068,.192,11.01,.036,"#bd926e"]]){
-    add("box",cx,beam+rise,front+depth,width,thickness,.159,tint,{finish:timber});
+    canopyMesh.add("box",cx,beam+rise,front+depth,width,thickness,.159,tint,{finish:timber});
   }
   for(let i=0;i<22;i++){
     const x=cx+(i-10.5)*.489,slant=.12+(random()-.5)*.028;
-    add("box",x,beam+.223+random()*.026,front+.49,.477,.123,1.43,i%3?"#654d46":"#785e50",
+    canopyMesh.add("box",x,beam+.223+random()*.026,front+.49,.477,.123,1.43,i%3?"#654d46":"#785e50",
       {finish:timber,pitch:slant});
-    add("box",x,beam+.066,front+.61,.108,.136,1.62,i%4?shadow:band,{finish:timber,pitch:slant});
+    canopyMesh.add("box",x,beam+.066,front+.61,.108,.136,1.62,i%4?shadow:band,{finish:timber,pitch:slant});
   }
-  flush();
+  canopyMesh.flush();
+  return coveredView("forge-passage",roof,cx,front+.46,10.85,1.78);
 }
 
 export function forgeCourt(root,height,center) {
@@ -189,19 +195,22 @@ export function forgeCourt(root,height,center) {
   flagstones(court,height,cx,cz,rand,add,fireHeat);
   const pools=forgeQuench(court,height,cx,cz,time,fireHeat);
   terraceWings(add,height,cx,cz);
-  foundryCanopy(court,height,center,seeded(23483));
+  const rooms=[foundryCanopy(court,height,center,seeded(23483))];
 
   const shedX=cx-5.7,shedZ=cz-3.8,shedY=height(shedX,shedZ);
   for(const a of [-1,1])for(const b of [-1,1]) {
     add("box",shedX+a*1.77,shedY+1.29,shedZ+b*.97,.20,2.57,.24,"#63505a",{finish:"wood"});
     add("box",shedX+a*1.77,shedY+.14,shedZ+b*.97,.41,.28,.40,"#6f5c58",{finish:"stone"});
   }
-  for(let i=0;i<9;i++)add("box",shedX+(i-4)*.46,shedY+2.66,shedZ,.49,.14,2.75,i%3?"#574747":"#6d5250",{pitch:.21,finish:"wood"});
-  add("box",shedX,shedY+2.44,shedZ+1.05,3.95,.22,.16,"#8e634f",{finish:"wood"});
+  const roof=joint(court),shedRoof=batches(roof);
+  for(let i=0;i<9;i++)shedRoof.add("box",shedX+(i-4)*.46,shedY+2.66,shedZ,.49,.14,2.75,i%3?"#574747":"#6d5250",{pitch:.21,finish:"wood"});
+  shedRoof.add("box",shedX,shedY+2.44,shedZ+1.05,3.95,.22,.16,"#8e634f",{finish:"wood"});
   for(let i=0;i<11;i++){
     const px=shedX+(i-5)*.324;
-    add("box",px,shedY+2.528,shedZ+1.08,.112,.103,.43,i%3?"#4c4148":"#8b6859",{pitch:.22,finish:"wood"});
+    shedRoof.add("box",px,shedY+2.528,shedZ+1.08,.112,.103,.43,i%3?"#4c4148":"#8b6859",{pitch:.22,finish:"wood"});
   }
+  shedRoof.flush();
+  rooms.push(coveredView("forge-shed",roof,shedX,shedZ,4.25,2.84));
   add("box",shedX+.53,shedY+.85,shedZ-.15,2.13,.16,.69,"#74534a",{finish:"wood"});
   for(const side of [-1,1])add("box",shedX+.53+side*.83,shedY+.42,shedZ-.15,.18,.83,.61,"#635043",{finish:"wood"});
   add("box",shedX+.70,shedY+1.02,shedZ-.12,.48,.29,.30,"#56535b",{finish:"metal"});
@@ -290,7 +299,7 @@ export function forgeCourt(root,height,center) {
       void main(){float rim=1.-smoothstep(.12,.50,length(gl_PointCoord-.5));gl_FragColor=vec4(1.,.54,.22,rim*intensity*.67);}`});
   const motes=new T.Points(geometry,material);motes.frustumCulled=false;motes.userData={geometry:true,material:true};court.add(motes);
   let flare=0,volume=0;
-  return {time,update(quality) {
+  return {time,rooms,update(quality) {
     motes.visible=quality!=="light";
     const t=time.value;
     volume=0;

@@ -18,6 +18,7 @@ import { woodlandRunoff } from "./dew-impact.mjs";
 import { dewImpactLitter } from "./dew-impact-litter.mjs";
 import { mantleWaterContact } from "./water-strike.mjs";
 import { entranceStyle, wildEntrance } from "./wild-entrance.mjs";
+import { castleView, readCoveredView } from "./field-camera.mjs";
 import { wildCamera } from "./wild-camera.mjs";
 import { duelCamera } from "./duel-camera.mjs";
 import { groundContactMap } from "./ground-contact.mjs";
@@ -198,6 +199,7 @@ export function createScene(canvas, worldData) {
   let guardianArrivalAt=null,guardianArrival=null;
   let pondImpact;
   let view,look,door=0,currentMode="",size=[0,0,0],paintedEncounter="";
+  let fieldView=null;
   let lastShadowAt=-Infinity,shadowUpdates=0;
   let quality="auto",scaleFactor=1,avgInterval=.0165,overBudget=0,stableTime=0,shadowMode="";
   let lost=false;
@@ -299,8 +301,11 @@ export function createScene(canvas, worldData) {
   }
 
   function actorSurface(x,z){
-    const stage=field.id==="observatory"?courtSurface(x,z):environment.forgeCourt?.surface(x,z);
-    return stage??fieldHeight(x,z);
+    if(field.id==="observatory"){
+      const deck=courtSurface(x,z)??fieldHeight(x,z);
+      return starCourt?.surface(x,z,deck)??deck;
+    }
+    return environment.surface?.(x,z)??fieldHeight(x,z);
   }
 
   function makeMarkers(root) {
@@ -1025,8 +1030,14 @@ export function createScene(canvas, worldData) {
     const changed=mode!==currentMode;
     currentMode=mode;
     const scenic=Boolean(isDuel&&frame.battle.guardian&&!compact);
+    const onFoot=mode==="field";
+    const rooms=environment.rooms??starCourt?.rooms;
+    const covered=rooms?readCoveredView(rooms,onFoot?player:null):null;
+    if(covered?.changed)gl.shadowMap.needsUpdate=true;
+    const indoors=onFoot?(castle?castleView(x,z):covered):null;
+    const inside=indoors?.weight??0;
     const desiredFov=isDuel?.forest?(portrait?52:34.8):isDuel?.observatory?(portrait?53:42.3):
-      isDuel?.theater?(portrait?53:isDuel.theater.lens):roaming?(portrait?56:forestWild?36:37.8):portrait?58:mode==="battle"?43:mode==="field"?55:49;
+      isDuel?.theater?(portrait?53:isDuel.theater.lens):roaming?(portrait?56:forestWild?36:37.8):onFoot?blend(portrait?58:55,portrait?57:50,inside):portrait?58:mode==="battle"?43:49;
     if(!compact&&!scenic){
       duelFraming.clear(camera);
       if(Math.abs(camera.fov-desiredFov)>.10) {
@@ -1083,15 +1094,15 @@ export function createScene(canvas, worldData) {
       desired.set(-.36,3.98+(portrait?1.83:0),9.08);
       focus.set(0,.93,1.08);
     } else {
-      const annex=castle?smooth(9.4,16.1,x):0;
-      const radius=castle?blend(portrait?11.9:10.53,portrait?8.69:7.80,annex):(portrait?8.84:8.13);
-      const elevation=castle?blend(10.34,4.25,annex):3.18;
-      const lean=castle?.65:.88;
-      desired.set(x+Math.sin(angle)*radius-Math.cos(angle)*lean,y+elevation,z+Math.cos(angle)*radius+Math.sin(angle)*lean);
-      const lead=castle?2.65:4.1;
-      focus.set(x-Math.sin(angle)*lead,y+(castle?.8:1.03),z-Math.cos(angle)*lead);
+      const radius=blend(portrait?8.38:7.67,portrait?5.10:4.53,inside);
+      const elevation=blend(castle?4.75:3.18,portrait?3.54:3.12,inside);
+      const lean=blend(castle?.54:.88,.24,inside);
+      const sin=Math.sin(angle),cos=Math.cos(angle);
+      desired.set(x+sin*radius-cos*lean,y+elevation,z+cos*radius+sin*lean);
+      const lead=blend(castle?2.13:3.63,.82,inside);
+      focus.set(x-sin*lead,y+blend(castle?.97:1.03,.98,inside),z-cos*lead);
       if(field.outlook?.rise&&x>22)focus.y+=clamp((actorSurface(focus.x,focus.z)-y)*.35,-.24,1.15);
-      if(!castle) clipField(player,y,desired);
+      if(!castle)clipField(player,y,desired,inside);
     }
     if(isDuel?.pose.camera&&!frame.still) {
       const bias=isDuel.hostile?-1:1;
@@ -1191,7 +1202,8 @@ export function createScene(canvas, worldData) {
     const easing=1-Math.exp(-frame.dt*(mode==="field"?6.45:4.79));
     view.lerp(desired,easing);
     look.lerp(focus,easing);
-    if(mode==="field"&&!castle&&field.outlook)clipField(player,y,view);
+    if(onFoot&&!castle&&inside>.04)clipField(player,y,view,inside);
+    else if(onFoot&&!castle&&field.outlook)clipField(player,y,view);
     if(wildDuel){
       framingGuard.protect(view,look);
       framingGuard.read(view,environment.cameraProps,frame.dt);
@@ -1209,6 +1221,7 @@ export function createScene(canvas, worldData) {
         duelFraming.scenic(camera,close?[hero,fightActors[0]]:[hero,...fightActors],size[0],size[1],desiredFov,frame.dt,frame.still,!close);
       }
     }
+    fieldView=onFoot?indoors:null;
     sky.position.copy(view);
   }
 
@@ -1228,10 +1241,15 @@ export function createScene(canvas, worldData) {
     return nearest;
   }
 
-  function clipField(player,y,eye) {
+  function clipField(player,y,eye,indoors=0) {
     const anchor=fieldEyeAnchor.set(player.x,y+1.48,player.z);
     const length=anchor.distanceTo(eye);
     const expanded=Boolean(field.outlook);
+    if(indoors>.04){
+      const hit=accessibleView(anchor,eye,.07,.12);
+      if(hit<length)eye.copy(anchor).addScaledVector(ray.direction,Math.max(.60,hit-.23));
+      return;
+    }
     const guard=expanded?.29:0;
     const nearest=accessibleView(anchor,eye,expanded?.09:.68,guard);
     if(nearest>=length)return;
@@ -1403,6 +1421,8 @@ export function createScene(canvas, worldData) {
     get hasRoseGlass(){return glass.ready;},
     get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,shadowUpdates,fieldActors:wildActors.size,starterModels:starterActors.length,
       ...finish.report,paintedEncounter,outlook:outlookScenery?.name,
+      fieldCamera:fieldView&&{area:fieldView.area,weight:fieldView.weight,eye:camera.position.toArray(),
+        focus:look.toArray(),roofs:(environment.rooms??starCourt?.rooms)?.map(({name,roof})=>[name,roof.visible])},
       woodlandAtlas:environment?.hasWoodlandAtlas??false,mossBlades:environment?.mossBlades??0,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       guardianArrival,guardianShow:guardianShow.report,
       wildFraming:framingGuard.report,compactFraming:duelFraming.report,forestFraming:duelFraming.scenicReport,

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { PI, blend, clamp, put, joint, tube, contact, smooth } from "./visual.mjs";
+import { PI, blend, clamp, put, joint, contact, smooth } from "./visual.mjs";
 import { tailoredExplorer, sculptOtter, sculptElder, sculptPebble, sculptAcorn, sculptSprig, sculptSpore, sculptPouch } from "./character-craft.mjs";
 import { marketGuardian, poseMarketGuardian, hornGuardian } from "./guardian-craft.mjs";
 import { gardenGuardian, poseGardenGuardian } from "./garden-guardian.mjs";
@@ -19,79 +19,10 @@ import { creatureDetails } from "./creature-details.mjs";
 function detail(root,shape,p,size,color,options) {
   return put(root,shape,...p,...size,color,options);
 }
-const ball=(root,p,size,color)=>detail(root,"sphere",p,size,color,{finish:"skin"});
-const oval=(root,p,size,color)=>detail(root,"orb",p,size,color,{finish:"skin"});
-const cube=(root,p,size,color,finish)=>detail(root,"box",p,size,color,{finish});
 const crystal=(root,p,size,color,tilt=0)=>detail(root,"jewel",p,size,color,{finish:"metal",tilt});
 
-function face(root,x,y,z,r=.1,iris="#6c512f") {
-  for (const side of [-1,1]) {
-    const px=x*side;
-    detail(root,"sphere",[px,y,z],[r*1.64,r*2.2,r*.84],"#332834",{finish:"eye"});
-    detail(root,"sphere",[px,y-.012,z-r*.29],[r*.99,r*1.31,r*.38],iris,{finish:"eye"});
-    ball(root,[px-.016,y+.028,z-r*.50],[r*.46,r*.44,r*.18],"#fff2cf");
-  }
-}
-
-function collar(root,y,z,r,color) {
-  detail(root,"ring",[0,y,z],[r,r,.76],color,{pitch:PI/2,finish:"fabric"});
-}
-
-export function explorer(variant="hero") {
-  if(variant!=="keeper") return tailoredExplorer();
-  const root=new T.Group();
-  const body=joint(root);
-  const legs=[], arms=[];
-  const teal="#3d6265",leather="#713d5b",skin="#b57857";
-  contact(root,.94,.62);
-  oval(body,[0,.89,.02],[.55,.49,.39],"#334450");
-  ball(body,[0,1.17,-.025],[.64,.61,.45],teal);
-  cube(body,[0,1.017,.033],[.61,.12,.43],"#5f453c","fabric");
-  crystal(body,[.20,1.015,-.20],[.14,.13,.07],"#deb087",.2);
-  collar(body,1.41,-.015,.45,"#9d566a");
-  const faceGroup=joint(body,0,1.61,-.025);
-  ball(faceGroup,[0,0,0],[.445,.48,.46],skin);
-  ball(faceGroup,[0,.07,.05],[.48,.45,.45],"#4c293c");
-  ball(faceGroup,[0,-.029,-.069],[.396,.366,.362],skin);
-  ball(faceGroup,[0,-.036,-.245],[.112,.095,.063],skin);
-  face(faceGroup,.103,.015,-.236,.043,"#845235");
-  for(const side of [-1,1]) {
-    ball(faceGroup,[.215*side,-.027,0],[.12,.16,.12],skin);
-    const leg=joint(body,side*.16,.83,0);
-    legs.push(leg);
-    oval(leg,[0,-.19,0],[.27,.49,.27],"#364b62");
-    const shin=joint(leg,0,-.33,0);
-    oval(shin,[0,-.138,0],[.23,.34,.23],"#415972");
-    oval(shin,[0,-.363,-.062],[.264,.255,.39],"#5a3b37");
-    oval(shin,[0,-.405,-.079],[.268,.09,.39],"#342b35");
-    const arm=joint(body,side*.30,1.30,0);
-    arms.push(arm);
-    oval(arm,[.05*side,-.14,0],[.25,.39,.255],teal);
-    oval(arm,[.07*side,-.293,0],[.213,.15,.22],"#d0b28a");
-    ball(arm,[.07*side,-.369,0],[.17,.171,.165],skin);
-    tube(body,[side*.22,1.393,.11],[side*.21,.995,-.192],.035,leather,"fabric");
-  }
-  crystal(faceGroup,[.199,.112,-.13],[.102,.114,.041],"#f5db9c",-.64);
-  const staff=joint(body,.47,.57,-.12);
-  tube(staff,[0,-.36,0],[0,.65,0],.037,"#8c634e","wood");
-  crystal(staff,[0,.68,0],[.21,.32,.18],"#e7c882",.24);
-  let stride=0;
-  function update({x,y,z,turn,motion=0,run=false,time,dt,still=false}) {
-    stride=blend(stride,motion,Math.min(1,dt*13));
-    const phase=time*(run?14:10);
-    const signal=still?0:Math.sin(phase)*stride;
-    root.position.set(x,y,z);
-    root.rotation.y=turn;
-    body.position.y=still?0:Math.abs(Math.sin(phase))*stride*.062;
-    body.rotation.x=run?stride*.125:0;
-    for(let i=0;i<2;i++) {
-      legs[i].rotation.x=signal*(i%2?-.72:.72);
-      arms[i].rotation.x=signal*(i%2?.82:-.82);
-      arms[i].rotation.z=i%2?.11:-.11;
-    }
-    faceGroup.rotation.y=still?0:Math.sin(time*1.8)*.034;
-  }
-  return { root,update };
+export function explorer(variant){
+  return tailoredExplorer(variant);
 }
 
 const techniqueStance={

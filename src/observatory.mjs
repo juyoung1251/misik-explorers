@@ -1,3 +1,4 @@
+import { coveredView, platformHeight } from "./field-camera.mjs";
 import * as T from "three";
 import { PI, TAU, batches, joint, mat, put, seeded, smooth } from "./visual.mjs";
 import { courtPines, courtTiles } from "./court-craft.mjs";
@@ -6,6 +7,7 @@ export const COURT_Z = -24;
 export const COURT_FLOOR = 1.86;
 const stairStart=8.55,stairRun=.355,stairCount=9,stairHalfWidth=3.34;
 const treadHeight=step=>.037-step*.199;
+const pavilionX=2.64,pavilionZ=-9.73;
 
 export function courtSurface(x,z){
   const local=z-COURT_Z;
@@ -155,13 +157,14 @@ function pavilionRoof(root,add,x,y,z) {
 }
 
 function pavilion(root,add) {
-  const x=2.64,z=-9.73;
+  const x=pavilionX,z=pavilionZ;
+  const roof=joint(root),tiles=batches(roof);
   add("box",x,.66,z,10.4,1.32,4.84,"#526877",{finish:"stone"});
   add("box",x,1.29,z,10.6,.16,4.99,"#84978d",{finish:"stone"});
   add("box",x,1.43,z,10.3,.15,4.74,"#633b36",{finish:"wood"});
   for(const depth of [-1.96,1.96]) {
-    add("box",x,4.18,z+depth,10.05,.31,.42,timber,{finish:"wood"});
-    add("box",x,4.37,z+depth,10.45,.136,.56,"#bf7b55",{finish:"wood"});
+    tiles.add("box",x,4.18,z+depth,10.05,.31,.42,timber,{finish:"wood"});
+    tiles.add("box",x,4.37,z+depth,10.45,.136,.56,"#bf7b55",{finish:"wood"});
     for(const offset of [-4.28,-1.43,1.43,4.28]) {
       const px=x+offset,pz=z+depth;
       add("box",px,1.56,pz,.63,.24,.70,"#9d9a82",{finish:"stone"});
@@ -171,14 +174,14 @@ function pavilion(root,add) {
       add("disk",px,1.78,pz,.53,.078,.53,"#a48464",{finish:"metal"});
       add("disk",px,3.75,pz,.48,.069,.48,"#b68b61",{finish:"metal"});
       for(const side of [-1,1]) {
-        add("box",px+side*.32,4.16,pz,.30,.21,.38,"#36535c",{finish:"wood",tilt:side*.29});
-        add("box",px+side*.40,4.22,pz+.20,.23,.105,.054,"#b69167",{finish:"wood",tilt:side*.23});
+        tiles.add("box",px+side*.32,4.16,pz,.30,.21,.38,"#36535c",{finish:"wood",tilt:side*.29});
+        tiles.add("box",px+side*.40,4.22,pz+.20,.23,.105,.054,"#b69167",{finish:"wood",tilt:side*.23});
       }
     }
     for(let i=0;i<35;i++) {
       const px=x+(i-17)*.293;
-      add("box",px,4.36,z+depth+Math.sign(depth)*.29,.20,.15,.76,i%3===0?"#ba7651":jade,{finish:"wood"});
-      add("box",px,4.32,z+depth+Math.sign(depth)*.66,.062,.059,.035,gold,{finish:"metal",shadow:false});
+      tiles.add("box",px,4.36,z+depth+Math.sign(depth)*.29,.20,.15,.76,i%3===0?"#ba7651":jade,{finish:"wood"});
+      tiles.add("box",px,4.32,z+depth+Math.sign(depth)*.66,.062,.059,.035,gold,{finish:"metal",shadow:false});
     }
   }
   for(const side of [-1,1]) {
@@ -195,7 +198,8 @@ function pavilion(root,add) {
       add("jewel",px+panel,2.69,z-1.805,.14,.21,.055,"#d1ad6f",{finish:"metal"});
     }
   }
-  pavilionRoof(root,add,x,4.52,z);
+  pavilionRoof(roof,tiles.add,x,4.52,z);
+  tiles.flush();
   add("disk",x,1.65,z,.99,.33,.99,"#755d54",{finish:"metal"});
   add("trunk",x,2.10,z,.34,.96,.34,brass,{finish:"metal"});
   const armillary=joint(root,x,3.02,z);
@@ -204,7 +208,7 @@ function pavilion(root,add) {
   put(orbit,"ring",0,0,0,2.05,2.05,.69,"#f8c271",{finish:"metal",turn:.73,pitch:.46});
   put(orbit,"ring",0,0,0,1.82,1.82,.69,"#e0a169",{finish:"metal",turn:-.56,pitch:1.11});
   put(armillary,"jewel",0,0,0,.35,.62,.35,"#ffd080",{finish:"glow",cast:false});
-  return orbit;
+  return {orbit,cover:coveredView("observatory-pavilion",roof,x,COURT_Z+z,10.6,6.10)};
 }
 
 function makeHalo() {
@@ -310,13 +314,17 @@ export function buildObservatory(parent,height) {
       add("rock",x,-1.37-i*.31,z,2.54,4.8,2.96,i%2?"#455b6c":"#3f5364",{turn:i*.63,finish:"stone"});
     }
   }
-  const orbit=pavilion(root,add);
+  const {orbit,cover}=pavilion(root,add);
   courtPines(root,add,height);
   const {glow,halos,key}=lampPosts(root,add);
   valleySilhouette(root);
   flush();
   return {
-    root,
+    root,rooms:[cover],
+    surface(x,z,ground){
+      const deck=platformHeight(x,z,pavilionX,COURT_Z+pavilionZ,5.08,2.32);
+      return ground+(COURT_FLOOR+1.506-ground)*deck;
+    },
     update(time,seals,still) {
       orbit.rotation.set(.11,still?.39:time*.28,.11);
       key.intensity=72+seals*5+(still?0:Math.sin(time*2.8)*4);

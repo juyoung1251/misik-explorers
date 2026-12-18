@@ -1,3 +1,4 @@
+import { coveredView, platformHeight } from "./field-camera.mjs";
 import * as T from "three";
 import { PI, TAU, batches, joint, mat, put, smooth } from "./visual.mjs";
 
@@ -63,6 +64,7 @@ export function curvedTileRoof(root,tileColors,trimColors,distant=false){
 
 export function gardenPavilion(root,height,x,z) {
   const hall=joint(root,x,height(x,z),z),{add,flush}=batches(hall);
+  const roof=joint(hall),tiles=batches(roof);
   const cedar="#794c4c",jade="#547e75",vermillion="#ae654d",ink="#293f43",foot="#b0a38d";
   add("box",0,.17,0,6.7,.42,3.39,"#776e65",{finish:"stone"});
   for(let step=0;step<3;step++){
@@ -87,18 +89,13 @@ export function gardenPavilion(root,height,x,z) {
     add("box",px,3.078,pz,.21,.18,1.54,ink,{finish:"wood"});
   }
   for(const sign of [-1,1]){
-    add("box",0,2.98,sign*1.25,6.06,.202,.21,ink,{finish:"wood"});
-    add("box",0,3.08,sign*1.28,6.28,.092,.285,vermillion,{finish:"wood"});
-    add("box",0,2.829,sign*1.28,5.62,.102,.137,"#c49467",{finish:"wood"});
+    tiles.add("box",0,2.98,sign*1.25,6.06,.202,.21,ink,{finish:"wood"});
+    tiles.add("box",0,3.08,sign*1.28,6.28,.092,.285,vermillion,{finish:"wood"});
+    tiles.add("box",0,2.829,sign*1.28,5.62,.102,.137,"#c49467",{finish:"wood"});
     for(let i=0;i<21;i++){
       const px=(i-10)*.26;
-      add("box",px,2.95,sign*1.40,.155,.14,.061,i%3?jade:vermillion,{finish:"wood"});
-      add("jewel",px,2.95,sign*1.437,.074,.088,.022,i%2?"#dbab73":"#a4ba95",{shadow:false});
-    }
-    for(let i=0;i<32;i++){
-      const u=(i+.5)/32*2-1;
-      add("disk",u*3.83,roofLine(u,1)+.041,sign*2.13,.125,.058,.125,"#597b80",
-        {pitch:PI*.5,finish:"stone",shadow:false});
+      tiles.add("box",px,2.95,sign*1.40,.155,.14,.061,i%3?jade:vermillion,{finish:"wood"});
+      tiles.add("jewel",px,2.95,sign*1.437,.074,.088,.022,i%2?"#dbab73":"#a4ba95",{shadow:false});
     }
   }
   for(const side of [-1,1]){
@@ -123,17 +120,30 @@ export function gardenPavilion(root,height,x,z) {
     add("disk",lampX,2.187,1.10,.317,.042,.317,cedar,{finish:"wood"});
     add("trunk",lampX,2.055,1.10,.049,.221,.049,"#c77e62",{shadow:false});
   }
-  add("box",0,2.670,1.23,1.32,.342,.144,ink,{finish:"wood"});
-  add("box",0,2.670,1.305,1.18,.242,.031,jade,{finish:"wood"});
+  tiles.add("box",0,2.670,1.23,1.32,.342,.144,ink,{finish:"wood"});
+  tiles.add("box",0,2.670,1.305,1.18,.242,.031,jade,{finish:"wood"});
   for(let i=0;i<5;i++){
     const angle=i/5*TAU;
-    add("orb",Math.sin(angle)*.088,2.67+Math.cos(angle)*.072,1.339,.090,.070,.028,"#ebc28b",{shadow:false});
+    tiles.add("orb",Math.sin(angle)*.088,2.67+Math.cos(angle)*.072,1.339,.090,.070,.028,"#ebc28b",{shadow:false});
   }
-  add("jewel",0,2.67,1.359,.044,.058,.023,"#e7d4a3",{shadow:false});
+  tiles.add("jewel",0,2.67,1.359,.044,.058,.023,"#e7d4a3",{shadow:false});
   flush();
-  curvedTileRoof(hall);
+  curvedTileRoof(roof);
+  for(const sign of [-1,1])for(let i=0;i<32;i++){
+    const u=(i+.5)/32*2-1;
+    tiles.add("disk",u*3.83,roofLine(u,1)+.041,sign*2.13,.125,.058,.125,"#597b80",
+      {pitch:PI*.5,finish:"stone",shadow:false});
+  }
+  tiles.flush();
   for(const side of [-1,1]){
-    const shoulder=put(hall,"bowl",side*3.53,4.398,0,.47,.19,.24,"#a89270",{finish:"stone"});
+    const shoulder=put(roof,"bowl",side*3.53,4.398,0,.47,.19,.24,"#a89270",{finish:"stone"});
     shoulder.rotation.z=side*.40;
   }
+  const cover=coveredView("garden-pavilion",roof,x,z,7.76,4.52);
+  return {...cover,surface(px,pz){
+    const ground=height(px,pz);
+    const platform=platformHeight(px,pz,x,z,3.33,1.66);
+    const steps=platformHeight(px,pz,x,z+2.01,1.51,.50);
+    return ground+(hall.position.y+.407-ground)*Math.max(platform,steps*.59);
+  }};
 }

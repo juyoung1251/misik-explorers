@@ -510,7 +510,7 @@ export function outdoor(root,field,art) {
   }
   batch.flush();
   const forgeUpdate=kiln?(quality,scale,frame)=>{kiln.update(quality);district.update(quality,scale,frame);}:null;
-  return { waterClocks, obstacles, duelObstacles:[...obstacles,...foreground],cameraProps,landmarks,gorge,harbor,forgeDistrict:district,forgeCourt:kiln,
+  return { waterClocks, obstacles, duelObstacles:[...obstacles,...foreground],cameraProps,landmarks,rooms:kiln?.rooms??flowerCourt?.rooms,surface:kiln?.surface??flowerCourt?.surface,gorge,harbor,forgeDistrict:district,forgeCourt:kiln,
     dispose:gorge?.dispose??lanternMarket?.dispose,update:gorge?.update??forgeUpdate??harbor?.update??lanternMarket?.update??flowerCourt?.update,
     get gardenBlooms(){return flowerCourt?.blooms;},get gardenCourt(){return flowerCourt?.report;},
     marketWind:lanternMarket?.react,gardenWind:flowerCourt?.react,get market(){return lanternMarket?.report;} };
