@@ -307,7 +307,7 @@ function createFieldScene(canvas) {
       if (i % 3 === 1) add("rock", x + (random() - .5) * 3, .01, z, .27, .08, .21, "#bcb18f");
     }
     if(field.outlook){
-      const {path,site,pool}=field.outlook;
+      const {path,site,pool,deck}=field.outlook;
       for(let i=1;i<path.length;i++){
         const [ax,az]=path[i-1],[bx,bz]=path[i];
         const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
@@ -315,6 +315,12 @@ function createFieldScene(canvas) {
         if(i%2===0)lamp(bx+dz/length*1.87,bz-dx/length*1.87);
       }
       if(pool)waterPonds.push({x:pool.x,z:pool.z,width:pool.rx*2,depth:pool.rz*2,color:"#578f9b"});
+      if(deck){
+        for(let row=0;row<23;row++){
+          const dz=deck.z-deck.depth*.5+(row+.5)*deck.depth/23;
+          add("box",deck.x,.053,dz,deck.width,.15,deck.depth/23-.015,row%2?"#876856":"#997960");
+        }
+      }
       for(let i=0;i<8;i++){
         const a=i*2.399,r=6+random()*2.9;
         tree(site[0]+Math.sin(a)*r,site[1]+Math.cos(a)*r,2.8+random()*2.8,field.id==="garden");
@@ -1158,12 +1164,20 @@ function createFallbackScene(canvas) {
       ctx.fillRect(road-cameraScale*2,0,cameraScale*4,h);
     }
     if(field.outlook){
-      const {pool,path,site}=field.outlook;
+      const {pool,path,site,deck,rooms}=field.outlook;
+      for(const [left,back,right,front] of rooms??[]){
+        const [sx,sy]=map(left,back);
+        ctx.fillStyle="#8d9e91";ctx.fillRect(sx,sy,(right-left)*cameraScale,(front-back)*cameraScale*.6);
+      }
       ctx.strokeStyle=field.path;ctx.lineWidth=cameraScale*1.6;
       ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();
       path.forEach(([x,z],i)=>i?ctx.lineTo(...map(x,z)):ctx.moveTo(...map(x,z)));
       ctx.stroke();
       if(pool)ellipse(...map(pool.x,pool.z),pool.rx*cameraScale,pool.rz*cameraScale*.6,"#68a4b3");
+      if(deck){
+        const [sx,sy]=map(deck.x-deck.width*.5,deck.z-deck.depth*.5);
+        ctx.fillStyle="#90755b";ctx.fillRect(sx,sy,deck.width*cameraScale,deck.depth*cameraScale*.6);
+      }
       const reward=field.points.find(point=>point.flag===`outlook:${field.id}`);
       if(reward&&!frame.flags[chestFlag(field,reward)])ellipse(...map(...site),cameraScale*.35,cameraScale*.29,field.accent);
     }

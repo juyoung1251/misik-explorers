@@ -35,7 +35,11 @@ function groundAt(field,x,z) {
   const back=(Math.sin(z*.17+x*.20)*1.12+1.01)*smooth(18,38,-z);
   const rise=field.tier ? smooth(6,27,-z)*(field.id==="ridge"?2.0:field.id==="observatory"?1.15:.48) : 0;
   const elevation=outlookHeight(field.outlook,x,z,ripple+hill+back+rise);
-  if(field.id==="pier")return pierBed(x,z,elevation);
+  if(field.id==="pier"){
+    const deck=field.outlook?.deck;
+    const ramp=deck?(1-smooth(3.2,7.0,Math.abs(x-deck.x)))*smooth(-8.0,-13.6,z):0;
+    return pierBed(x,z,blend(elevation,deck?deck.level-.16:elevation,ramp));
+  }
   if(field.id!=="observatory") return elevation;
   const flat=courtBlend(x,z);
   return elevation*(1-flat)+COURT_FLOOR*flat;
@@ -43,7 +47,10 @@ function groundAt(field,x,z) {
 
 export function heightAt(field,x,z) {
   const ground=groundAt(field,x,z);
-  return field.id==="pier"?dockHeight(x,z,ground):ground;
+  if(field.id!=="pier")return ground;
+  const deck=field.outlook?.deck;
+  if(deck&&Math.abs(x-deck.x)<=deck.width*.5&&Math.abs(z-deck.z)<=deck.depth*.5)return deck.level;
+  return dockHeight(x,z,ground);
 }
 
 function trailDistance(field,x,z) {
@@ -358,6 +365,11 @@ export function outdoor(root,field,art) {
     if(harbor&&(x>0||z<-18.7) || art.night&&z<-14) continue;
     if(field.id==="market"&&Math.abs(z)<22&&Math.abs(x)<26) continue;
     const size=1.9+rand()*4.8,twist=rand()*TAU;
+    if(field.outlook?.entrance){
+      const {site,pool,path}=field.outlook;
+      if(Math.hypot(x-site[0],z-site[1])<10.25||trackDistance(x,z,path)<3.4||
+        pool&&Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz)<1.85)continue;
+    }
     if(field.outlook&&((field.id==="garden"&&x>23&&x<38&&z>-22&&z<1)||
       (field.id==="observatory"&&x>24&&x<39&&z>-22&&z<-7)))continue;
     tree(add,field,art,x,z,size,field.id==="garden"&&i%5===0?"#d393a8":field.trees,i%3===0?"fir":"oak",twist);

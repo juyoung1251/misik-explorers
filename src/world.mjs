@@ -447,7 +447,7 @@ export function createScene(canvas, worldData) {
     clocks.forEach(clock=>{clock.value=t;});
     environment.update?.(quality,scaleFactor,frame);
     (arenaRoot.visible?arenaDetail:fieldDetail)?.update(t,frame.still,quality==="light");
-    outlookScenery?.update(t,quality==="light"||scaleFactor<.77);
+    outlookScenery?.update(t,quality==="light"||scaleFactor<.77,frame);
     if(clouds) clouds.position.x=Math.sin(t*.036)*3.4;
     starCourt?.update(t,frame.battle?.expedition===field.id?frame.battle.seal:frame.routeStep,frame.still);
     if(field.id==="castle") {
@@ -1070,12 +1070,14 @@ export function createScene(canvas, worldData) {
       desired.set(-.36,3.98+(portrait?1.83:0),9.08);
       focus.set(0,.93,1.08);
     } else {
-      const radius=castle?(portrait?11.9:10.53):(portrait?8.84:8.13);
-      const elevation=castle?10.34:3.18;
+      const annex=castle?smooth(9.4,16.1,x):0;
+      const radius=castle?blend(portrait?11.9:10.53,portrait?8.69:7.80,annex):(portrait?8.84:8.13);
+      const elevation=castle?blend(10.34,4.25,annex):3.18;
       const lean=castle?.65:.88;
       desired.set(x+Math.sin(angle)*radius-Math.cos(angle)*lean,y+elevation,z+Math.cos(angle)*radius+Math.sin(angle)*lean);
       const lead=castle?2.65:4.1;
       focus.set(x-Math.sin(angle)*lead,y+(castle?.8:1.03),z-Math.cos(angle)*lead);
+      if(field.outlook?.rise&&x>22)focus.y+=clamp((actorSurface(focus.x,focus.z)-y)*.35,-.24,1.15);
       if(!castle) clipField(player,y,desired);
     }
     if(isDuel?.pose.camera&&!frame.still) {

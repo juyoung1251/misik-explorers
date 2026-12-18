@@ -33,7 +33,7 @@ for(let i=0;i<jarPositions.count;i++){
 jarShape.setAttribute("color",new T.Float32BufferAttribute(glaze,3));
 const clays=new Map();
 
-function clay(root,x,y,z,size,color,turn,covered){
+export function clay(root,x,y,z,size,color,turn,covered){
   if(!clays.has(color))clays.set(color,new T.MeshStandardMaterial({color,vertexColors:true,roughness:.41,metalness:.075}));
   const jar=joint(root,x,y,z);
   jar.scale.setScalar(size);

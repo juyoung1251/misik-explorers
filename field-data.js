@@ -61,6 +61,10 @@ const STARTERS = ["current", "pebble", "acorn"];
 const VILLAGE = {
   id: "village", name: "바람솥 마을", number: "마을", sky: "#adc8c0", grass: "#6a8959", path: "#b59f78", trees: "#527255", accent: "#edc37c",
   goal: "동료를 만나고 지도를 열어 떠날 지역을 골라요.",
+  bounds:{left:-22,right:37,back:-24,front:17},
+  outlook:{name:"물레 과수원",note:"마을 뒤 낮은 담을 돌면 물레방아와 돌담 과수원이 나와요.",site:[29.4,-5.2],entrance:[14.2,1.6],
+    path:[[4.2,5.4],[10.2,3.4],[14.2,1.6],[19.3,1.7],[24.1,1.0],[28.9,-1.3],[29.4,-5.2],[28.3,-9.2],[28.7,-11.8],[26,-13.2],[23,-12.7],[18,-11.1],[13.8,-9.5],[9.1,-10.4]],
+    pool:{x:24.4,z:-5.2,rx:3.0,rz:3.6,level:.25},blockers:[[25.2,-9.5,1.72]]},
   props: [
     ["house",-9,-7],["house",6,-8],["house",12,-5],["house",-13,1],
     ["tree",-10,5],["tree",-15,-8],["tree",11,6],["tree",13,-11],["tree",2,-13],
@@ -72,7 +76,8 @@ const VILLAGE = {
     { kind: "portal", x: 0, z: -6, label: "탐험 게시판", action: "지역 지도 열기" },
     { kind: "crew", x: 5, z: -2, label: "동료 우리", action: "동료 교체·도감" },
     { kind: "study", x: -6, z: 3, label: "학습 정류장", action: "오답·약점 확인" },
-    { kind: "exam", x: 6, z: 3, label: "시험 정류장", action: "모의고사 열기" }
+    { kind: "exam", x: 6, z: 3, label: "시험 정류장", action: "모의고사 열기" },
+    { kind: "chest", flag:"outlook:village",x:29.4,z:-5.2,label:"과수원 보물함",action:"과수원 보물함 열기" }
   ]
 };
 
@@ -100,26 +105,39 @@ const REGIONS = [
   {
     id: "forge", name: "불씨 작업장", area: "safety", number: "02", sky: "#ccaa86", grass: "#aa8061", path: "#bd9773", trees: "#827953", accent: "#ffaf72",
     goal: "김이 잦아들 때 작업 통로를 건너 증기뿔이의 문을 열어요.",
+    bounds:{left:-38,right:23,back:-31,front:16},
+    outlook:{name:"잿빛 수로",note:"서쪽 작업대 뒤에서 오래된 수차와 뜨거운 굴뚝을 찾아요.",site:[-30.5,-16.8],entrance:[-13.4,2.5],
+      path:[[-4.1,4.4],[-9.3,3.9],[-13.4,2.5],[-18.4,-1.9],[-22.5,-6.3],[-26,-8.6],[-30,-12],[-30.5,-16.8],[-30.8,-21.7],[-26.1,-25],[-19.7,-24],[-15.3,-19.7],[-12.2,-16],[-8.6,-14.4]],
+      pool:{x:-25.6,z:-16.5,rx:2.93,rz:4.62,level:.22},blockers:[[-24.0,-21.35,2.0]]},
     props: [["house",-9,-7],["forge",7,-8],["rock",8,0],["rock",-7,0],["forge",-11,-3],["fence",8,-11],["fence",-6,4],["lantern",-3,3],["lantern",3,3],["crate",7,-6]],
-    wild: [{ key:"soot",x:4,z:1,mode:"chase" }, { key:"soot",x:-7,z:-5,mode:"chase" }, { key:"valve",x:3,z:-8,mode:"roam", flag:"rescue" }],
-    points: [{ kind:"rescue",x:0,z:-9,label:"증기뿔이의 문",action:"빗장 열고 구출" }],
+    wild: [{ key:"soot",x:4,z:1,mode:"chase" }, { key:"soot",x:-7,z:-5,mode:"chase" }, { key:"valve",x:3,z:-8,mode:"roam", flag:"rescue" },{key:"soot",x:-28.2,z:-23.3,mode:"hide"}],
+    points: [{ kind:"rescue",x:0,z:-9,label:"증기뿔이의 문",action:"빗장 열고 구출" },{kind:"chest",flag:"outlook:forge",x:-30.5,z:-16.8,label:"수로 보물함",action:"수로 보물함 열기"}],
     steam: [{x:0,z:1,w:4},{x:0,z:-4,w:4}],
     boss: { key:"gForge",x:1,z:-14,area:"ingredients",canopy:{halfWidth:5.18,front:3.08} }
   },
   {
     id: "pier", name: "푸른 부두", area: "ingredients", number: "03", sky: "#9fc8d0", grass: "#79a6a5", path: "#b0ad83", trees: "#5d8e84", accent: "#9de0e4",
     goal: "물가의 해초와 바위 곁 생물을 찾아요. 물이 빠지면 모래 샛길이 열려요.",
+    bounds:{left:-38,right:21,back:-26,front:16},
+    outlook:{name:"조개바람 잔교",note:"서쪽 모래길 끝의 나무 잔교를 건너 등대 아래를 살펴봐요.",site:[-30.2,-22.2],entrance:[-12.5,3.6],
+      path:[[-4,3],[-8.5,4.6],[-12.5,3.6],[-16.6,1.6],[-21.4,-2.4],[-27,-6],[-30.2,-11.2],[-30.2,-16.55],[-30.2,-22.2]],
+      deck:{x:-30.2,z:-18.45,width:3.84,depth:10.5,level:.43}},
     props: [["grove",-12,-4],["rock",6,-4],["rock",10,-9],["pier",8,2],["pier",9,-6],["pond",13,0,10,9],["pier",-6,-4],["lantern",-6,-5],["flowers",-4,2]],
-    wild: [{ key:"kelp",x:4,z:1,mode:"roam" }, { key:"shell",x:6,z:-5,mode:"roam" }, { key:"shell",x:13,z:-11,mode:"tide" }],
-    points: [{ kind:"tideChest",x:13,z:-13,label:"조개 모래톱",action:"밀물의 상자 조사" }],
+    wild: [{ key:"kelp",x:4,z:1,mode:"roam" }, { key:"shell",x:6,z:-5,mode:"roam" }, { key:"shell",x:13,z:-11,mode:"tide" },{key:"shell",x:-32.6,z:-13.8,mode:"roam"}],
+    points: [{ kind:"tideChest",x:13,z:-13,label:"조개 모래톱",action:"밀물의 상자 조사" },{kind:"chest",flag:"outlook:pier",x:-30.2,z:-22.2,label:"등대지기 보물함",action:"등대지기 보물함 열기"}],
     boss: { key:"gPier",x:-2,z:-13,area:"buying" }
   },
   {
     id: "market", name: "달빛시장", area: "buying", number: "04", sky: "#a3a3bd", grass: "#786d89", path: "#a08c9d", trees: "#616881", accent: "#ffd087",
     goal: "상인에게 마른 표고를 구해 주고, 간식으로 낯가리는 생물을 불러 봐요.",
+    bounds:{left:-23,right:39,back:-30,front:17},
+    outlook:{name:"비단등 골목",note:"가게 뒤 비단 휘장을 돌아가면 색색의 등불 아래 뒷골목이 이어져요.",site:[31.0,-14.4],entrance:[13.2,-1.4],
+      path:[[4.5,2.6],[9.3,1.4],[13.2,-1.4],[18.4,-4.0],[23.3,-7.1],[28.2,-9.6],[31.0,-14.4],[32.2,-19.2],[28.1,-23.1],[22.8,-24.2],[16.4,-20.3],[11.1,-15.8]],
+      terrace:{x:30.6,z:-14.9,rx:5.6,rz:6.5,level:1.23},
+      blockers:[[27.45,-14.9,1.6],[34.1,-17.0,1.63],[27.2,-19.8,1.57]]},
     props: [["stall",-6,-3],["stall",6,-3],["stall",-8,-8],["stall",7,-9],["lantern",-3,1],["lantern",3,1],["lantern",-3,-5],["lantern",3,-5],["grove",-12,-3],["crate",-7,-6]],
-    wild: [{ key:"pouch",x:5,z:0,mode:"lure" }, { key:"moth",x:-4,z:-3,mode:"roam" }, { key:"moth",x:4,z:-9,mode:"roam" }],
-    points: [{ kind:"merchant",x:-5,z:-1,label:"달소쿠리 상인",action:"상인의 부탁·상점" },{ kind:"ingredient",x:8,z:-8,label:"마른 표고 묶음",action:"마른 표고 줍기" }],
+    wild: [{ key:"pouch",x:5,z:0,mode:"lure" }, { key:"moth",x:-4,z:-3,mode:"roam" }, { key:"moth",x:4,z:-9,mode:"roam" },{key:"moth",x:30.3,z:-20.9,mode:"hide"}],
+    points: [{ kind:"merchant",x:-5,z:-1,label:"달소쿠리 상인",action:"상인의 부탁·상점" },{ kind:"ingredient",x:8,z:-8,label:"마른 표고 묶음",action:"마른 표고 줍기" },{kind:"chest",flag:"outlook:market",x:31,z:-14.4,label:"비단등 보물함",action:"비단등 보물함 열기"}],
     boss: { key:"gMarket",x:0,z:-13,area:"basics" }
   },
   {
@@ -149,17 +167,25 @@ const REGIONS = [
   {
     id: "castle", name: "월영성", area: "basics", number: "성채", sky: "#535177", grass: "#35394b", path: "#74768c", trees: "#42445f", accent: "#e8b885",
     goal: "쌍회랑의 두 봉인을 풀고 달유리 대전에서 성주를 만나요.",
+    bounds:{left:-12,right:28.5,back:-20,front:14.8},
+    outlook:{name:"달그림자 별궁",note:"백은 쪽 돌문을 지나 달무늬 창과 연못이 있는 별궁까지 걸어요.",site:[23.1,-4.05],entrance:[9.65,1.58],
+      path:[[5,2.25],[9.65,1.58],[12.4,1.58],[16.3,1.45],[20,.35],[23.7,-1.60],[23.1,-4.05],[19.0,-3.95],[16.6,-.8],[13.7,1.46],[9.65,1.58]],
+      rooms:[[10.35,-.15,16.2,3.25],[15.9,-6.3,27.15,5.05]],blockers:[[19.66,-1.4,1.02]]},
     props: [],
-    wild: [{ key:"sootMoth",x:-7.5,z:-3,mode:"roam" },{ key:"moonFawn",x:8,z:-4,mode:"roam" }],
+    wild: [{ key:"sootMoth",x:-7.5,z:-3,mode:"roam" },{ key:"moonFawn",x:8,z:-4,mode:"roam" },{key:"moonFawn",x:25.0,z:2.7,mode:"roam"}],
     points: [{kind:"keeper",x:2.75,z:6.25,label:"성지기 서리",action:"서리와 대화하기"},
       {kind:"seal", seal:"ink", area:"safety", x:-7.7,z:-6.1,label:"흑광 회랑",action:"흑광 봉인 풀기"},
-      {kind:"seal", seal:"ivory", area:"basics", x:7.7,z:-6.1,label:"백은 회랑",action:"백은 봉인 풀기"}],
+      {kind:"seal", seal:"ivory", area:"basics", x:7.7,z:-6.1,label:"백은 회랑",action:"백은 봉인 풀기"},
+      {kind:"chest",flag:"outlook:castle",x:23.1,z:-4.05,label:"별궁 보물함",action:"별궁 보물함 열기"}],
     boss: { key:"gCastle",x:0,z:-14,area:"menu" }
   },
   {
     id:"ridge",name:"솔바람 고개",number:"08",area:"buying",tier:1,
     sky:"#d7ae89",grass:"#a99a62",path:"#d2ab80",trees:"#716c5c",accent:"#ffd49b",
-    bounds:{left:-22,right:22,front:18,back:-27},entry:14,
+    bounds:{left:-24,right:41,front:18,back:-35},entry:14,
+    outlook:{name:"바람종 벼랑",note:"동쪽 억새 사이로 올라가 큰 풍경이 걸린 돌문을 찾아요.",site:[33.25,-16.15],entrance:[15.6,2.5],
+      path:[[2.9,8.1],[8.1,6.0],[15.6,2.5],[20.2,-1.6],[26.0,-5.9],[30.4,-10.2],[33.25,-16.15],[34.7,-21.5],[30.9,-27.0],[26,-28.3],[21.5,-24.0],[16.6,-20.8],[9.2,-16.7]],
+      rise:{x:33,z:-18,height:3.4,radius:13.6},blockers:[[35.9,-19.3,1.3]]},
     route:[[0,16],[-6.6,8],[-3.6,4],[-2.8,-1],[4,-7],[6,-14],[0,-22]],
     goal:"서낭종 두 개를 울려 길잡이의 노래를 완성해요.",
     trail:{sequence:["ridge-south","ridge-north"],hint:"입구 작은 종 → 고개 큰 종"},
@@ -167,15 +193,19 @@ const REGIONS = [
     points:[
       {kind:"routeMark",mark:"ridge-south",x:-6.6,z:8,label:"입구 작은 종",action:"작은 종 울리기"},
       {kind:"routeMark",mark:"ridge-north",x:6,z:-14,label:"고개 큰 종",action:"큰 종 울리기"},
-      {kind:"chest",x:-14,z:-9,label:"바람길 보물함",action:"보물함 열기"}
+      {kind:"chest",x:-14,z:-9,label:"바람길 보물함",action:"보물함 열기"},
+      {kind:"chest",flag:"outlook:ridge",x:33.25,z:-16.15,label:"바람종 보물함",action:"바람종 보물함 열기"}
     ],
-    wild:[{key:"gustFinch",x:8,z:3,mode:"roam"},{key:"finch",x:-11,z:-5,mode:"hide"}],
+    wild:[{key:"gustFinch",x:8,z:3,mode:"roam"},{key:"finch",x:-11,z:-5,mode:"hide"},{key:"gustFinch",x:34.4,z:-24.2,mode:"roam"}],
     boss:{key:"gRidge",x:0,z:-22,area:"buying"}
   },
   {
     id:"jangyard",name:"옹기 달뜰",number:"09",area:"ingredients",tier:2,
     sky:"#746181",grass:"#725c65",path:"#976f60",trees:"#634e69",accent:"#ffd29d",
-    bounds:{left:-24,right:24,front:18,back:-28},entry:14,
+    bounds:{left:-41,right:25,front:18,back:-36},entry:14,
+    outlook:{name:"매화 가마터",note:"옹기 담장 뒤 오솔길 끝에 붉은 가마와 겹겹의 장독이 보여요.",site:[-35.1,-18.5],entrance:[-15.8,1.0],
+      path:[[-7.5,5.7],[-12.0,3.5],[-15.8,1.0],[-20.8,-3.7],[-26.25,-7.1],[-31.0,-12],[-35.1,-18.5],[-35.2,-23.3],[-30.3,-27.25],[-23.3,-28],[-17.7,-24.2],[-12.8,-19.6],[-8.9,-15]],
+      blockers:[[-32.9,-21.3,1.57],[-29.15,-22.5,1.57]]},
     route:[[0,16],[0,9],[-9,4],[0,1],[9,-2],[1,-7],[-5,-12],[0,-22]],
     goal:"매화, 물결, 달 순서로 문양 옹기를 조사해요.",
     trail:{sequence:["jar-plum","jar-wave","jar-moon"],hint:"매화 → 물결 → 달"},
@@ -184,9 +214,10 @@ const REGIONS = [
       {kind:"routeMark",mark:"jar-plum",x:-9,z:4,label:"매화 옹기",action:"매화 옹기 조사"},
       {kind:"routeMark",mark:"jar-wave",x:9,z:-2,label:"물결 옹기",action:"물결 옹기 조사"},
       {kind:"routeMark",mark:"jar-moon",x:-5,z:-12,label:"달 옹기",action:"달 옹기 조사"},
-      {kind:"chest",x:12,z:-15,label:"옹기뜰 보물함",action:"보물함 열기"}
+      {kind:"chest",x:12,z:-15,label:"옹기뜰 보물함",action:"보물함 열기"},
+      {kind:"chest",flag:"outlook:jangyard",x:-35.1,z:-18.5,label:"가마터 보물함",action:"가마터 보물함 열기"}
     ],
-    wild:[{key:"jarCrab",x:12,z:5,mode:"roam"},{key:"sootMoth",x:-12,z:-8,mode:"hide"}],
+    wild:[{key:"jarCrab",x:12,z:5,mode:"roam"},{key:"sootMoth",x:-12,z:-8,mode:"hide"},{key:"jarCrab",x:-32,z:-25.2,mode:"roam"}],
     boss:{key:"gJangyard",x:0,z:-22,area:"ingredients"}
   },
   {
@@ -214,6 +245,9 @@ const REGIONS = [
 const FIELDS = Object.fromEntries([VILLAGE, ...REGIONS].map(region => [region.id, region]));
 
 const chestFlag = (field, point) => point.flag ?? "chest:" + field.id;
+
+const outlookFlag = field => "trailSeen:" + field.id;
+const outlookVisible = (field,flags) => Boolean(field.outlook && (!field.outlook.entrance || flags[outlookFlag(field)] || flags["outlook:"+field.id]));
 
 const EXPEDITION_STYLES = {
   ridge:[

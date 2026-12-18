@@ -26,10 +26,14 @@ function castleElevation(z) {
   return Math.min(.80, Math.max(0, Math.floor((-z - 8.05) / .59) + 1) * .20);
 }
 
+function castleAnnex(x,z) {
+  return FIELDS.castle.outlook.rooms.some(([left,back,right,front])=>x>=left&&x<=right&&z>=back&&z<=front);
+}
+
 function castleBoundary(x, z, flags) {
   const side = Math.abs(x);
   if (z > 6.05 && side > 3.42) return "다리 난간을 따라 북쪽으로 가요.";
-  if (side > 10.38) return "회랑 가장자리예요.";
+  if (side > 10.38) return castleAnnex(x,z)?"":"회랑 가장자리예요.";
   if (z <= -8.1 && z > -10.65) {
     if (!(flags.inkSeal && flags.ivorySeal)) return "흑광·백은 회랑의 봉인을 풀면 성문이 열려요.";
     if (side > 2.75) return "가운데 계단으로 올라가요.";
@@ -164,10 +168,24 @@ function buildCastle(prop, arena = false) {
 
   floor(0,10.65,7.28,9.2,0);
   floor(0,-.91,21.7,14.31,0);
+  floor(13.35,1.55,5.12,3.40,0,["#9eaaa6","#bfc4ae","#a9b6b1","#c8c2a3"]);
+  floor(21.51,-.61,11.28,11.36,0,["#acb7ad","#b4bcae","#ccd0b5","#9dacaa"]);
+  ledge(13.39,-.15,5.28,false,0);
+  ledge(13.39,3.26,5.28,false,0);
+  ledge(27.14,-.61,11.34,true,0);
+  ledge(21.56,-6.28,11.18,false,0);
+  ledge(21.56,5.06,11.18,false,0);
+  ledge(15.96,-3.16,6.12,true,0);
+  ledge(15.96,4.14,1.76,true,0);
+  for(const z of [-.15,3.25])for(const x of [11.55,14.49])column(x,z,0,2.85,.61);
   for (const x of [-1,1]) {
     const side=x*3.60;
     ledge(side,10.64,9.17,true,0);
-    ledge(x*10.75,-.93,14.06,true,0);
+    if(x<0)ledge(x*10.75,-.93,14.06,true,0);
+    else {
+      ledge(10.75,-4.05,7.72,true,0);
+      ledge(10.75,4.68,2.89,true,0);
+    }
     ledge(x*7.28,6.12,6.94,false,0);
     for (const z of [7.25,10.7,13.87]) {
       box(side,.39,z,.35,.77,.40,cream);
@@ -177,6 +195,7 @@ function buildCastle(prop, arena = false) {
     for (const z of [4.33,-.6,-5.04]) column(x*10.17,z,0,3.72,.61);
     for (const z of [7.02,-4.8]) lamp(x*(z>0?3.25:9.4),z,0);
     for (const z of [12.0,8.6,4.9,.35,-4.6]) {
+      if(x>0&&z===.35)continue;
       box(x*13.35,-.59,z,1.90,2.28,1.92,"#2e4a4b");
       box(x*13.35,.60,z,2.23,.14,2.18,"#4f6660");
     }

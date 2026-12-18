@@ -487,7 +487,7 @@ function setField(id) {
   if (id === "castle") {
     if (!(state.flags.inkSeal && state.flags.ivorySeal) && player.z < -8.08) player.z = -7.84;
     const limit = player.z > 6.05 ? 3.39 : player.z <= -8.1 && player.z > -10.65 ? 2.73 : 10.35;
-    player.x = clamp(player.x,-limit,limit);
+    if(!castleAnnex(player.x,player.z))player.x = clamp(player.x,-limit,limit);
     companion = { x: player.x - .62, z: player.z + 1.08 };
   }
   cameraYaw = 0;
@@ -877,7 +877,6 @@ function interact() {
 }
 
 function blocked(x, z) {
-  if (field.id === "castle") return castleBoundary(x,z,state.flags);
   const pool=field.outlook?.pool;
   if(pool){
     const distance=Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz);
@@ -888,6 +887,12 @@ function blocked(x, z) {
     const distance=Math.hypot(x-px,z-pz);
     return distance<r&&distance<=Math.hypot(player.x-px,player.z-pz);
   }))return "장애물 옆으로 돌아가요.";
+  if (field.id === "castle") return castleBoundary(x,z,state.flags);
+  if(field.id==="pier"&&x<-17&&z<-18.05){
+    const {deck}=field.outlook;
+    const onDeck=Math.abs(x-deck.x)<deck.width*.5-.12&&Math.abs(z-deck.z)<deck.depth*.5-.13;
+    if(!onDeck)return "물가에서는 나무 잔교를 따라가요.";
+  }
   if (field.pond) {
     const {x:px,z:pz,rx,rz}=field.pond;
     const pondDistance = Math.hypot((x-px)/rx,(z-pz)/rz);
@@ -956,6 +961,17 @@ function walk(dt) {
   companion.z += (followZ - companion.z) * Math.min(1, dt * 5.5);
 }
 
+function discoverOutlook() {
+  const outlook=field.outlook;
+  if(!outlook?.entrance||outlookVisible(field,state.flags))return;
+  const near=([x,z],radius)=>Math.hypot(player.x-x,player.z-z)<radius;
+  if(!near(outlook.entrance,3.4)&&!near(outlook.path.at(-1),2.5)&&!near(outlook.site,5.8))return;
+  state.flags[outlookFlag(field)]=true;
+  music.play("stanceShift");
+  toast(`숨은 길 발견! ${outlook.name}으로 이어져요.`);
+  save();
+}
+
 function renderField() {
   fieldGuide.hidden = Boolean(panelMode || state.battle);
   fieldControls.hidden = Boolean(panelMode || state.battle);
@@ -964,9 +980,10 @@ function renderField() {
   indicator.hidden = Boolean(panelMode || state.battle || !nearest);
   chapterRibbon.hidden = field.id !== "castle" || fieldGuide.hidden;
   if (fieldGuide.hidden) return;
-  const palace = field.id === "castle" ? castlePlace(player.z) : null;
   const outlook = field.outlook;
-  const atOutlook = outlook && Math.hypot(player.x-outlook.site[0],player.z-outlook.site[1]) < 9.0;
+  const atOutlook = outlookVisible(field,state.flags) && Math.hypot(player.x-outlook.site[0],player.z-outlook.site[1]) < 9.0;
+  const palace = field.id === "castle" && !atOutlook ? castlePlace(player.z) : null;
+  chapterRibbon.hidden = !palace;
   if (palace && chapterRibbon.dataset.place !== palace.name) {
     chapterRibbon.dataset.place = palace.name;
     chapterRibbon.innerHTML = `<span class="chapter-card"><small>월영성</small><strong>${palace.name}</strong></span>`;
@@ -996,8 +1013,8 @@ function renderField() {
   if (!expeditionRoot.hidden) {
     drawFieldMap(minimap, field, player, fauna, state.flags, gustActive());
     mapStamp.textContent = field.id === "castle" ? (state.cleared.includes("castle") ? "성주 격파" : "월영성") : `지역 완료 ${state.cleared.length} / ${REGIONS.length}`;
-    mapOutlook.hidden = !outlook;
-    if(outlook)mapOutlook.textContent = `${outlook.name} · ${state.flags["outlook:"+field.id] ? "보물 발견" : "샛길"}`;
+    mapOutlook.hidden = !outlookVisible(field,state.flags);
+    if(!mapOutlook.hidden)mapOutlook.textContent = `${outlook.name} · ${state.flags["outlook:"+field.id] ? "보물 발견" : "샛길"}`;
     const unit = state.crew[state.active];
     const max = companionMax(state.active, unit.xp);
     const level = companionLevel(unit.xp);
@@ -1213,6 +1230,7 @@ function loop(now) {
   finishImpactHealth();
   if (!panelMode && !state.battle && state.active) {
     walk(dt);
+    discoverOutlook();
     updateFauna(dt);
     if (time >= nextHud) {
       nearest = getNearest();

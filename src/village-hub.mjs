@@ -71,6 +71,7 @@ function paperLamp(group,x,y,z,shade){
 }
 
 function exhibit(root,point,height){
+  if(point.kind==="chest")return null;
   const {kind,x,z}=point,back=kind==="care"?z-1.22:z-.88;
   const building=joint(root,x,height(x,back),back);
   const {add,flush}=batches(building,materialFor);
@@ -179,7 +180,7 @@ function villageTrees(root,height){
 }
 
 export function villageHub(root,height,field){
-  villageGround(root,height);
+  villageGround(root,height,field.outlook);
   const {add,flush}=batches(root);
   const random=seeded(19863);
   const care=field.points.map(p=>exhibit(root,p,height)).find(Boolean);
@@ -219,7 +220,7 @@ export function villageHub(root,height,field){
   flush();
   const canopy=villageTrees(root,height);
   const obstacles=field.props.filter(([kind])=>kind==="house").map(([,x,z])=>[x,height(x,z),z,1.81,1.33,2.69]);
-  for(const point of field.points)obstacles.push([point.x,height(point.x,point.z),point.z-.96,point.kind==="portal"?2.36:1.27,.64,2.42]);
+  for(const point of field.points)if(point.kind!=="chest")obstacles.push([point.x,height(point.x,point.z),point.z-.96,point.kind==="portal"?2.36:1.27,.64,2.42]);
   for(const [x,z,scale] of canopy.placements)obstacles.push([x,height(x,z),z,.62*scale,.62*scale,3.55*scale]);
   return {waterClocks:[],obstacles,landmarks:[],care,
     update(quality,scale){canopy.sprays.castShadow=quality!=="light"&&scale>.86;},

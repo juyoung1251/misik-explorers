@@ -93,7 +93,11 @@ function drawFieldMap(canvas, field, player, fauna, flags, wind) {
     : field.route ?? [[0,14],[0,7],[-1,2],[1,-4],[0,-10],[0,-18]];
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  if(field.outlook){
+  if(outlookVisible(field,flags)){
+    const {deck,rooms}=field.outlook;
+    ctx.fillStyle="#738b927d";
+    if(deck)ctx.fillRect(x(deck.x-deck.width*.5),z(deck.z-deck.depth*.5),deck.width*ux,deck.depth*uz);
+    for(const [left,back,right,front] of rooms??[])ctx.fillRect(x(left),z(back),(right-left)*ux,(front-back)*uz);
     ctx.beginPath();
     field.outlook.path.forEach(([px,pz],i) => i ? ctx.lineTo(x(px),z(pz)) : ctx.moveTo(x(px),z(pz)));
     ctx.lineWidth=9;ctx.strokeStyle="#0e1826";ctx.stroke();

@@ -26,12 +26,14 @@ export function dockHeight(x,z,ground) {
   return ground+(dock.top-ground)*west*east*far*near;
 }
 
-function plankDeck(root){
+export function pierPlanks(root,layout=dock){
   const geometry=new T.BufferGeometry(),positions=[],uv=[],seeds=[],colors=[],indices=[];
   const random=seeded(57291),tone=new T.Color(),edge=new T.Color(),old=new T.Color("#68665b");
-  const {left,right,near,far,top}=dock,depth=(near-far)/16;
-  for(let row=0;row<16;row++){
-    const z=far+(row+.5)*depth,seam=left+4.19+row%3*1.08;
+  const {left,right,near,far,top}=layout;
+  const rows=layout===dock?16:Math.ceil((near-far)/.37),depth=(near-far)/rows;
+  for(let row=0;row<rows;row++){
+    const seam=layout===dock?left+4.19+row%3*1.08:left+(right-left)*(.40+(row%3)*.096);
+    const z=far+(row+.5)*depth;
     for(const [lo,hi] of [[left,seam],[seam,right]]){
       tone.set(wood[(row+(lo===left?0:2))%wood.length]).lerp(old,random()*.23);
       const k=positions.length/3;
@@ -192,7 +194,7 @@ function harborWater(root) {
   }};
 }
 
-function fishingSkiff(root,x,z,heading,clock,index) {
+export function fishingSkiff(root,x,z,heading,clock,index) {
   const boat=joint(root,x,.12,z);boat.rotation.y=heading;
   const {add,flush}=batches(boat);
   const slats=13;
@@ -283,7 +285,7 @@ export function pierCourt(root,height) {
   const sea=harborWater(root);
   seaCliffs(root);
   const coast=pierCoast(root,height);
-  const deck=plankDeck(root);
+  const deck=pierPlanks(root);
   const center=(dock.left+dock.right)*.5,dockWidth=dock.right-dock.left,depth=dock.near-dock.far;
   for(let row=0;row<16;row++) {
     const z=dock.far+(row+.5)*depth/16;
