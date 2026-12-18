@@ -27,7 +27,8 @@ import { forgeMistTexture } from "./forge-court.mjs";
 import { villageHub } from "./village-hub.mjs";
 import { villageCare, villageCarePose } from "./village-care.mjs";
 import { buildRegionalScenery, regionalLight } from "./region-scenery.mjs";
-import { impactWeight, stageSurface } from "./stage-surface.mjs";
+import { stageSurface } from "./stage-surface.mjs";
+import { impactWeight, techniqueAccent } from "./technique-motion.mjs";
 
 export { impactDelay, followImpactDelay } from "./battle-visuals.mjs";
 export { WATER_RELEASE } from "./water-strike.mjs";
@@ -759,14 +760,15 @@ export function createScene(canvas, worldData) {
     const ember=pose.emberForm;
     const acorn=frame.friend.key==="acorn";
     const step=acorn&&ember&&pose.forward<0?pose.forward*.47:pose.forward;
-    const balance=forest?null:impactWeight(frame.fx,frame.time,!hostile&&f.guardian,frame.still);
+    const balance=impactWeight(frame.fx,frame.time,!hostile&&f.guardian,frame.still);
+    const accent=techniqueAccent(frame.fx,pose,frame.still);
     const recoil=forest?pose.hurt*(liquid?.48:ember?.48:.35)-pose.counterweight*.068:balance?.travel??0;
     const spread=openingInDew?.distance??0;
     const deltaA=(hostile?-recoil:step-trust*.12)-spread*.66;
     const enemyRecoil=elderWeight?.travel??(hostile?0:recoil);
     const deltaB=(hostile?-step:0)+enemyRecoil-trust*(length-.99)*.66+flinchAway*.38+spread*.10;
-    const cutStagger=pose.cutRecoil*.24;
-    const sideA=hostile?-cutStagger:pose.lateral,sideB=(hostile?-pose.lateral:cutStagger)+(elderWeight?.side??0);
+    const stagger=(balance?.side??0)*(forest?.50:1);
+    const sideA=hostile?-stagger:pose.lateral,sideB=(hostile?-pose.lateral:stagger)+(elderWeight?.side??0);
     const movedA=blend(arrivalRoots?.friend.x??ax,ax+xAxis*deltaA+zAxis*sideA,settle);
     const drift=arrival?.sideslip??0,surge=arrival?.surge??0;
     const movedB=blend(arrivalRoots?.wild.x??bx,bx+xAxis*deltaB+zAxis*sideB,wildSettle)+zAxis*drift+xAxis*surge;
@@ -785,7 +787,7 @@ export function createScene(canvas, worldData) {
     const animation={time:frame.time,dt:frame.dt,still:frame.still};
     const acting={jump:pose.lift,strike:pose.strike,charge:pose.charge,recover:pose.recover,twist:pose.twist,element:pose.element,age:pose.age,
       firstCut:pose.firstCut,secondCut:pose.secondCut,landing:pose.landing,otterWater:pose.otterWater,emberForm:ember,
-      springForm:pose.springForm,galeForm:pose.galeForm,leafForm:pose.leafForm,forgePlant:pose.forgePlant,
+      springForm:pose.springForm,galeForm:pose.galeForm,leafForm:pose.leafForm,forgePlant:pose.forgePlant,accent,
       terrain:forge||valley?fieldHeight:undefined};
     const receiving={hurt:pose.hurt,flinch:pose.flinch,counterweight:pose.counterweight,cutRecoil:pose.cutRecoil,balance,
       otterReceive:frame.fx?.amount>0?pose.otterReceive:null};
@@ -1330,6 +1332,7 @@ export function createScene(canvas, worldData) {
       dewOpening:openingInDew,umbrellaElder:fightActors[1]?.umbrellaElder,
       pebbleStance:(fightActors[0]??friend)?.pebbleStance,
       acornStance:(fightActors[0]??friend)?.acornStance,
+      techniqueMotion:fightActors.length?{ally:fightActors[0]?.technique,rival:fightActors[1]?.technique}:null,
       forgeImpact:spectacle.forgeImpact,pierWave:spectacle.pierWave,pierDeck:environment?.harbor?.deck,leafCuts:spectacle.leafCuts,
       pierStance:fightActors[1]?.pierStance,pierCoast:environment?.harbor?.coast,
       springStep:spectacle.springStep,forestGround:environment?.floor?.report,forestCanopy:environment?.canopy?.report,

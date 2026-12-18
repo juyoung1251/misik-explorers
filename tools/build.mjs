@@ -6,10 +6,11 @@ import { fileURLToPath } from "node:url";
 const root = await realpath(fileURLToPath(new URL("..", import.meta.url)));
 const inRoot = (...parts) => join(root,...parts);
 const version = JSON.parse(await readFile(inRoot("package.json"),"utf8")).version;
+const portraitAsset = "assets/duel-portraits.webp";
 const projectAssets = [
   "assets/castle-title.png", "assets/castle-keeper.png",
   "assets/castle-glass.js", "assets/world-3d.js", "assets/lantern-expedition.webp",
-  "assets/duel-portraits.webp", "assets/portrait-data.js", "assets/fieldbook-font.css", "assets/fieldbook-font-OFL.txt"
+  portraitAsset, "assets/portrait-data.js", "assets/fieldbook-font.css", "assets/fieldbook-font-OFL.txt"
 ];
 const runtime = ["style.css","exam-data.js","practice-data.js","field-data.js","castle.js","scene.js","learning.js","battle.js","interface.js","game.js"];
 
@@ -45,19 +46,23 @@ const fieldbookFont=await readFile(inRoot("assets","fieldbook-gowun.woff2"));
 await writeFile(inRoot("assets","fieldbook-font.css"),`@font-face{font-family:"Gowun Fieldbook";font-style:normal;font-weight:700;font-display:swap;src:url("data:font/woff2;base64,${fieldbookFont.toString("base64")}") format("woff2")}`);
 
 const entry=await readFile(inRoot("시작하기.html"),"utf8");
+const portrait=await readFile(inRoot(portraitAsset));
 for (const kind of ["offline","web"]) {
   const dir=inRoot("dist",kind);
   await clearOutput(dir);
   let html=entry;
   html=html.replace('<meta name="theme-color"', '<meta name="game-version" content="'+version+'">\n  <meta name="theme-color"');
+  const web=kind==="web";
+  const portraitReference=web?portraitAsset.replace(".webp","."+shortHash(portrait)+".webp"):portraitAsset;
   for (const source of [...runtime,...projectAssets]) {
-    const content=await readFile(inRoot(source));
+    let content=source===portraitAsset?portrait:await readFile(inRoot(source));
+    if(web&&source==="style.css")content=Buffer.from(content.toString("utf8").replaceAll(portraitAsset,portraitReference));
     if(content.byteLength>25*1024*1024)throw Error("배포 파일 크기 초과 "+source);
     const ext=/\.(js|css)$/.exec(source);
     // Change the URL when the content changes, even for caches that ignore query parameters.
-    const reference=kind==="web"&&ext?source.slice(0,-ext[0].length)+"."+shortHash(content)+ext[0]:source;
+    const reference=source===portraitAsset?portraitReference:web&&ext?source.slice(0,-ext[0].length)+"."+shortHash(content)+ext[0]:source;
     if (ext) html=html.replaceAll('"'+source+'"','"'+reference+'"');
-    await copyFile(inRoot(source),join(dir,reference));
+    await writeFile(join(dir,reference),content);
   }
   await writeFile(join(dir,kind==="web"?"index.html":"시작하기.html"),html);
   for(const file of ["LICENSE","ASSETS-LICENSE.md"]) await copyFile(inRoot(file),join(dir,file));

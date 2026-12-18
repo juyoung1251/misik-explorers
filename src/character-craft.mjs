@@ -15,6 +15,7 @@ import { sculptOtterMouth,otterEyeAim } from "./otter-expression.mjs";
 import { sculptExplorerEyes,sculptExplorerMouth,sweptExplorerLocks,explorerFacePose } from "./explorer-face.mjs";
 import { wetWoodlandCoat } from "./dew-impact.mjs";
 import { emberVolume } from "./ember-volume.mjs";
+import { taperedDetail } from "./sculpted-detail.mjs";
 import textileAtlas from "../assets/character-materials.webp";
 
 const surfaces=new Map();
@@ -728,6 +729,21 @@ export function tailoredExplorer() {
   model(body,"shirt-collar",[[0,.132,.120],[.012,.181,.157],[.076,.174,.144],[.10,.129,.109]],
     [0,1.412,-.007],brightCloth,"cloth");
   model(body,"neck",[[0,.092,.078],[.032,.113,.098],[.17,.095,.092]], [0,1.43,0],skin,"clay");
+  const shoulderLinen=clothTies(body,[[.023,1.435,.204],[.017,1.355,.244],[-.024,1.222,.300],[-.035,1.105,.306]],
+    .220,paint("canvas","#597b86"),1.22);
+  const shoulderEdge=clothTies(body,[[.024,1.431,.213],[.028,1.365,.264],[.021,1.267,.313],[.017,1.156,.326]],
+    .130,paint("canvas","#7b9d99"),1.22);
+  const gauge=joint(body,.20,1.231,-.216);
+  gauge.rotation.set(.29,-.62,.17);
+  const needle=joint(gauge,0,0,-.027);
+  swell(gauge,[0,0,0],[.138,.146,.045],"#705340","travel-leather");
+  put(gauge,"ring",0,0,-.023,.122,.129,.580,paint("brass","#cfad72"));
+  swell(gauge,[0,.003,-.022],[.105,.109,.018],"#325c61","glaze");
+  put(needle,"jewel",0,0,-.013,.031,.083,.013,"#edc57c",{finish:"metal",cast:false});
+  for(const q of [-1,1]){
+    swell(gauge,[q*.038,.002,-.030],[.013,.010,.008],"#e1c082","brass");
+    swell(gauge,[0,q*.041,-.030],[.010,.013,.008],"#e1c082","brass");
+  }
   const clasp=joint(body,.111,1.165,-.256);
   clasp.rotation.z=-.53;
   swell(clasp,[0,0,0],[.079,.039,.027],"#815d45","leather");
@@ -985,6 +1001,10 @@ export function tailoredExplorer() {
         side:pouchSway*.16+send*(i?.05:-.027)+cover*.062,gust:cover*.10+Math.abs(wave)*.10,clock:time,dt,still});
     }
     coat.pose({wave,turn:pouchSway,cover,send,kneel,recover:returning,time,dt,still});
+    const mantle={forward:wave*.075+cover*.055+send*.088-impact*.056,
+      side:pouchSway*.14+wave*.035+returning*.043,gust:Math.abs(wave)*.115+cover*.135,clock:time,dt,still};
+    shoulderLinen.shape(mantle);shoulderEdge.shape(mantle);
+    needle.rotation.z=.31-lookYaw*.55+pouchSway*.19;
     pointAccuracy=0;
     if(activeAim&&wristLead>.06){
       const {hinge,fingertip}=arms[1].fingers[0];
@@ -1246,6 +1266,13 @@ export function sculptOtter(body,groups) {
   groomedCoat(cheeks,56,787129,[[-.29,-.10,.17,.42,85,.046,-.87],[.10,.29,.17,.42,85,.046,.87],
     [-.34,.39,.60,.91,112,.035,.24],[-.39,-.23,.35,.70,44,.042,-.46],[.23,.39,.35,.70,44,.042,.46]]);
   for(const side of [-1,1]) {
+    const taper=[.030,.037,.028,.004];
+    for(let i=0;i<3;i++){
+      const start=.17+i*.041,high=.702-i*.076;
+      taperedDetail(body,[[side*start,high,.161],[side*(start+.028),high-.035,.212],
+        [side*(start+.040),high-.087,.237],[side*(start+.016),high-.134,.227]],taper,
+      paint("otter-fur",i===0?"#759abc":"#537cac"),15);
+    }
     const ear=joint(head,side*.278,.164,.055);
     groups.ears.push(ear);
     ear.rotation.y=side*-.53;
@@ -2116,6 +2143,12 @@ export function sculptAcorn(body,groups) {
     [0,0,0],"#91a35f","acorn-seed",{around:29,deform:(a,y)=>1+.076*Math.cos(a*4+y*21.)});
   stitch(leaf,[[0,.012,-.010],[.009,.071,-.022],[.014,.151,-.025],[.007,.231,-.011]],
     .006,"#c9bb7a","acorn-bark");
+  const curl=joint(head,.169,1.151,.074);curl.rotation.set(-.41,.25,.36);
+  model(curl,"acorn-folded-leaf",[[0,.008,.008],[.044,.052,.030],[.101,.071,.029,.012],
+    [.166,.056,.021,.022],[.213,.006,.007,.039]], [0,0,0],"#61734a","fur",{around:29});
+  taperedDetail(curl,[[0,.009,-.012],[.009,.076,-.031],[.018,.137,-.032],[.034,.204,-.011]],
+    [.006,.005,.003,.001],paint("acorn-bark","#cdb777"),16);
+  groups.acornSprout=curl;
   const clips=joint(head),flameTips=joint(clips);
   for(const side of [-1,1]) {
     const band=joint(clips,side*.262,.769,-.315);band.rotation.set(.31,-side*.62,-side*.25);

@@ -4,7 +4,7 @@ import { dappledMaterial } from "./dew-light.mjs";
 
 const lichens=[[-1.05,.42,.33,.13],[.91,.66,.30,.13],[1.74,.64,.24,.09],
   [-2.01,.60,.28,.15],[2.64,.42,.27,.13],[.08,.34,.41,.10],[-.42,.83,.18,.055]];
-let stoneGeometry,lichenGeometry,stoneSurface,lichenSurface;
+let stoneGeometry,lichenGeometry,ridgeGeometry,stoneSurface,lichenSurface,ridgeSurface;
 
 function shellAt(angle,r,out){
   const c=Math.cos(angle),s=Math.sin(angle);
@@ -138,15 +138,57 @@ function createLichens(){
   return geometry;
 }
 
+function createQuartzRidges(){
+  const positions=[],colors=[],indices=[];
+  const p=new T.Vector3(),shale=new T.Color("#797968"),quartz=new T.Color("#c4baa0"),mica=new T.Color("#b89c71"),tint=new T.Color();
+  const seams=[
+    {at:-1.71,turn:.89,from:.40,to:.98,width:.036},
+    {at:-.79,turn:-.42,from:.60,to:.96,width:.041},
+    {at:.77,turn:.66,from:.36,to:.93,width:.052},
+    {at:1.30,turn:.30,from:.59,to:.99,width:.034},
+    {at:2.74,turn:.84,from:.40,to:.94,width:.048},
+    {at:-2.7,turn:-.45,from:.51,to:.91,width:.029}
+  ];
+  const length=26;
+  for(const [i,{at,turn,from,to,width}] of seams.entries()){
+    const start=positions.length/3;
+    for(let j=0;j<=length;j++){
+      const t=j/length,r=blend(from,to,t);
+      const a=at+turn*t+.047*Math.sin(t*23+i)+.038*Math.sin(t*11);
+      const span=width*Math.sin(t*PI)**.45*(.71+.29*Math.cos(t*44+i));
+      for(const side of [-1,0,1]){
+        shellAt(a+span*side,r,p);
+        positions.push(p.x,p.y+(1-Math.abs(side))*(.010+.009*Math.sin(t*PI))+.0038,p.z);
+        tint.copy(shale).lerp(i%3===0?mica:quartz,(side===0?.84:.49)*(.78+.22*Math.sin(t*17+i)));
+        colors.push(tint.r,tint.g,tint.b);
+      }
+      if(j<length)for(let lane=0;lane<2;lane++){
+        const n=start+j*3+lane;
+        indices.push(n,n+1,n+3,n+1,n+4,n+3);
+      }
+    }
+  }
+  const mesh=new T.BufferGeometry();
+  mesh.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  mesh.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  mesh.setIndex(indices);
+  mesh.computeVertexNormals();
+  return mesh;
+}
+
 export function pebbleShell(body){
   stoneGeometry??=createShell();
   lichenGeometry??=createLichens();
+  ridgeGeometry??=createQuartzRidges();
   stoneSurface??=rockMaterial();
   lichenSurface??=dappledMaterial(new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide}));
+  ridgeSurface??=dappledMaterial(new T.MeshPhysicalMaterial({vertexColors:true,roughness:.58,clearcoat:.27,side:T.DoubleSide}));
   const carapace=new T.Mesh(stoneGeometry,stoneSurface),lichen=new T.Mesh(lichenGeometry,lichenSurface);
   carapace.name="Stratified river stone";
   carapace.castShadow=carapace.receiveShadow=true;
   lichen.receiveShadow=true;
-  carapace.add(lichen);body.add(carapace);
+  const quartz=new T.Mesh(ridgeGeometry,ridgeSurface);
+  quartz.name="Raised quartz seams";quartz.receiveShadow=true;
+  carapace.add(quartz,lichen);body.add(carapace);
   return carapace;
 }

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { PI, TAU, joint, put, smooth } from "./visual.mjs";
 import { eye, model, paint, stitch, swell } from "./character-craft.mjs";
+import { taperedDetail } from "./sculpted-detail.mjs";
 
 const wingShapes={
   upper:[[0,-.21,.15,.01],[.20,-.58,.45,.07],[.40,-.76,.56,.16],[.60,-.88,.48,.27],[.80,-.92,.16,.38],[1,-.84,-.78,.48]],
@@ -174,7 +175,8 @@ export function marketGuardian(body,groups) {
 
 export function hornGuardian(body,spec,groups) {
   const {color,pale,detail}=spec;
-  const rootTone="#5f4b48",crest="#c68d64",horn="#c99e76";
+  const rootTone="#483a39",crest="#c68d64",horn="#cfac7f";
+  const outer=paint("brass",horn),inner=paint("stone","#edcea0");
   model(body,"horn-guardian-body",[[.56,.103,.29,0,.143],[.65,.30,.582,0,.169],[.83,.398,.769,0,.189],
     [1.045,.408,.750,0,.189],[1.215,.335,.654,0,.175],[1.307,.25,.50,0,.115],[1.337,.052,.168,0,.052]],
     [0,0,0],color,"fur",{around:49,deform:(a,y)=>1+.047*Math.sin(a*5+y*4)});
@@ -196,6 +198,8 @@ export function hornGuardian(body,spec,groups) {
       lock.rotation.set(.29+i*.12,side*.19,side*(.29+i*.19));
       model(lock,"horn-guardian-neck-lock",[[-.38,.005,.008,.044],[-.293,.043,.043,.022],[-.182,.087,.053],[-.047,.105,.062],[.069,.062,.041]],
         [0,0,0],i%2?pale:crest,"fur",{around:23});
+      taperedDetail(lock,[[0,.029,-.021],[side*.016,-.095,-.053],[side*.023,-.206,-.024],[side*.031,-.327,.026]],
+        [.021,.030,.018,.002],paint("fur",i%2?"#e4ba88":"#b38365"),18);
     }
     for(let i=0;i<6;i++) {
       const z=-.085+i*.126;
@@ -223,13 +227,16 @@ export function hornGuardian(body,spec,groups) {
       [[[side*.275,.438,.107],[side*.366,.482,.007],[side*.453,.575,-.075]],.056],
       [[[side*.352,.563,.128],[side*.484,.617,.161],[side*.566,.682,.148]],.049]
     ];
-    for(const [points,radius] of branches) {
-      stitch(twig,points,radius*.77,horn,"stone");
+    for(const [i,[points,radius]] of branches.entries()) {
+      taperedDetail(twig,points,[radius,radius*.87,radius*.59,radius*.072],i?inner:outer,i?23:39);
     }
     for(const [x,y,z,size] of [[.453,.575,-.075,.10],[.161,.61,.035,.074],[.438,.734,.075,.09],[.566,.680,.148,.106]]){
       const gem=put(twig,"jewel",side*x,y,z,size,size*1.55,size,paint("glaze",detail));
       gem.rotation.z=-side*.21;
     }
+    const cuff=joint(twig,side*.034,.118,.010);cuff.rotation.z=-side*.21;
+    model(cuff,"wind-guardian-horn-inlay",[[0,.091,.092],[.019,.092,.086],[.064,.077,.071],[.082,.063,.063]],
+      [0,0,0],"#997953","brass",{around:28});
   }
   const tail=groups.tail;tail.position.set(0,1.05,.86);
   const plume=model(tail,"horn-fan-tail",[[-.265,.006,.010],[-.171,.098,.090],[-.080,.153,.099],[.039,.119,.085],[.100,.06,.063]],

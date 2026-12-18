@@ -28,27 +28,6 @@ function particles(root,geometry,material){
   return mesh;
 }
 
-// Recoil begins when HP changes, then the receiving creature catches its weight and settles.
-export function impactWeight(fx,time,heavy,still) {
-  if(still||!fx?.amount||!fx.delay)return null;
-  const after=time-fx.time-fx.delay/1000;
-  const follow=fx.follow ? (fx.follow-fx.delay)/1000 : null;
-  if(after<0||after>(follow??0)+.81)return null;
-  function transfer(t) {
-    const hit=smooth(0,.075,t)*(1-smooth(.105,.37,t));
-    const catchStep=smooth(.090,.206,t)*(1-smooth(.225,.41,t));
-    const settle=smooth(.26,.43,t)*(1-smooth(.45,.73,t));
-    return {travel:hit*.31+catchStep*.15+settle*.097,tip:hit*.33-settle*.14,plant:catchStep};
-  }
-  const first=transfer(after),second=follow===null?null:transfer(after-follow);
-  const weight=clamp(fx.amount*.023,.47,1)*(heavy?.73:1);
-  return {
-    travel:(first.travel+(second?.travel??0)*.96)*weight,
-    tip:(first.tip-(second?.tip??0)*.61)*weight,
-    plant:Math.max(first.plant,(second?.plant??0)*.83)*weight
-  };
-}
-
 export function stageSurface(root) {
   const mesh=[particles(root,chip,surfacePaint),particles(root,splash,wetPaint),particles(root,splash,hotPaint)];
   const tone=new T.Color();
@@ -99,8 +78,9 @@ export function stageSurface(root) {
         const age=time-fx.time-delay/1000;
         if(marks&bit||age<0||age>.31)return;
         marks|=bit;
-        const x=to[0]-ux*.19+uz*side*.18,z=to[2]-uz*.19-ux*side*.18;
-        emit(x,z,ux,uz,amount,time,0,light?6:13);
+        const slash=element==="double"?side*.66:0;
+        const x=to[0]-ux*.19+uz*side*(slash?.34:.18),z=to[2]-uz*.19-ux*side*(slash?.34:.18);
+        emit(x,z,ux+uz*slash,uz-ux*slash,amount,time,0,light?6:13);
         if(wet||hot)emit(x,z,ux,uz,amount*.87,time,wet?1:2,light?4:9);
       };
       land(fx.delay,2,-1);
