@@ -1725,8 +1725,9 @@ function pebbleLeg(body,side,rank){
 }
 
 export function sculptPebble(body,groups,variant="pebble") {
-  const pottery=variant==="gJangyard";
-  const rust=pottery?"#593e65":"#a95146",bronze=pottery?"#896382":"#c8795b";
+  const jarCrab=variant==="jarCrab";
+  const pottery=variant==="gJangyard"||jarCrab;
+  const rust=jarCrab?"#54716c":pottery?"#593e65":"#a95146",bronze=jarCrab?"#927275":pottery?"#896382":"#c8795b";
   const cream=pottery?"#f3ca8f":"#f0c497",slate=pottery?"#725c7d":"#686d64";
   const shellRelief=(a,y)=>1+.084*Math.sin(3*a+y*8)+.054*Math.sin(7*a+y*11);
   model(body,"pebble-crustacean",[[.07,.03,.06],[.17,.40,.34],[.30,.52,.59],[.44,.58,.64],[.55,.54,.60],
@@ -1737,19 +1738,22 @@ export function sculptPebble(body,groups,variant="pebble") {
   else pebbleShell(body);
   if(pottery) {
     const jar=joint(body,0,.64,.151);jar.rotation.z=-.16;
+    if(jarCrab){jar.scale.setScalar(.88);jar.rotation.set(.06,.48,.18);}
     model(jar,"moon-jar-guardian",[[.04,.19,.18],[.140,.426,.409],[.296,.541,.520],[.455,.473,.459],[.584,.329,.322],
       [.647,.284,.292],[.700,.348,.342],[.741,.358,.335],[.770,.300,.275]],
-      [0,0,0],"#795a62","glaze",{around:43,deform:(a,y)=>1+.040*Math.sin(a*5+y*17)});
+      [0,0,0],jarCrab?"#596b66":"#795a62","glaze",{around:43,deform:(a,y)=>1+.040*Math.sin(a*5+y*17)});
     model(jar,"moon-jar-lid",[[.736,.299,.297],[.795,.339,.333],[.836,.281,.254],[.879,.114,.112],[.919,.111,.103],[.940,.039,.042]],
-      [0,0,0],"#ccb181","stone",{around:42});
+      [0,0,0],jarCrab?"#bb8d68":"#ccb181","stone",{around:42});
     for(let i=0;i<5;i++) {
       const a=i*TAU/5;
       const inset=joint(jar,Math.sin(a)*.487,.348,Math.cos(a)*.477);
       inset.rotation.y=a;
       const wave=[];
       for(let j=0;j<20;j++){const t=j/19,theta=t*TAU*1.10;wave.push([Math.cos(theta)*t*.112,.096+Math.sin(theta)*t*.124,.019]);}
-      stitch(inset,wave,.013,"#cdd5af","glaze");
+      stitch(inset,wave,.013,jarCrab?"#e5b989":"#cdd5af","glaze");
     }
+    model(jar,"jar-foot-ring",[[0,.28,.265],[.028,.323,.303],[.079,.348,.319],[.109,.31,.29]],
+      [0,.028,0],jarCrab?"#a47760":"#9d7b73","stone",{around:40});
   }
   const head=groups.head;head.position.set(0,.425,-.484);
   const expression=groups.expression={eyes:[],brows:[]};

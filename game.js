@@ -140,7 +140,7 @@ function toast(message) {
   toastTimeout = setTimeout(() => { toastRoot.hidden = true; }, 3000);
 }
 
-function cueEffect(side, effect, color, amount, element) {
+function cueEffect(side, effect, color, amount, element, finisher) {
   const name=element ?? effect;
   const animate=!motionPreference.matches;
   const delay=animate?(renderer.modern?BistroWorld3D.impactDelay(name):effect==="glassFall"?300:210):0;
@@ -148,8 +148,8 @@ function cueEffect(side, effect, color, amount, element) {
   const second=follow?Math.floor(amount/2):0;
   const departure=animate&&renderer.modern&&side==="friend"&&name==="water"&&state.active==="current"
     ?BistroWorld3D.WATER_RELEASE*1000:0;
-  fx = { side, effect, color, time, amount, element, delay, follow, second, departure, inFlight:false, healthRemaining:amount };
-  music.accent(name,delay,amount);
+  fx = { side, effect, color, time, amount, element, finisher, delay, follow, second, departure, inFlight:false, healthRemaining:amount };
+  music.accent(name,delay,amount,finisher);
   impactAnimation?.cancel();
   impactRoot.hidden = true;
   impactRoot.style.removeProperty("--damage-x");
@@ -345,7 +345,7 @@ function createSoundtrack() {
     });
   }
 
-  function accent(effect,delay,impact) {
+  function accent(effect,delay,impact,finisher) {
     if(!audio||!state.sound||audio.state!=="running"||document.hidden||!impact)return;
     const accents={
       water:[660,2870,196],double:[910,3210,226],ember:[248,1460,102],forgeSlam:[186,2190,77],tideSweep:[360,2510,112],lanternGust:[530,3010,147],
@@ -377,6 +377,14 @@ function createSoundtrack() {
       source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
     }
     const when=audio.currentTime+delay/1000+.014;
+    const finishChords={
+      gForest:[349,469,698],gForge:[87,131,174],gPier:[156,311,392],gMarket:[392,587,784],
+      gValley:[262,392,523],gGarden:[329,493,659],gCastle:[147,220,330],gRidge:[110,220,311],
+      gJangyard:[196,247,392],gObservatory:[293,440,740,880]
+    };
+    if(finisher&&delay>=280){
+      finishChords[finisher]?.forEach((pitch,i)=>tone(pitch,when-.23+i*.073,.23,.025,i===0?"triangle":"sine"));
+    }
     if(effect==="sporeGust"&&delay>=240) whoosh(when-.244,true,.185,.19);
     else if(effect==="tideSweep"&&delay>=240) whoosh(when-.231,true,.092,.24);
     else if(effect==="springStep"&&delay>=350) {

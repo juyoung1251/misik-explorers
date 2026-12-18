@@ -13,6 +13,8 @@ import { balanceForestDuel, forestOtterStance } from "./dew-duel-motion.mjs";
 import { elderFootwork } from "./elder-recoil.mjs";
 import { sculptSoot, sootGait } from "./soot-beetle.mjs";
 import { poseStarGuardian, sculptStarGuardian } from "./star-guardian.mjs";
+import { sculptTrailCreature } from "./trail-creatures.mjs";
+import { creatureDetails } from "./creature-details.mjs";
 
 function detail(root,shape,p,size,color,options) {
   return put(root,shape,...p,...size,color,options);
@@ -92,194 +94,6 @@ export function explorer(variant="hero") {
   return { root,update };
 }
 
-function pup(body,spec,key,groups) {
-  const {color,pale,detail:mark}=spec;
-  const head=groups.head;
-  const regent=spec.model==="regent";
-  const goat=spec.model==="goat";
-  const rabbit=spec.model==="rabbit";
-  const otter=spec.model==="otter";
-  const length=regent?1.21:goat?.99:otter?.78:.69;
-  const width=regent?.84:goat?.63:otter?.63:.58;
-  const feet=regent?.67:goat?.56:.47;
-  ball(body,[0,feet+.18,.13],[width,feet+.30,length],color);
-  ball(body,[0,feet+.26,-.155],[width*.92,feet+.31,length*.76],regent?"#725b96":color);
-  ball(body,[0,feet+.17,-.41],[width*.58,feet+.26,.29],pale);
-  for(const side of [-1,1]) for(const rear of [false,true]) {
-    const leg=joint(body,width*.29*side,feet+.02,rear?.39:-.30);
-    groups.legs.push(leg);
-    oval(leg,[.023*side,-feet*.37,-.007],[width*.37,feet*.95,width*.42],color);
-    oval(leg,[.022*side,-feet*.82,-.038],[width*.44,.16,width*.52],regent?"#7f689e":pale);
-  }
-  head.position.set(0,feet+.55,-.335);
-  ball(head,[0,.02,0],[width*.98,.61,width*.96],regent?pale:color);
-  ball(head,[0,-.095,-width*.32],[width*.81,.347,width*.51],pale);
-  ball(head,[0,-.054,-width*.53],[width*.22,.108,.108],"#352c3d");
-  face(head,width*.26,.071,-width*.415,width*.091,regent?"#ba793c":"#584d59");
-  for(const side of [-1,1]) {
-    const ear=joint(head,side*width*.31,.21,-.012);
-    groups.ears.push(ear);
-    const tall=regent?1.02:goat?.53:rabbit?.72:.23;
-    ear.rotation.z=-side*(regent?.25:.33);
-    if(regent||goat) {
-      detail(ear,"cone",[0,tall*.40,.016],[.277,tall,.29],regent?"#b97666":mark,{pitch:-.15,finish:"metal"});
-      detail(ear,"cone",[-.017*side,tall*.57,-.040],[.227,tall*.70,.15],regent?"#f3b87b":pale,{pitch:-.15,finish:"metal"});
-    } else {
-      ball(ear,[0,tall*.31,.02],[.25,tall,.19],color);
-      ball(ear,[0,tall*.34,-.063],[.132,tall*.73,.05],pale);
-    }
-    if(regent) {
-      oval(head,[side*.29,-.115,-.010],[.324,.46,.48],pale);
-      crystal(head,[side*.19,.145,-.299],[.101,.147,.037],"#dbc185",side*.54);
-      collar(body,feet+.30,-.29,.60,"#c48964");
-    }
-  }
-  const tail=groups.tail;
-  tail.position.set(0,feet*.69,.53);
-  tail.rotation.x=otter?.18:-.12;
-  const tailLength=otter?.76:regent?.88:.28;
-  ball(tail,[0,-.022,tailLength*.32],[width*.45,.19,tailLength],otter?pale:color);
-  if(regent||key==="pouch") {
-    ball(tail,[0,.05,tailLength*.61],[width*.59,.25,tailLength*.69],regent?"#6e598b":mark);
-    crystal(head,[0,-.23,-width*.42],[.223,.131,.09],mark,.08);
-  }
-  if(key==="pouch") {
-    oval(body,[0,feet+.54,.31],[.56,.48,.50],mark);
-    crystal(body,[0,feet+.78,.32],[.13,.21,.109],"#dbc69d",.2);
-  }
-}
-
-function crawler(body,spec,groups) {
-  const {color,pale,detail:mark,model}=spec;
-  const crab=model==="crab",snail=model==="snail";
-  const coreY=crab?.48:.44;
-  ball(body,[0,coreY,.10],[1.01,.67,1.02],color);
-  oval(body,[0,.60,.14],[.95,.56,.89],pale);
-  if(snail) {
-    const shell=joint(body,.06,.66,.21);
-    ball(shell,[0,0,0],[.75,.81,.83],mark);
-    for(let i=0;i<13;i++) {
-      const a=i*.55,r=.041+.014*i;
-      oval(shell,[.359-.011*i,Math.sin(a)*r,Math.cos(a)*r],[.085,.094,.1],pale);
-    }
-  } else {
-    for(const side of [-1,1]) for(let i=0;i<3;i++) {
-      const leg=joint(body,side*.39,.35,-.18+i*.26);
-      groups.legs.push(leg);
-      oval(leg,[side*.17,-.08,.02],[.39,.17,.21],color);
-      oval(leg,[side*.32,-.19,.045],[.20,.21,.21],i===0?mark:color);
-      if(crab&&i===0) {
-        ball(leg,[side*.35,.035,-.163],[.44,.33,.42],color);
-        crystal(leg,[side*.428,.055,-.36],[.214,.155,.236],pale,side*.25);
-      }
-    }
-    for(let i=0;i<6;i++) crystal(body,[(i%2?1:-1)*.23,.82-(i%3)*.038,-.15+(i%3)*.23],[.16,.051,.125],mark,.1);
-  }
-  const head=groups.head;
-  head.position.set(0,.55,-.40);
-  ball(head,[0,0,0],[.57,.40,.48],color);
-  ball(head,[0,-.043,-.151],[.445,.235,.194],pale);
-  face(head,.157,.025,-.233,.071);
-  if(snail||!crab) for(const side of [-1,1]) {
-    const antenna=joint(head,side*.15,.10,-.07);
-    groups.ears.push(antenna);
-    tube(antenna,[0,0,0],[side*.11,.24,-.12],.025,color);
-    ball(antenna,[side*.11,.25,-.12],[.115,.117,.113],mark);
-  }
-}
-
-function aerial(body,spec,groups) {
-  const {color,pale,detail:mark,model}=spec;
-  const moth=model==="moth",fish=model==="fish";
-  const head=groups.head;
-  ball(body,[0,.60,.09],[moth?.51:.65,.75,fish?1.05:.79],color);
-  ball(body,[0,.53,-.24],[.46,.58,.36],pale);
-  head.position.set(0,.92,-.299);
-  ball(head,[0,0,0],[.52,.45,.46],color);
-  ball(head,[0,-.075,-.14],[.396,.243,.225],pale);
-  face(head,.144,.052,-.207,.060);
-  if(!moth&&!fish) crystal(head,[0,-.026,-.276],[.129,.172,.192],mark);
-  for(const side of [-1,1]) {
-    const wing=joint(body,side*.24,.72,.06);
-    groups.wings.push(wing);
-    const span=moth?1.22:fish?.38:.63;
-    detail(wing,"sphere",[side*span*.40,0,.153],[span,.095,moth?.98:.64],color,{turn:side*.32});
-    detail(wing,"sphere",[side*span*.42,.044,.214],[span*.80,.037,moth?.77:.46],pale,{turn:side*.30});
-    if(moth) {
-      oval(wing,[side*.39,.02,.543],[.53,.073,.48],mark);
-      crystal(wing,[side*.58,.075,.13],[.28,.055,.25],mark,.17);
-    } else {
-      for(let i=0;i<3;i++) oval(wing,[side*(span*.60-i*.06),.005,.29+i*.071],[.25,.065,.23],i===0?mark:color);
-    }
-  }
-  groups.tail.position.set(0,.52,.47);
-  const pitch=fish?-.29:.38;
-  detail(groups.tail,"rock",[0,.02,.201],[fish?.47:.43,fish?.40:.14,.53],mark,{pitch});
-  if(moth) for(const side of [-1,1]) {
-    const antenna=joint(head,side*.10,.127,-.02);
-    groups.ears.push(antenna);
-    tube(antenna,[0,0,0],[side*.10,.26,-.08],.023,pale);
-    ball(antenna,[side*.102,.28,-.08],[.087,.094,.083],mark);
-  }
-}
-
-function sprout(body,spec,groups) {
-  const {color,pale,detail:mark,model}=spec;
-  const mushroom=model==="mushroom";
-  ball(body,[0,.50,.01],[.70,.74,.62],mushroom?pale:color);
-  const head=groups.head;
-  head.position.set(0,.80,-.09);
-  ball(head,[0,-.035,.01],[.61,.53,.58],mushroom?pale:color);
-  face(head,.172,.048,-.263,.067);
-  for(const side of [-1,1]) {
-    const foot=joint(body,side*.24,.19,-.03);
-    groups.legs.push(foot);
-    ball(foot,[0,-.072,-.022],[.27,.24,.36],mushroom?mark:pale);
-    oval(body,[side*.29,.437,-.047],[.23,.36,.258],color);
-  }
-  if(mushroom) {
-    ball(head,[0,.323,.045],[1.29,.68,1.15],color);
-    oval(head,[0,.191,.062],[1.18,.166,1.00],mark);
-    for(let i=0;i<6;i++) {
-      const a=i*2.399;
-      ball(head,[Math.sin(a)*.44,.45-(i%3)*.06,Math.cos(a)*.38],[.163,.057,.148],pale);
-    }
-  } else {
-    for(let i=0;i<7;i++) {
-      const a=i*PI*2/7;
-      oval(head,[Math.sin(a)*.264,.27,Math.cos(a)*.256],[.287,.17,.234],mark);
-    }
-    detail(head,"cone",[0,.415,.031],[.40,.55,.39],"#ed9c52",{pitch:.13,finish:"glow"});
-    detail(head,"cone",[.032,.451,.018],[.211,.49,.201],pale,{finish:"glow"});
-  }
-}
-
-function expeditionDetails(key,spec,body,groups) {
-  if(key==="gustFinch") {
-    for(const [i,wing] of groups.wings.entries()) {
-      const side=i===0?-1:1;
-      for(let plume=0;plume<3;plume++) {
-        detail(wing,"jewel",[side*(.47+plume*.116),-.012,.30-plume*.044],[.22,.06,.52-plume*.064],plume%2?spec.pale:spec.detail,{turn:side*.45,finish:"skin"});
-      }
-    }
-  } else if(key==="jarCrab") {
-    const jar=joint(body,0,.72,.16);
-    detail(jar,"orb",[0,.29,0],[.93,.82,.84],spec.color,{finish:"stone"});
-    detail(jar,"disk",[0,.60,0],[.69,.095,.64],spec.detail,{finish:"metal"});
-    detail(jar,"disk",[0,.68,0],[.54,.087,.53],spec.pale,{finish:"stone"});
-    for(let i=0;i<8;i++) {
-      const angle=i*PI/4;
-      crystal(jar,[Math.sin(angle)*.432,.26,Math.cos(angle)*.403],[.13,.14,.11],spec.pale,angle);
-    }
-  } else if(key==="cometFox") {
-    groups.tail.rotation.x=-.47;
-    for(const side of [-1,1]) {
-      detail(groups.tail,"orb",[side*.135,.12,.35],[.19,.23,.73],spec.detail,{turn:side*.38,finish:"skin"});
-      crystal(groups.head,[side*.19,.27,-.078],[.13,.30,.11],spec.pale,side*.31);
-    }
-  }
-}
-
 const techniqueStance={
   water:{fold:.13,reach:.19,stretch:.17,wing:.10,tail:.37},
   double:{fold:.21,reach:.23,stretch:.10,wing:.34,tail:.46},
@@ -294,14 +108,13 @@ export function creature(key,spec) {
   const body=joint(root);
   const groups={ head:joint(body),tail:joint(body),legs:[],wings:[],ears:[],arms:[] };
   const air=["moth","bird","fish"].includes(spec.model);
-  const long=["otter","rabbit","goat","regent"].includes(spec.model);
   const heavy=["crab","beetle","snail"].includes(spec.model);
   const shadow=contact(root,spec.guardian?2.05:heavy?1.41:1.12,spec.guardian?1.4:1.00);
   if(key==="gCastle") moonRegent(body,groups);
   else if(key==="gObservatory") sculptStarGuardian(body,groups);
   else if(key==="gForest") sculptElder(body,groups);
   else if(key==="current") sculptOtter(body,groups);
-  else if(["pebble","gJangyard"].includes(key)) sculptPebble(body,groups,key);
+  else if(["pebble","gJangyard","jarCrab"].includes(key)) sculptPebble(body,groups,key);
   else if(key==="gPier") pierGuardian(body,groups);
   else if(key==="acorn") sculptAcorn(body,groups);
   else if(key==="sprig") sculptSprig(body,groups);
@@ -313,11 +126,8 @@ export function creature(key,spec) {
   else if(key==="gValley") springGuardian(body,groups);
   else if(key==="gRidge") hornGuardian(body,spec,groups);
   else if(key==="gGarden") gardenGuardian(body,spec,groups);
-  else if(long) pup(body,spec,key,groups);
-  else if(heavy) crawler(body,spec,groups);
-  else if(air) aerial(body,spec,groups);
-  else sprout(body,spec,groups);
-  expeditionDetails(key,spec,body,groups);
+  else sculptTrailCreature(body,spec,key,groups);
+  creatureDetails(body,groups,key);
   const crestY=key==="current"?.55:key==="acorn"?1.53:key==="pebble"?.40:spec.model==="mushroom"?.70:.43;
   const genericGrowth=!groups.partnerGrowth&&!spec.guardian;
   const crest=genericGrowth?crystal(groups.head,[0,crestY,-.02],[.174,.245,.144],"#f1cf8e",.14):null;
@@ -352,6 +162,10 @@ export function creature(key,spec) {
   else if(groups.soot) soles=soleAnchors(toes(groups.soot.legs),-.055,-.043,.090,.127);
   else if(groups.riverLegs) soles=soleAnchors(toes(groups.riverLegs),0,0,.126,.145);
   else if(groups.astral) soles=soleAnchors(groups.astral.legs.map(({hock})=>hock),-.195,-.045,.112,.133);
+  else if(groups.soleRig){
+    const {pivots,y,z,width,depth}=groups.soleRig;
+    soles=soleAnchors(pivots,y,z,width,depth);
+  }
   let gait=0,guardPose=0,regard=0,forestPlanted=false,acornPlanted=false,waveOtter=null,pebblePose=null,acornPose=null;
   let walkPhase=0,turnBank=0;
   let elderExpression=null,techniqueReport;
@@ -359,7 +173,7 @@ export function creature(key,spec) {
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
     arrival=null,cutRecoil=0,otterWater=null,otterReceive=null,emberForm=null,springForm=null,galeForm=null,leafForm=null,
-    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel,acornDuel,otterFocus,elderFocus,forgeFocus,coolingAge=-1,travel,onStep,balance,accent}) {
+    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel,acornDuel,otterFocus,elderFocus,forgeFocus,coolingAge=-1,travel,onStep,balance,accent,guardianArrival}) {
     const priorHalf=Math.floor(walkPhase/PI);
     if(travel&&!still)walkPhase+=travel.distance*(heavy?2.92:3.36);
     const phase=travel?walkPhase:time*(run?14:10)+x*.36;
@@ -909,6 +723,25 @@ export function creature(key,spec) {
       }
     }
     if(groups.astral)poseStarGuardian(groups.astral,{time,still,gait,phase,charge,strike,flinch,guardPose,balance});
+    if(guardianArrival){
+      const {bank,bow,display,step}=guardianArrival;
+      body.rotation.x+=bow*.57;
+      body.rotation.z+=bank*.74;
+      body.position.y-=Math.max(0,bow)*.096;
+      groups.head.rotation.x-=bow*.91-display*.15;
+      groups.head.rotation.z-=bank*.38;
+      for(const [i,wing] of groups.wings.entries()){
+        const side=i%2?1:-1;
+        wing.rotation.z+=side*display*.61;
+        wing.rotation.y-=side*display*.26;
+      }
+      for(const [i,arm] of groups.arms.entries()){
+        const side=i%2?1:-1;
+        arm.rotation.x-=display*.73+step*.25;
+        arm.rotation.z+=side*display*.48;
+      }
+      if(groups.crown)groups.crown.rotation.x-=display*.23;
+    }
     techniqueReport=accent||balance?{accent:accent?.name,hit:balance?.name,beat:balance?.hit,
       travel:balance?.travel,side:balance?.side,cover:balance?.cover,twist:body.rotation.y,lean:body.rotation.x}:null;
     if(elderFeet){

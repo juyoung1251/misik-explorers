@@ -9,6 +9,19 @@ const GUARDIAN_COUNTERS = {
   gGarden: { effect: "petalGale", title: "꽃바람 돌개", windup: "꽃갓 왕관새가 꼬리깃을 펼쳐 꽃잎을 모아요!", color: "#efb1c6" }
 };
 
+const GUARDIAN_FINISHERS = {
+  gForest:"천 개의 포자 우산",
+  gForge:"용광로 낙인",
+  gPier:"쌍너울의 포옹",
+  gMarket:"달등의 행렬",
+  gValley:"일곱 샘의 기둥",
+  gGarden:"꽃비의 나선",
+  gCastle:"쌍월 개벽",
+  gRidge:"고개를 가르는 바람",
+  gJangyard:"달옹기 파편진",
+  gObservatory:"별자리 낙화"
+};
+
 function shownCastleSeals(b) {
   if (!b?.castle) return 0;
   const pending = b.phase === "feedback" && (b.seal === 2 || b.seal === 4)
@@ -213,6 +226,20 @@ function createBattle(state, io) {
     io.refresh();
   }
 
+  function counterFX(b,effect,color,damage,sound=effect) {
+    let finisher;
+    if(b.guardian&&damage>0){
+      const attack=b.guardianAttacks??0;
+      b.guardianAttacks=attack+1;
+      if(attack%3===0&&GUARDIAN_FINISHERS[b.enemy]){
+        finisher=b.enemy;
+        b.log=`${GUARDIAN_FINISHERS[finisher]}! 내 동료가 ${damage} 피해를 받았어요.`;
+      }
+    }
+    io.effect("enemy",effect,color,damage,undefined,finisher);
+    io.sound(sound);
+  }
+
   function enemyTurn() {
     const b = fight();
     const player = state.crew[state.active];
@@ -226,8 +253,7 @@ function createBattle(state, io) {
       b.phase = player.hp > 0 ? "choose" : "lost";
       b.log = `${trial.name} 반격 · ${damage} 피해${b.expeditionGuard ? " (봉인 돌파로 감소)" : ""}`;
       const fx = b.expedition === "ridge" ? "inkWave" : b.expedition === "jangyard" ? "ivoryArc" : "glassFall";
-      io.effect("enemy",fx,trial.ink,damage);
-      io.sound(fx);
+      counterFX(b,fx,trial.ink,damage);
     } else if (b.castle) {
       const stance = castleStance(b.seal);
       const changesStance = (b.seal === 2 || b.seal === 4) && b.move === "shield" && !missed;
@@ -236,8 +262,7 @@ function createBattle(state, io) {
       b.phase = player.hp > 0 ? "choose" : "lost";
       b.log = changesStance ? `성주가 ${stance.name} 자세를 취해요. 다음 시련에 대비하세요.`
         : `성주의 ${stance.counter}! 동료가 ${damage} 피해를 받았어요.`;
-      io.effect("enemy", changesStance ? "stanceShift" : stance.attack, stance.ink, damage);
-      io.sound(changesStance ? "stanceShift" : stance.chime);
+      counterFX(b,changesStance?"stanceShift":stance.attack,stance.ink,damage,changesStance?"stanceShift":stance.chime);
     } else if (b.guardian && !b.garden && !b.guard && wardHealth > 0 && b.enemyHp <= wardHealth) {
       if (b.challenge && b.wards === 1) {
         const index = CASTLE_TRIALS.indexOf(b.guardArea);
@@ -257,8 +282,7 @@ function createBattle(state, io) {
       b.log = `${SPECIES[b.enemy].name}의 ${counter?.title ?? "반격"}! 내 동료가 ${damage} 피해를 받았어요.`;
       b.phase = player.hp > 0 ? "choose" : "lost";
       const effect = counter?.effect ?? "hit";
-      io.effect("enemy", effect, counter?.color ?? (b.garden ? "#f2bbce" : "#ffc092"), damage);
-      io.sound(effect);
+      counterFX(b,effect,counter?.color??(b.garden?"#f2bbce":"#ffc092"),damage);
     }
     io.save();
     io.refresh();
@@ -375,10 +399,11 @@ function createBattle(state, io) {
     let content;
     if (b.phase === "choose") {
       const guardianCounter = GUARDIAN_COUNTERS[b.enemy];
-      const windingUp = Boolean(guardianCounter && impact?.effect === guardianCounter.effect && impact.pending > 0);
+      const finisher=impact?.pending>0&&GUARDIAN_FINISHERS[impact.finisher];
+      const windingUp=Boolean(finisher||(guardianCounter&&impact?.effect===guardianCounter.effect&&impact.pending>0));
       content = `${bar}<h2 tabindex="-1" data-battle-focus>${b.reviewId ? "복습할 문제가 돌아왔어요" : trial?.name ?? "기술을 골라요"}</h2>
         ${trial ? `<p class="weakness-tip">${trial.tip}</p>` : ""}
-        <p${windingUp ? ' class="counter-windup" data-counter-windup aria-live="polite"' : ""}>${windingUp ? guardianCounter.windup : html(b.log)}</p><div class="move-grid" style="margin-top:8px">${moveButtons()}</div>
+        <p${windingUp?' class="counter-windup" data-counter-windup aria-live="polite"':""}>${finisher?`전용 필살기 · ${html(finisher)}`:windingUp?guardianCounter.windup:html(b.log)}</p><div class="move-grid" style="margin-top:8px">${moveButtons()}</div>
         <div class="battle-actions">${state.items.potion && unit.hp < companionMax(state.active,unit.xp) ? control(`회복차 사용 · ${state.items.potion}개`, "potion", "", "small") : ""}
         ${control("물러나기", "retreat", "", "small ghost")}</div>`;
     } else if (b.phase === "question" || b.phase === "feedback") {
