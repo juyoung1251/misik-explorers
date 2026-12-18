@@ -4,16 +4,22 @@ import { eye, model, paint, stitch, swell } from "./character-craft.mjs";
 import { taperedDetail } from "./sculpted-detail.mjs";
 
 const midnight=new T.Color("#273654"),indigo=new T.Color("#554972"),lavender=new T.Color("#9085aa"),cream=new T.Color("#eee4cc");
+const moonstone=new T.Color("#9ed2e2");
 
 function coatColor(out,a,y) {
   const dorsal=smooth(.68,1.40,y),under=(1-smooth(.68,.90,y))*smooth(.13,.93,Math.cos(a));
-  out.copy(midnight).lerp(indigo,.31+dorsal*.44).lerp(lavender,under*.69);
-  out.multiplyScalar(1+Math.sin(a*11+y*32)*.06+Math.cos(a*24-y*29)*.034);
+  const nape=smooth(.92,1.29,y)*smooth(.58,.94,Math.cos(a+PI));
+  const stripe=Math.pow(.5+.5*Math.cos(a*5+y*11),8)*smooth(.70,1.22,y);
+  out.copy(midnight).lerp(indigo,.32+dorsal*.41).lerp(lavender,under*.69);
+  out.lerp(moonstone,stripe*.11+nape*.15);
+  out.multiplyScalar(1+Math.sin(a*11+y*32)*.052+Math.cos(a*24-y*29)*.027);
 }
 function maskColor(out,a,y) {
   const blaze=smooth(.90,.995,Math.cos(a))*(.36+smooth(-.16,-.004,y)*.64);
   const muzzle=(1-smooth(-.24,-.080,y))*smooth(.12,.74,Math.cos(a));
-  out.copy(lavender).lerp(indigo,smooth(-.04,.19,y)*.27).lerp(cream,Math.max(blaze,muzzle)*.86);
+  const cheek=smooth(.05,.47,Math.cos(a))*(1-smooth(.55,.87,Math.cos(a)))*(1-smooth(-.12,.06,y));
+  out.copy(lavender).lerp(indigo,smooth(-.04,.19,y)*.27).lerp(moonstone,cheek*.31);
+  out.lerp(cream,Math.max(blaze,muzzle)*.86);
 }
 
 const torso=[
@@ -76,6 +82,12 @@ export function sculptStarGuardian(body,groups) {
       put(body,"jewel",side*x,y,z,size*.66,size*1.6,size*1.16,i%3?"#d6b984":"#f6d8a2",{finish:"metal",cast:false});
     }
     taperedDetail(body,constellation.map(([x,y,z])=>[side*x,y,z]),[.001,.005,.006,.004,.001],traces,29).castShadow=false;
+    taperedDetail(body,[[side*.074,1.035,-.583],[side*.201,1.110,-.515],[side*.269,1.161,-.373],
+      [side*.295,1.208,-.238],[side*.256,1.247,-.146]], [.018,.027,.020,.014,.003],antlers,28);
+    for(let i=0;i<3;i++){
+      put(body,"jewel",side*(.100+i*.072),1.027+i*.047,-.575+i*.065,.038,.058,.029,i===1?"#8fc0cf":"#d5ae78",
+        {finish:"metal",tilt:side*.39,cast:false});
+    }
   }
   const crest=joint(body,0,1.027,-.513);crest.rotation.x=-.29;
   taperedDetail(crest,[[-.18,.15,.074],[-.155,.008,-.041],[0,-.102,-.076],[.155,.008,-.041],[.18,.15,.074]],
@@ -112,6 +124,8 @@ export function sculptStarGuardian(body,groups) {
     for(const [x,y,z,size] of [[.055,.464,-.012,.040],[.419,.622,.049,.041],[.333,.779,.193,.037]]){
       put(branch,"jewel",side*x,y,z,size*.88,size*1.44,size,"#a3c9ca",{finish:"metal",cast:false});
     }
+    taperedDetail(branch,[[side*.018,.126,.014],[side*.059,.204,.024],[side*.141,.292,.058],[side*.221,.404,.103]],
+      [.004,.014,.011,.002],traces,21).castShadow=false;
   }
   put(head,"jewel",0,.124,-.169,.086,.148,.041,"#f2dba6",{finish:"metal",cast:false});
 

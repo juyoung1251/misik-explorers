@@ -23,7 +23,7 @@ export const ART = {
   castle:{sky:"#243f62",horizon:"#67749e",ground:"#39484e",stone:"#9f8c67",sun:"#e6d9bb",shade:"#97acda",fog:76,light:2.28,ambient:1.44},
   ridge:{sky:"#738caf",horizon:"#edba8e",ground:"#9e8c52",stone:"#d1a886",sun:"#ffe3ad",shade:"#c0bfd6",fog:85,light:2.85,ambient:1.60,grass:["#b29354","#c6ab68","#937b49","#b8a26e"]},
   jangyard:{sky:"#3c355f",horizon:"#c17b7e",ground:"#715854",stone:"#ad8374",sun:"#ffcb9c",shade:"#abb0df",fog:65,light:2.04,ambient:1.57,grass:["#805c59","#a46c62","#95736d","#76697b"]},
-  observatory:{sky:"#09152e",horizon:"#31516d",ground:"#3a5167",stone:"#718891",sun:"#d6e6ff",shade:"#a2bdff",fog:85,light:1.85,ambient:1.74,grass:["#577b88","#476b78","#55717e","#527a81"],night:true}
+  observatory:{sky:"#16223f",horizon:"#506a88",ground:"#3a5266",stone:"#718891",sun:"#d0deff",shade:"#9cb4e2",fog:68,light:2.05,ambient:1.53,grass:["#577b88","#476b78","#55717e","#527a81"],night:true,starSky:true}
 };
 
 function groundAt(field,x,z) {
@@ -60,13 +60,13 @@ function trailDistance(field,x,z) {
 export function dreamSky(art) {
   const g=new T.SphereGeometry(150,24,16);
   const m=new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,defines:art.marketSky?{MARKET_SKY:1}:art.forgeSky?{FORGE_SKY:1}:art.villageSky?{VILLAGE_SKY:1}:{},
+    side:T.BackSide,depthWrite:false,defines:art.marketSky?{MARKET_SKY:1}:art.forgeSky?{FORGE_SKY:1}:art.villageSky?{VILLAGE_SKY:1}:art.starSky?{STAR_SKY:1}:{},
     uniforms:{ top:{value:new T.Color(art.sky)},low:{value:new T.Color(art.horizon)},sun:{value:new T.Color(art.sun)},night:{value:art.night?1:0},skyTime:windClock},
     vertexShader:"varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader:[
       "uniform vec3 top;uniform vec3 low;uniform vec3 sun;uniform float night,skyTime;varying vec3 vDir;",
       "float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}",
-      `#if defined(MARKET_SKY) || defined(FORGE_SKY) || defined(VILLAGE_SKY)
+      `#if defined(MARKET_SKY) || defined(FORGE_SKY) || defined(VILLAGE_SKY) || defined(STAR_SKY)
        float vapor(vec2 p){
          vec2 a=floor(p),v=fract(p);v=v*v*(3.-2.*v);
          return mix(mix(hash(a),hash(a+vec2(1.,0.)),v.x),mix(hash(a+vec2(0.,1.)),hash(a+1.),v.x),v.y);
@@ -106,6 +106,20 @@ export function dreamSky(art) {
        c+=vec3(.113,.145,.218)*(exp(-radius*15.)*.88+exp(-radius*46.)*.93);
        c+=crescent*vec3(1.42,1.27,.98);
        c=mix(c,mix(low*.75,top*1.87,smoothstep(.08,.42,a.y)),wisp*.48);
+       #endif`,
+      `#ifdef STAR_SKY
+       vec2 moon=(a-vec2(-.27,.195))*vec2(.98,1.);
+       float radius=length(moon);
+       float disc=1.-smoothstep(.0259,.0273,radius);
+       float crater=vapor(moon*140.+9.1)*.60+vapor(moon*325.+4.6)*.40;
+       float halo=exp(-radius*12.)*.63+exp(-radius*40.)*1.18;
+       vec2 wing=vec2(a.x*4.2-skyTime*.026,a.y*26.+sin(a.x*2.9)*1.3);
+       float folded=vapor(wing)*.56+vapor(wing*2.15+5.1)*.28+vapor(wing*4.12-8.4)*.16;
+       float silk=smoothstep(.45,.76,folded)*smoothstep(-.07,.08,a.y)*(1.-smoothstep(.21,.49,a.y));
+       float nebula=exp(-abs(a.y-.235-sin(a.x*2.1)*.064)*7.5)*vapor(a*vec2(3.1,12.));
+       c+=vec3(.022,.030,.063)*nebula+vec3(.052,.085,.143)*halo;
+       c+=disc*mix(vec3(.77,.86,.96),vec3(1.62,1.62,1.46),smoothstep(.14,.83,crater));
+       c=mix(c,vec3(.074,.110,.159)+vec3(.097,.133,.191)*halo,silk*.56);
        #endif`,
       "}",
       "gl_FragColor=vec4(c,1.);",
@@ -357,7 +371,7 @@ export function outdoor(root,field,art) {
       || (harbor&&(x>6.9||z<-17.7||x>dock.left&&x<dock.right&&z>dock.far&&z<dock.near))
       || (lanternMarket&&Math.abs(x)<4.8&&z<-3.5)
       || (flowerCourt&&Math.hypot(x*.75,(z-field.boss.z)*1.12)<4.76)
-      || (field.id==="observatory"&&Math.abs(x)<9.1&&z<-16)
+      || (field.id==="observatory"&&(Math.abs(x)<9.1&&z<-15.3||Math.abs(x)<3.7&&z<-12.2))
       || field.props.some(([kind,px,pz,w,d])=>kind==="pond"&&Math.abs(x-px)<w*.53&&Math.abs(z-pz)<d*.53)) continue;
     const y=heightAt(field,x,z);
     const base=(field.id==="forest"?1.30:field.id==="market"?.61:1)*(.10+rand()*.43);
@@ -367,6 +381,7 @@ export function outdoor(root,field,art) {
     const z=14-rand()*38,x=(rand()-.5)*5.6;
     if(rand()<.45 || (field.tier && trailDistance(field,x,z)>3.3)) continue;
     if(harbor&&(z<-17.7||z>dock.far&&z<dock.near))continue;
+    if(field.id==="observatory"&&z<-12.2)continue;
     if(flowerCourt&&Math.hypot(x*.75,(z-field.boss.z)*1.12)<4.76)continue;
     const y=heightAt(field,x,z),c=rand();
     add("pebble",x,y-.022,z,.17+c*.35,.075+c*.064,.16+c*.36,art.stone,{turn:rand()*TAU,shadow:false});

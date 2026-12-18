@@ -3,7 +3,7 @@ import { PI, TAU, clamp, blend, smooth, put, joint, mat, dropGroup, windClock } 
 import { ART, heightAt, dreamSky, outdoor, palace, cloudBank } from "./landscapes.mjs";
 import { explorer, creature, vanish } from "./actors.mjs";
 import { characterMaterialsReady } from "./character-craft.mjs";
-import { buildObservatory, COURT_FLOOR, COURT_Z } from "./observatory.mjs";
+import { buildObservatory, courtSurface, COURT_FLOOR, COURT_Z } from "./observatory.mjs";
 import { buildDewForest, DEW_ENCOUNTER_Z } from "./dew-forest.mjs";
 import { battleSpectacle, combatPose, guardWard, impactDelay, SPRING_PLANT } from "./battle-visuals.mjs";
 import { encounterVisuals } from "./encounter-visuals.mjs";
@@ -297,7 +297,8 @@ export function createScene(canvas, worldData) {
   }
 
   function actorSurface(x,z){
-    return environment.forgeCourt?.surface(x,z)??fieldHeight(x,z);
+    const stage=field.id==="observatory"?courtSurface(x,z):environment.forgeCourt?.surface(x,z);
+    return stage??fieldHeight(x,z);
   }
 
   function makeMarkers(root) {
@@ -420,7 +421,8 @@ export function createScene(canvas, worldData) {
     shadowLens.left=shadowLens.bottom=-shadowRadius;shadowLens.right=shadowLens.top=shadowRadius;
     sunlight.shadow.normalBias=field.id==="forest"?.041:.035;
     shadowLens.updateProjectionMatrix();
-    bounce.color.set(art.shade);bounce.intensity=field.id==="castle"?.81:field.id==="forest"?.99:.61;
+    bounce.color.set(art.shade);
+    bounce.intensity=field.id==="castle"?.81:field.id==="forest"?.99:field.id==="observatory"?.86:.65;
     setFieldLight();
     keeper.root.visible=field.id==="castle";
     gl.shadowMap.needsUpdate=true;
@@ -998,7 +1000,7 @@ export function createScene(canvas, worldData) {
     const compact=Boolean(isDuel&&compactLayout.matches);
     const portrait=camera.aspect<(frame.battle?1.28:.84)||(frame.battle&&canvas.clientWidth<520);
     const wideShot=portrait&&!compact;
-    const y=fieldHeight(player.x,player.z);
+    const y=actorSurface(player.x,player.z);
     const angle=frame.cameraYaw;
     const castle=field.id==="castle";
     const forestWild=field.id==="forest"&&frame.battle&&!frame.battle.guardian;
@@ -1007,7 +1009,7 @@ export function createScene(canvas, worldData) {
     const changed=mode!==currentMode;
     currentMode=mode;
     const scenic=Boolean(isDuel&&frame.battle.guardian&&!compact);
-    const desiredFov=isDuel?.forest?(portrait?52:34.8):isDuel?.observatory?(portrait?53:40):
+    const desiredFov=isDuel?.forest?(portrait?52:34.8):isDuel?.observatory?(portrait?53:42.3):
       isDuel?.theater?(portrait?53:isDuel.theater.lens):roaming?(portrait?56:forestWild?36:37.8):portrait?58:mode==="battle"?43:mode==="field"?55:49;
     if(!compact&&!scenic){
       duelFraming.clear(camera);
@@ -1019,8 +1021,8 @@ export function createScene(canvas, worldData) {
     if(isDuel?.observatory) {
       const wobble=frame.still?0:isDuel.pose.contact*.078*Math.sin(frame.time*68);
       const drift=frame.still?0:Math.sin(frame.time*.43)*.14;
-      desired.set(-2.55+drift+wobble,COURT_FLOOR+(wideShot?5.24:4.18),COURT_Z+(wideShot?11.45:9.53));
-      focus.set(.02+wobble,COURT_FLOOR+(wideShot?1.77:2.15),COURT_Z-1.26);
+      desired.set(-2.82+drift+wobble,COURT_FLOOR+(wideShot?4.86:3.42),COURT_Z+(wideShot?11.45:9.43));
+      focus.set(.14+wobble,COURT_FLOOR+(wideShot?1.84:2.43),COURT_Z-1.26);
     } else if(isDuel?.forest) {
       const wobble=frame.still?0:isDuel.pose.contact*.087*Math.sin(frame.time*61);
       const [preparation,impact]=frame.still?[0,0]:dewCameraBeat(isDuel.pose,isDuel.hostile);
@@ -1342,7 +1344,7 @@ export function createScene(canvas, worldData) {
     dewLightFrame(forest,clock,quality);
     dewPortraitFrame({duel,quality,scale:scaleFactor,still:frame.still,time:clock,pond:field.pond,
       amount:frame.fx?.amount,waterFront:spectacle.waterCast.front});
-    finish.draw(scene,camera,quality,scaleFactor,forest,lens,clock,sunlight.shadow);
+    finish.draw(scene,camera,quality,scaleFactor,field.id,lens,clock,sunlight.shadow,duel?.footA??fieldHeight(x,z));
     paintedEncounter=frame.battle?.enemy??"";
   }
 

@@ -1,12 +1,23 @@
 import * as T from "three";
 import { PI, TAU, batches, joint, mat, put, seeded, smooth } from "./visual.mjs";
+import { courtPines, courtTiles } from "./court-craft.mjs";
 
 export const COURT_Z = -24;
 export const COURT_FLOOR = 1.86;
+const stairStart=8.55,stairRun=.355,stairCount=9,stairHalfWidth=3.34;
+const treadHeight=step=>.037-step*.199;
+
+export function courtSurface(x,z){
+  const local=z-COURT_Z;
+  if(local>=7.4&&local<stairStart&&Math.abs(x)<8.62)return COURT_FLOOR+.023;
+  const step=Math.floor((local-stairStart)/stairRun);
+  if(Math.abs(x)<stairHalfWidth&&step>=0&&step<stairCount)return COURT_FLOOR+treadHeight(step);
+  return null;
+}
 
 const brass = "#c5a060";
 const gold = "#ffce7e";
-const slate = ["#44626d","#4d6470","#546d78","#4b6371","#5b7280","#465e6c"];
+const slate = ["#59657c","#5f6b82","#64788b","#537082","#698092","#566981"];
 const navy = "#203846";
 const timber = "#7d4538";
 const jade = "#39695e";
@@ -16,16 +27,8 @@ export function courtBlend(x,z) {
   return front*smooth(-33.1,-30.4,z)*(1-smooth(8.8,10.8,Math.abs(x)));
 }
 
-function stonework(add,rand) {
+function stonework(add) {
   add("box",0,-.27,.88,18.04,.52,16.1,"#293f53",{finish:"stone",shadow:false});
-  for(let row=0;row<18;row++) {
-    for(let col=0;col<21;col++) {
-      const x=(col-10)*.842,z=(row-7.5)*.869;
-      const edge=row===0||row===17||col===0||col===20;
-      const color=edge?(row%3||col%3?"#70888b":"#8a968d"):slate[Math.floor(rand()*slate.length)];
-      add("box",x,-.032+rand()*.015,z,.813,.10,.839,color,{finish:"stone",shadow:false});
-    }
-  }
   for(const side of [-1,1]) {
     const x=side*8.63;
     add("box",x,.152,.55,.30,.29,15.1,"#718b8a",{finish:"stone"});
@@ -44,11 +47,25 @@ function stonework(add,rand) {
       add("box",side*6.72,.051,z,.30,.016,.30,"#3d5361",{turn:PI/4,finish:"stone",shadow:false});
       add("jewel",side*6.72,.063,z,.18,.028,.18,brass,{finish:"metal",shadow:false});
     }
+    for(const z of [6.86,3.54,.22,-3.10,-6.42]){
+      floorLine(add,side*7.49,z,side*7.49,z-2.73,"#9e8a66",.022);
+      floorLine(add,side*7.63,z-.34,side*7.63,z-2.48,"#76684c",.018);
+    }
   }
   for(let step=0;step<6;step++) {
     const h=(step+1)*.228;
     add("box",2.64,h*.5,-5.48-step*.445,4.06,h,.48,slate[(step+2)%slate.length],{finish:"stone"});
     add("box",2.64,h+.012,-5.33-step*.445,4.14,.05,.14,"#86918a",{finish:"stone"});
+  }
+  for(let i=0;i<stairCount;i++) {
+    const z=stairStart+(i+.5)*stairRun;
+    const y=treadHeight(i);
+    add("box",0,y-.32,z,stairHalfWidth*2,.64,stairRun+.028,slate[(i+3)%slate.length],{finish:"stone",shadow:false});
+    add("box",0,y-.025,z+stairRun*.41,stairHalfWidth*2+.04,.055,.092,"#91a0a3",{finish:"stone",shadow:false});
+    for(const side of [-1,1]){
+      add("box",side*3.46,y-.12,z,.32,.94,.48,"#617988",{finish:"stone"});
+      add("box",side*3.46,y+.375,z,.41,.145,.49,"#7d939b",{finish:"stone"});
+    }
   }
 }
 
@@ -60,9 +77,10 @@ function floorLine(add,ax,az,bx,bz,color,width=.027) {
 
 const constellation = [[-.76,.27],[-.34,-.27],[.07,.02],[.41,-.52],[.76,-.20],[.50,.32],[-.12,.52]];
 function starChart(add,x,z,r,rotation) {
-  add("disk",x,.024,z,r*2,.016,r*2,"#344b65",{finish:"stone",shadow:false});
-  add("ring",x,.030,z,r*2,r*2,.34,brass,{pitch:-PI/2,finish:"metal",shadow:false});
-  add("ring",x,.034,z,r*1.80,r*1.80,.26,"#e4bd72",{pitch:-PI/2,finish:"metal",shadow:false});
+  add("disk",x,.024,z,r*2,.016,r*2,"#29334e",{finish:"stone",shadow:false});
+  add("ring",x,.031,z,r*2,r*2,.24,"#a78056",{pitch:-PI/2,finish:"metal",shadow:false});
+  add("ring",x,.034,z,r*1.90,r*1.90,.21,"#daba84",{pitch:-PI/2,finish:"metal",shadow:false});
+  add("ring",x,.035,z,r*1.54,r*1.54,.13,"#665d65",{pitch:-PI/2,finish:"metal",shadow:false});
   for(let i=0;i<24;i++) {
     const angle=i*TAU/24;
     const distance=r*.856;
@@ -150,6 +168,12 @@ function pavilion(root,add) {
       add("trunk",px,2.86,pz,.47,2.52,.47,timber,{finish:"wood"});
       add("box",px,3.87,pz,.77,.19,.68,jade,{finish:"wood"});
       add("box",px,4.03,pz,1.06,.14,.77,"#a36b52",{finish:"wood"});
+      add("disk",px,1.78,pz,.53,.078,.53,"#a48464",{finish:"metal"});
+      add("disk",px,3.75,pz,.48,.069,.48,"#b68b61",{finish:"metal"});
+      for(const side of [-1,1]) {
+        add("box",px+side*.32,4.16,pz,.30,.21,.38,"#36535c",{finish:"wood",tilt:side*.29});
+        add("box",px+side*.40,4.22,pz+.20,.23,.105,.054,"#b69167",{finish:"wood",tilt:side*.23});
+      }
     }
     for(let i=0;i<35;i++) {
       const px=x+(i-17)*.293;
@@ -165,6 +189,11 @@ function pavilion(root,add) {
       add("box",px+(i-3.5)*.286,2.69,z-1.885,.047,1.86,.08,jade,{finish:"wood"});
     for(const dy of [-.66,-.38,.38,.66])
       add("box",px,2.69+dy,z-1.875,2.29,.072,.088,"#564d46",{finish:"wood"});
+    for(const panel of [-.57,.57]) {
+      add("box",px+panel,2.69,z-1.857,.50,.50,.041,"#324b53",{finish:"wood",tilt:PI/4});
+      add("box",px+panel,2.69,z-1.826,.36,.36,.034,"#937558",{finish:"wood",tilt:PI/4});
+      add("jewel",px+panel,2.69,z-1.805,.14,.21,.055,"#d1ad6f",{finish:"metal"});
+    }
   }
   pavilionRoof(root,add,x,4.52,z);
   add("disk",x,1.65,z,.99,.33,.99,"#755d54",{finish:"metal"});
@@ -207,21 +236,30 @@ function lampPosts(root,add) {
       add("box",x+dir*.25,h+.11,z,.64,.11,.11,timber,{finish:"wood"});
     }
     const lx=inside?x:x+dir*.47;
-    add("box",lx,h-.24,z,.36,.45,.36,"#ffd18b",{finish:"glow",shadow:false});
+    add("box",lx,h-.24,z,.354,.438,.354,"#eeb375",{finish:"glow",shadow:false});
+    for(const side of [-1,1]){
+      const panel=z+side*.183;
+      add("box",lx,h-.24,panel,.297,.348,.015,"#f5c98f",{finish:"glow",shadow:false});
+      add("ring",lx,h-.24,panel+side*.012,.198,.238,.58,"#ac7547",{finish:"metal",shadow:false});
+      add("jewel",lx,h-.24,panel+side*.020,.063,.092,.019,"#bb8450",{finish:"metal",shadow:false});
+      for(const offset of [-.13,.13]){
+        add("box",lx,h-.24+offset,panel+side*.009,.302,.017,.027,"#9b6a47",{finish:"wood",shadow:false});
+        add("box",lx+side*.179,h-.24+offset,z,.027,.017,.310,"#a9744a",{finish:"wood",shadow:false});
+      }
+    }
     for(const dx of [-.18,.18]) for(const dz of [-.18,.18])
       add("box",lx+dx,h-.235,z+dz,.032,.455,.032,"#7e4b36",{finish:"wood"});
     for(const y of [h-.465,h-.016])
       add("box",lx,y,z,.45,.077,.44,"#935838",{finish:"wood"});
     add("roof",lx,h+.089,z,.41,.15,.42,"#254852",{turn:PI/4});
-    add("ring",lx,h-.244,z+.184,.22,.23,.31,"#a76a41",{finish:"metal",shadow:false});
     const material=new T.SpriteMaterial({map:glow,color:"#ffb358",transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,fog:false});
     const halo=new T.Sprite(material);
     halo.userData.material=true;
     halo.position.set(lx,h-.24,z+.04);
-    halo.scale.set(1.42,1.44,1);
+    halo.scale.set(1.78,1.66,1);
     root.add(halo);halos.push(halo);
   });
-  const key=new T.PointLight("#ffb071",72,15,1.9);
+  const key=new T.PointLight("#ffad70",72,15,1.9);
   key.position.set(1.85,3.45,-6.47);
   const wash=new T.PointLight("#ffc281",37,11,1.85);
   wash.position.set(-6.2,2.84,.50);
@@ -231,39 +269,29 @@ function lampPosts(root,add) {
 
 function valleySilhouette(root) {
   const rand=seeded(63134);
-  const paths=[[-36,"#152e47",1.8,5.4],[-54,"#223d58",5.7,9.1],[-76,"#304a68",11.3,10.6]];
-  for(const [z,color,base,height] of paths) {
-    const vertices=[];
-    for(let i=0;i<=48;i++) {
-      const x=(i-24)*3.55;
-      const peak=base+Math.sin(i*.42)*height*.68+Math.cos(i*.88)*height*.32+rand()*3.21;
-      vertices.push(x,-11,z,x,peak,z);
+  const paths=[[-34,"#20374c","#365a70",2.0,3.8],[-52,"#30485f","#4d738b",5.3,6.1],[-69,"#405b76","#68899c",9.0,7.8]];
+  for(const [z,color,haze,base,height] of paths) {
+    const vertices=[],colors=[];
+    const ridgeTone=new T.Color(color),mist=new T.Color(haze);
+    for(let i=0;i<=84;i++) {
+      const x=(i-42)*2.06,j=i+z*.39;
+      const peak=base+Math.sin(j*.20)*height*.54+Math.cos(j*.34)*height*.36+Math.sin(j*.84)*height*.17+rand()*1.60;
+      const top=ridgeTone.clone().lerp(mist,.03+rand()*.13);
+      vertices.push(x,-11,z,x,peak*.42-2.1,z,x,peak,z);
+      colors.push(mist.r,mist.g,mist.b,mist.r*.70,mist.g*.74,mist.b*.78,top.r,top.g,top.b);
     }
     const g=new T.BufferGeometry();
     g.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
+    g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
     const faces=[];
-    for(let i=0;i<48;i++) {
-      const j=i*2; faces.push(j,j+2,j+1,j+2,j+3,j+1);
+    for(let i=0;i<84;i++) {
+      const j=i*3;
+      faces.push(j,j+3,j+1,j+3,j+4,j+1,j+1,j+4,j+2,j+4,j+5,j+2);
     }
     g.setIndex(faces);
-    const m=new T.MeshBasicMaterial({color,fog:false,toneMapped:false,side:T.DoubleSide});
+    const m=new T.MeshBasicMaterial({vertexColors:true,fog:false,toneMapped:false,side:T.DoubleSide});
     const ridge=new T.Mesh(g,m);
     ridge.userData={geometry:true,material:true};root.add(ridge);
-  }
-}
-
-function pines(add,height) {
-  const rand=seeded(712395);
-  for(const dir of [-1,1]) for(let i=0;i<24;i++) {
-    const x=dir*(10.3+rand()*20), z=5.5-rand()*35, base=height(x,z);
-    const size=1.8+rand()*4.0;
-    add("trunk",x,base+size*.42,z,size*.062,size*.84,size*.068,"#564842",{finish:"wood"});
-    for(let layer=0;layer<4;layer++) {
-      const spread=size*(.65-layer*.119);
-      const bend=(rand()-.5)*.42;
-      add("cone",x+bend,base+size*(.37+layer*.157),z+(rand()-.5)*.12,spread,size*.39,spread*.80,
-        ["#213c49","#294d55","#34565e","#34616a"][layer],{turn:PI*rand(),tilt:bend*.30,shadow:false});
-    }
   }
 }
 
@@ -271,7 +299,8 @@ export function buildObservatory(parent,height) {
   const root=joint(parent,0,COURT_FLOOR,COURT_Z);
   root.name="Star Court";
   const {add,flush}=batches(root);
-  stonework(add,seeded(34231));
+  stonework(add);
+  courtTiles(root,slate);
   starChart(add,-2.43,.93,1.53,.04);
   starChart(add,2.81,-1.06,1.83,.88);
   starChart(add,-5.25,-3.50,1.28,.47);
@@ -282,7 +311,7 @@ export function buildObservatory(parent,height) {
     }
   }
   const orbit=pavilion(root,add);
-  pines(add,height);
+  courtPines(root,add,height);
   const {glow,halos,key}=lampPosts(root,add);
   valleySilhouette(root);
   flush();

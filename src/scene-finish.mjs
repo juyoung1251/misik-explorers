@@ -3,6 +3,20 @@ import { dewAirGLSL } from "./dew-air.mjs";
 import { moonAirGLSL } from "./moon-air.mjs";
 import { dewLightUniforms } from "./dew-light.mjs";
 
+const looks={
+  village:["#b2d6d6",.39,.030,.090],
+  forest:["#6992a2",.36,0,.090],
+  forge:["#b68d92",.66,.052,.056],
+  pier:["#9ed8df",.60,.052,.076],
+  market:["#b698c9",.83,.050,.061],
+  valley:["#8cbaca",.82,.058,.080],
+  garden:["#d7a5ab",.54,.041,.074],
+  castle:["#8398c8",.56,.036,.055],
+  ridge:["#e3bc99",.47,.038,.074],
+  jangyard:["#c48b9c",.69,.039,.060],
+  observatory:["#7f9dc4",1,.077,.085]
+};
+
 export function sceneFinish(renderer) {
   const usable=renderer.extensions.has("EXT_color_buffer_float");
   const stage=new T.Scene();
@@ -16,7 +30,8 @@ export function sceneFinish(renderer) {
       dewShadowMatrix:{value:new T.Matrix4()},dewShadowMap:{value:null},dewShadowReady:{value:0},dewShadowTexel:{value:new T.Vector2()},
       pixel:{value:new T.Vector2()},projectionScale:{value:new T.Vector2()},mode:{value:0},detail:{value:0},
       farFocus:{value:0},shockCenter:{value:new T.Vector2()},focusStrength:{value:0},shock:{value:0},
-      heatLens:{value:new T.Vector4()},palaceLight:{value:new T.Vector4()}
+      heatLens:{value:new T.Vector4()},palaceLight:{value:new T.Vector4()},
+      airTint:{value:new T.Color()},look:{value:new T.Vector3()},hazeFloor:{value:0}
     },
     vertexShader:`varying vec2 screenUV;
       void main(){screenUV=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -27,6 +42,8 @@ export function sceneFinish(renderer) {
       uniform vec2 shockCenter;
       uniform vec4 heatLens;
       uniform float mode,detail,farFocus,focusStrength,shock;
+      uniform vec3 airTint,look;
+      uniform float hazeFloor;
       varying vec2 screenUV;
       ${dewAirGLSL}
       ${moonAirGLSL}
@@ -46,7 +63,7 @@ export function sceneFinish(renderer) {
       vec3 glowSample(vec2 uv){
         vec3 value=texture2D(sceneColor,uv).rgb;
         float brightness=dot(value,vec3(.24,.64,.12));
-        return value*smoothstep(1.2,2.9,brightness);
+        return min(value,vec3(4.5))*smoothstep(1.04,2.7,brightness);
       }
       vec4 lensSample(vec2 uv,float centerDepth){
         float z=-eyePosition(uv,texture2D(sceneDepth,uv).r).z;
@@ -54,6 +71,23 @@ export function sceneFinish(renderer) {
         return vec4(texture2D(sceneColor,uv).rgb*mask,mask);
       }
       float luma(vec3 color){return dot(color,vec3(.21,.71,.08));}
+      vec3 grade(vec3 color,vec3 eye,float depth){
+        float light=luma(color);
+        float toe=1.-smoothstep(.015,.29,light);
+        vec3 white=vec3(1.032,1.006,.970);
+        vec3 shade=mix(vec3(.89,.98,1.078),vec3(.92,.94,1.075),look.x);
+        color*=mix(white,shade,toe*.69);
+        color=mix(vec3(luma(color)),color,1.+look.z*(1.-smoothstep(.44,1.45,light)));
+        if(look.y>.001&&depth<.9995){
+          vec3 world=(worldFromEye*vec4(eye,1.)).xyz;
+          float dist=length(eye);
+          float ramp=smoothstep(6.7,49.,dist);
+          float strata=exp(-max(0.,world.y-hazeFloor)*.34);
+          float veil=look.y*ramp*mix(.35,1.60,strata);
+          color=mix(color,airTint*(.62+.38*look.x),veil);
+        }
+        return color;
+      }
       vec3 resolveEdge(vec2 uv,vec3 center){
         vec2 span=pixel*.85;
         float left=luma(texture2D(sceneColor,uv-vec2(span.x,0.)).rgb);
@@ -105,7 +139,9 @@ export function sceneFinish(renderer) {
         }
         vec3 halos=glowSample(uv+pixel*vec2(4.,2.))+glowSample(uv+pixel*vec2(-4.,-2.))+
           glowSample(uv+pixel*vec2(2.,-4.))+glowSample(uv+pixel*vec2(-2.,4.));
-        base+=halos*.032;
+        vec3 scatter=glowSample(uv+pixel*vec2(12.,6.))+glowSample(uv+pixel*vec2(-12.,-6.))+
+          glowSample(uv+pixel*vec2(6.,-12.))+glowSample(uv+pixel*vec2(-6.,12.));
+        base+=halos*.038+scatter*(.010+look.x*.013);
         float blur=focusStrength*smoothstep(farFocus+1.1,farFocus+15.,-eye.z);
         if(blur>.065){
           vec2 mx=pixel*(2.25+blur*8.60);
@@ -114,12 +150,16 @@ export function sceneFinish(renderer) {
             lensSample(uv+mx*vec2(-.39,.76),-eye.z)+lensSample(uv+mx*vec2(.41,-.73),-eye.z);
           base=mix(base,(sceneBokeh.rgb+base)/max(1.,sceneBokeh.a+1.),blur*.82);
         }
+        base=grade(base,eye,depth);
         if(mode>.5){
           vec3 darkCool=vec3(.86,.96,1.12),sunWarm=vec3(1.04,1.00,.92);
           base*=mix(darkCool,sunWarm,smoothstep(.06,.76,luminance));
           base=forestAir(base,eye);
           vec2 centered=(uv-.5)*vec2(1.02,.75);
           base*=1.-.129*smoothstep(.26,.65,length(centered));
+        }else{
+          vec2 centered=(uv-.5)*vec2(1.,.79);
+          base*=1.-(.105+look.x*.060)*smoothstep(.24,.64,length(centered));
         }
         if(palaceLight.w>.5)base=palaceAir(base,eye);
         gl_FragColor=vec4(max(base,vec3(0.)),1.);
@@ -131,8 +171,10 @@ export function sceneFinish(renderer) {
   pass.frustumCulled=false;stage.add(pass);
   const viewport=new T.Vector2();
   let target=null,used=false,forestVolume=false,forestShadowVolume=false,heatHaze=false,calls=0,triangles=0;
+  let region="";
 
-  function draw(scene,camera,quality,scale,forest,lens,time,sunShadow) {
+  function draw(scene,camera,quality,scale,field,lens,time,sunShadow,floor) {
+    const forest=field==="forest";
     used=usable&&quality!=="light"&&scale>.79;
     forestVolume=used&&forest;
     forestShadowVolume=false;
@@ -168,6 +210,13 @@ export function sceneFinish(renderer) {
     surface.uniforms.pixel.value.set(1/viewport.x,1/viewport.y);
     surface.uniforms.mode.value=Number(forest);
     surface.uniforms.detail.value=Number(quality==="high");
+    if(region!==field){
+      const [color,night,air,saturation]=looks[field]??looks.village;
+      surface.uniforms.airTint.value.set(color);
+      surface.uniforms.look.value.set(night,air,saturation);
+      region=field;
+    }
+    surface.uniforms.hazeFloor.value=floor;
     surface.uniforms.farFocus.value=lens?.far??0;
     surface.uniforms.focusStrength.value=lens?.blur??0;
     surface.uniforms.shockCenter.value.set(lens?.x??.5,lens?.y??.5);
