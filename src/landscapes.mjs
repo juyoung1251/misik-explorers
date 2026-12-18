@@ -331,7 +331,7 @@ function petals(add,field, x,z,rand,color,count=9) {
 }
 
 export function outdoor(root,field,art) {
-  const batch=batches(root);
+  const batch=batches(root,undefined,16);
   const add=batch.add;
   const rand=seeded(field.name.charCodeAt(0)*117);
   const grass=art.grass??["#94ac66","#70944e","#5e8b50","#85a85d"];
@@ -517,7 +517,7 @@ export function outdoor(root,field,art) {
 }
 
 export function palace(root,layout,art,arena) {
-  const {add,flush}=batches(root);
+  const {add,flush}=batches(root,undefined,arena?0:13);
   layout((shape,x,y,z,sx,sy,sz,color,turn=0)=>{
     const finish=shape==="box"||shape==="trunk"||shape==="disk"?"stone":"paint";
     add(shape,x,y,z,sx,sy,sz,color,{turn,finish,shadow:y>.33});

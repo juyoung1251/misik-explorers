@@ -127,7 +127,11 @@ export function tube(group, a,b,r,color, finish="paint") {
   return result;
 }
 
-export function batches(group,materialFor=(finish)=>mat("#ffffff",finish)) {
+export function cellAt(x,z,size) {
+  return Math.floor(x/size)+":"+Math.floor(z/size);
+}
+
+export function batches(group,materialFor=(finish)=>mat("#ffffff",finish),cellSize=0) {
   const pool = new Map();
   const transform = new T.Object3D();
   function add(shape,x,y,z,w,h,d,color, { turn=0, pitch=0, tilt=0, finish="paint", shadow=true }={}) {
@@ -140,14 +144,31 @@ export function batches(group,materialFor=(finish)=>mat("#ffffff",finish)) {
     pool.get(key).items.push([transform.matrix.clone(),new T.Color(color)]);
   }
   function flush() {
-    for (const {shape,finish,shadow,items} of pool.values()) {
-      const mesh = new T.InstancedMesh(shapes[shape],materialFor(finish),items.length);
-      items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
-      mesh.castShadow=shadow;
-      mesh.receiveShadow=true;
-      mesh.computeBoundingSphere();
-      group.add(mesh);
+    for(const {shape,finish,shadow,items} of pool.values()) {
+      let sections=[items];
+      if(cellSize&&items.length>=64){
+        const cells=new Map();
+        for(const item of items){
+          const [matrix]=item;
+          const key=cellAt(matrix.elements[12],matrix.elements[14],cellSize);
+          if(!cells.has(key))cells.set(key,[]);
+          cells.get(key).push(item);
+        }
+        sections=cells.values();
+      }
+      const material=materialFor(finish);
+      for(const section of sections){
+        const mesh=new T.InstancedMesh(shapes[shape],material,section.length);
+        mesh.matrixAutoUpdate=false;
+        section.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
+        mesh.castShadow=shadow;
+        mesh.receiveShadow=true;
+        mesh.computeBoundingSphere();
+        if(finish==="herb")mesh.boundingSphere.radius+=.22;
+        group.add(mesh);
+      }
     }
+    pool.clear();
   }
   return {add,flush};
 }

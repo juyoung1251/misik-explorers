@@ -1,5 +1,5 @@
 import * as T from "three";
-import { PI, TAU, batches, joint, mat, put, tube, windClock } from "./visual.mjs";
+import { PI, TAU, batches, joint, mat, put, shapes, tube, windClock } from "./visual.mjs";
 import { curvedTileRoof } from "./garden-pavilion.mjs";
 import { forgeWorkshopSurface, furnaceFire } from "./forge-materials.mjs";
 import { fishingSkiff, pierPlanks } from "./pier-court.mjs";
@@ -159,17 +159,47 @@ function pier(root,add,height,rand,art,field){
   };
 }
 
-function silk(root,x,y,z,shade){
-  const rider=joint(root,x,y,z);
-  put(rider,"rail",0,.23,0,.026,.46,.023,cedar,{cast:false});
-  put(rider,"orb",0,-.04,0,.36,.48,.36,shade,{finish:"glow",cast:false});
-  for(let i=0;i<9;i++){
-    const a=TAU*i/9;
-    put(rider,"rail",Math.sin(a)*.167,-.038,Math.cos(a)*.167,.014,.328,.015,"#9d715f",{finish:"wood",cast:false});
+function silkLanterns(root,lanterns){
+  const groups=new Map(),sections=[];
+  function piece(lantern,shape,x,y,z,w,h,d,color,finish="paint"){
+    const key=shape+":"+color+":"+finish;
+    if(!groups.has(key))groups.set(key,{shape,color,finish,parts:[]});
+    const local=new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z);
+    groups.get(key).parts.push({lantern,local});
   }
-  for(const h of [-.247,.167])put(rider,"disk",0,h,0,.23,.042,.23,"#6f5049",{finish:"wood",cast:false});
-  put(rider,"jewel",0,-.325,0,.065,.14,.063,brass,{finish:"metal",cast:false});
-  return rider;
+  lanterns.forEach(({shade},i)=>{
+    piece(i,"rail",0,.23,0,.026,.46,.023,cedar);
+    piece(i,"orb",0,-.04,0,.36,.48,.36,shade,"glow");
+    for(let j=0;j<9;j++){
+      const angle=TAU*j/9;
+      piece(i,"rail",Math.sin(angle)*.167,-.038,Math.cos(angle)*.167,.014,.328,.015,"#9d715f","wood");
+    }
+    for(const h of [-.247,.167])piece(i,"disk",0,h,0,.23,.042,.23,"#6f5049","wood");
+    piece(i,"jewel",0,-.325,0,.065,.14,.063,brass,"metal");
+  });
+  for(const {shape,color,finish,parts} of groups.values()){
+    const mesh=new T.InstancedMesh(shapes[shape],mat(color,finish),parts.length);
+    mesh.matrixAutoUpdate=false;
+    mesh.receiveShadow=true;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    root.add(mesh);sections.push({mesh,parts});
+  }
+  const pivots=lanterns.map(()=>new T.Matrix4()),worldMatrix=new T.Matrix4();
+  let lastTime;
+  function update(time){
+    if(time===lastTime)return;
+    lastTime=time;
+    lanterns.forEach(({x,y,z},i)=>{
+      pivots[i].makeRotationZ(Math.sin(time*1.93+i*.57)*.078).setPosition(x,y,z);
+    });
+    for(const {mesh,parts} of sections){
+      parts.forEach(({lantern,local},i)=>mesh.setMatrixAt(i,worldMatrix.multiplyMatrices(pivots[lantern],local)));
+      mesh.instanceMatrix.needsUpdate=true;
+    }
+  }
+  update(0);
+  for(const {mesh} of sections){mesh.computeBoundingSphere();mesh.boundingSphere.radius+=.09;}
+  return update;
 }
 
 function market(root,add,height,rand,art){
@@ -194,7 +224,7 @@ function market(root,add,height,rand,art){
     for(let i=0;i<=6;i++){
       const t=i/6,px=left+w*t,py=base+3.64-Math.sin(t*PI)*.43;
       if(prior)tube(root,prior,[px,py,z],.025,"#554653","fabric");
-      if(i>0&&i<6)lanterns.push(silk(root,px,py-.45,z,["#ffb981","#e8958c","#e3c58e","#d495af"][(i+lanterns.length)%4]));
+      if(i>0&&i<6)lanterns.push({x:px,y:py-.45,z,shade:["#ffb981","#e8958c","#e3c58e","#d495af"][(i+lanterns.length)%4]});
       prior=[px,py,z];
     }
   }
@@ -204,8 +234,9 @@ function market(root,add,height,rand,art){
   }
   const light=new T.PointLight("#ffc68f",29,8.0,1.75);
   light.position.set(31.2,height(31.2,-15.6)+2.64,-15.6);root.add(light);
+  const sway=silkLanterns(root,lanterns);
   return (time)=>{
-    lanterns.forEach((lantern,i)=>{lantern.rotation.z=Math.sin(time*1.93+i*.57)*.078;});
+    sway(time);
     light.intensity=29+Math.sin(time*3.16)*2.15;
   };
 }

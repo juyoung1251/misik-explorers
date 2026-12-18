@@ -133,15 +133,22 @@ export function sceneFinish(renderer) {
           float theta=fract(sin(dot(floor(gl_FragCoord.xy/3.),vec2(12.9898,78.233)))*43758.5453)*1.5708;
           vec2 a=vec2(cos(theta),sin(theta)),b=vec2(-a.y,a.x);
           float shade=tap(uv+a*radius,eye,normal)+tap(uv-a*radius,eye,normal)+
-            tap(uv+b*radius*.58,eye,normal)+tap(uv-b*radius*.58,eye,normal)+
-            tap(uv+(a+b)*radius*.82,eye,normal)+tap(uv-(a+b)*radius*.82,eye,normal);
+            tap(uv+b*radius*.58,eye,normal)+tap(uv-b*radius*.58,eye,normal);
+          if(detail>.5){
+            shade+=tap(uv+(a+b)*radius*.82,eye,normal)+tap(uv-(a+b)*radius*.82,eye,normal);
+          }else{
+            shade*=1.45;
+          }
           base*=max(.70,1.-shade*(.083+detail*.025));
         }
         vec3 halos=glowSample(uv+pixel*vec2(4.,2.))+glowSample(uv+pixel*vec2(-4.,-2.))+
           glowSample(uv+pixel*vec2(2.,-4.))+glowSample(uv+pixel*vec2(-2.,4.));
-        vec3 scatter=glowSample(uv+pixel*vec2(12.,6.))+glowSample(uv+pixel*vec2(-12.,-6.))+
-          glowSample(uv+pixel*vec2(6.,-12.))+glowSample(uv+pixel*vec2(-6.,12.));
-        base+=halos*.038+scatter*(.010+look.x*.013);
+        base+=halos*(detail>.5?.038:.047);
+        if(detail>.5){
+          vec3 scatter=glowSample(uv+pixel*vec2(12.,6.))+glowSample(uv+pixel*vec2(-12.,-6.))+
+            glowSample(uv+pixel*vec2(6.,-12.))+glowSample(uv+pixel*vec2(-6.,12.));
+          base+=scatter*(.010+look.x*.013);
+        }
         float blur=focusStrength*smoothstep(farFocus+1.1,farFocus+15.,-eye.z);
         if(blur>.065){
           vec2 mx=pixel*(2.25+blur*8.60);

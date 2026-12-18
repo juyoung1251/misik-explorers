@@ -185,9 +185,8 @@ export function createScene(canvas, worldData) {
   scene.add(amb,sunlight,sunlight.target,bounce,hue,portraitKey,portraitRim);
   const glass=newGlass();
   const hero=explorer();
-  const keeper=explorer("keeper");
-  scene.add(hero.root,keeper.root);
-  let friend,friendKey;
+  scene.add(hero.root);
+  let keeper,friend,friendKey;
   let field,art,staticRoot,arenaRoot,sky,clouds,environment,arenaEnvironment,starCourt;
   let villageRest=null;
   let doorMeshes=[],markers=[],clocks=[],wildActors=new Map(),starterActors=[];
@@ -198,7 +197,8 @@ export function createScene(canvas, worldData) {
   let dewChallengeAt=null,openingInDew=null,elderHit=null;
   let guardianArrivalAt=null,guardianArrival=null;
   let pondImpact;
-  let view,look,door=0,currentMode="",size=[0,0,0],drawIndex=0,paintedEncounter="";
+  let view,look,door=0,currentMode="",size=[0,0,0],paintedEncounter="";
+  let lastShadowAt=-Infinity,shadowUpdates=0;
   let quality="auto",scaleFactor=1,avgInterval=.0165,overBudget=0,stableTime=0,shadowMode="";
   let lost=false;
   let onContextLost=null;
@@ -257,8 +257,7 @@ export function createScene(canvas, worldData) {
       quality==="light"?lowScale:Math.min(window.devicePixelRatio||1,1.07,1920/width)*scaleFactor;
     if(width!==size[0]||height!==size[1]||Math.abs(scaling-size[2])>.005) {
       size=[width,height,scaling];
-      gl.setPixelRatio(scaling);
-      gl.setSize(width,height,false);
+      gl.setDrawingBufferSize(width,height,scaling);
       camera.aspect=width/height;
       camera.updateProjectionMatrix();
     }
@@ -266,7 +265,9 @@ export function createScene(canvas, worldData) {
     if(shadow===shadowMode)return;
     shadowMode=shadow;
     gl.shadowMap.enabled=shadow!=="off";
-    gl.shadowMap.autoUpdate=quality==="high";
+    gl.shadowMap.autoUpdate=false;
+    gl.shadowMap.needsUpdate=gl.shadowMap.enabled;
+    lastShadowAt=-Infinity;
     const resolution=shadow==="high"?1536:1024;
     if(sunlight.shadow.map) {
       sunlight.shadow.map.dispose();
@@ -351,7 +352,7 @@ export function createScene(canvas, worldData) {
     if(arenaRoot) dropGroup(arenaRoot);
     for(const actor of wildActors.values()) vanish(actor);
     for(const actor of starterActors) vanish(actor);
-    wildActors.clear(); startersClear(); fightActors=[];
+    wildActors.clear(); starterActors=[]; fightActors=[];
     battleKey=""; closingPhase=""; doorMeshes=[]; duelDecks=[]; duelTokens=[]; footprints=[]; steps=[]; view=look=null;
     pondImpact=null;
     portraitKey.intensity=portraitRim.intensity=0;
@@ -370,6 +371,10 @@ export function createScene(canvas, worldData) {
     arenaDetail=null;
     clouds=null;
     if(field.id==="castle") {
+      if(!keeper){
+        keeper=explorer("keeper");
+        scene.add(keeper.root);
+      }
       glass.load(glassData);
       environment=palace(staticRoot,castleLayout,art,false);
       arenaEnvironment=palace(arenaRoot,castleLayout,art,true);
@@ -395,12 +400,6 @@ export function createScene(canvas, worldData) {
       arenaEnvironment=null;
       if(field.id==="observatory") starCourt=buildObservatory(staticRoot,(x,z)=>heightAt(field,x,COURT_Z+z)-COURT_FLOOR);
       else if(field.id!=="forest"&&!art.marketSky&&!art.forgeSky&&!art.villageSky) clouds=cloudBank(staticRoot,field.name.charCodeAt(0),art.horizon);
-      for(const key of starterIds) {
-        const starter=creature(key,species[key]);
-        staticRoot.add(starter.root);
-        starter.root.visible=false;
-        starterActors.push(starter);
-      }
     }
     fieldDetail=buildRegionalScenery(staticRoot,field,actorSurface);
     outlookScenery=buildOutlook(staticRoot,field,fieldHeight);
@@ -426,8 +425,9 @@ export function createScene(canvas, worldData) {
     bounce.color.set(art.shade);
     bounce.intensity=field.id==="castle"?.81:field.id==="forest"?.99:field.id==="observatory"?.86:.65;
     setFieldLight();
-    keeper.root.visible=field.id==="castle";
+    if(keeper)keeper.root.visible=field.id==="castle";
     gl.shadowMap.needsUpdate=true;
+    lastShadowAt=-Infinity;
   }
 
   function setFieldLight() {
@@ -435,10 +435,6 @@ export function createScene(canvas, worldData) {
     hue.intensity=field.id==="castle"?27:field.id==="jangyard"?31:field.id==="observatory"?22:field.id==="market"?16:field.id==="forest"?43:0;
     if(field.id==="forest") hue.position.set(-1.83,4.03,-11.49);
     else hue.position.set(3.1,4.2,-8.0);
-  }
-
-  function startersClear() {
-    starterActors=[];
   }
 
   function scenery(frame) {
@@ -519,13 +515,23 @@ export function createScene(canvas, worldData) {
       if(!still)surfaceMotion.step(x,z,turn,player.running?.79:.47,time);
     };
     hero.update({x:player.x,y:actorSurface(player.x,player.z),z:player.z,turn:player.turn,motion:matchingMotion(hero,player.x,player.z,dt),run:player.running,time,dt,still,terrain:actorSurface,onPlant:planted,comfort:care*.51,target:watched});
-    if(keeper.root.visible) keeper.update({x:2.75,y:0,z:6.25,turn:PI+clamp((player.x-2.75)*.33,-.63,.63),time,dt,still});
+    if(keeper?.root.visible) keeper.update({x:2.75,y:0,z:6.25,turn:PI+clamp((player.x-2.75)*.33,-.63,.63),time,dt,still});
     if(friend) {
       const c=frame.friend;
       friend.root.visible=!frame.intro;
       const travel=groundTravel(friend,c.x,c.z,player.turn,dt);
       friend.update({x:c.x,y:actorSurface(c.x,c.z),z:c.z,turn:player.turn,travel,time,dt,still,run:player.running,scale:.78,level:c.level,terrain:actorSurface,relief:care*.76,applause:care*.21,celebrate:care*.33,
         onStep:(x,z)=>surfaceMotion.step(x,z,player.turn,player.running?.53:.30,time)});
+    }
+    if(frame.intro&&!starterActors.length){
+      for(const key of starterIds){
+        const actor=creature(key,species[key]);
+        staticRoot.add(actor.root);starterActors.push(actor);
+      }
+    }
+    if(frame.friend&&starterActors.length){
+      for(const actor of starterActors)vanish(actor);
+      starterActors=[];
     }
     for(let i=0;i<starterActors.length;i++) {
       const actor=starterActors[i];
@@ -536,18 +542,25 @@ export function createScene(canvas, worldData) {
       }
     }
     for(const wild of frame.wild) {
-      if(!wildActors.has(wild.id)) {
-        const actor=creature(wild.key,species[wild.key]);
-        staticRoot.add(actor.root);
-        wildActors.set(wild.id,actor);
+      let actor=wildActors.get(wild.id);
+      const distanceSquared=(wild.x-player.x)**2+(wild.z-player.z)**2;
+      if(!wild.visible||distanceSquared>42*42){
+        if(actor?.root.visible){actor.root.visible=false;actor.groundTravel=null;}
+        continue;
       }
-      const actor=wildActors.get(wild.id);
-      actor.root.visible=wild.visible && !frame.battle;
-      if(!actor.root.visible) continue;
+      if(!actor){
+        actor=creature(wild.key,species[wild.key]);
+        staticRoot.add(actor.root);wildActors.set(wild.id,actor);
+      }
+      const elapsed=actor.lastPoseAt===undefined?dt:time-actor.lastPoseAt;
+      if(actor.root.visible&&distanceSquared>20*20&&elapsed<.066&&actor.lastPoseAt!==undefined)continue;
+      actor.root.visible=true;
+      actor.lastPoseAt=time;
       const turn=story==="challenge"&&wild.guardian?PI:wild.turn;
-      const travel=groundTravel(actor,wild.x,wild.z,turn,dt);
+      const poseInterval=Math.min(elapsed,.10);
+      const travel=groundTravel(actor,wild.x,wild.z,turn,poseInterval);
       actor.update({x:wild.x,y:actorSurface(wild.x,wild.z),z:wild.z,turn,
-        travel,time,dt,still,scale:wild.guardian?1.24:.84,terrain:actorSurface});
+        travel,time,dt:poseInterval,still,scale:wild.guardian?1.24:.84,terrain:actorSurface});
     }
     steps=steps.filter(step=>time-step.time<3.4);
     for(let i=0;i<steps.length;i++) {
@@ -1267,14 +1280,13 @@ export function createScene(canvas, worldData) {
 
   function draw(frame) {
     if(lost) return;
-    drawIndex++;
     configureQuality();
     calibrate(frame.interval??frame.dt);
     setFriend(frame.friend?.key??"");
     const arena=field.id==="castle"&&frame.battle;
     arenaRoot.visible=Boolean(arena);
     staticRoot.visible=!arena;
-    keeper.root.visible=field.id==="castle"&&!arena;
+    if(keeper)keeper.root.visible=field.id==="castle"&&!arena;
     if(arena) arenaRoot.position.set(frame.battle.origin.x,0,frame.battle.origin.z);
     scenery(frame);
     let duel=null;
@@ -1354,7 +1366,15 @@ export function createScene(canvas, worldData) {
     else if(field.id==="pier") sunlight.position.set(x+7.8,20,z-12.7);
     else sunlight.position.set(x-12,23,z+10);
     sunlight.target.position.set(x,0,z-3.5);
-    if(quality==="auto"&&drawIndex%2===0)gl.shadowMap.needsUpdate=true;
+    if(gl.shadowMap.enabled){
+      const active=frame.player.moving||Boolean(duel||frame.intro||frame.story);
+      const interval=quality==="high"?(duel?0:active?.028:.090):(active?.037:.110);
+      if(gl.shadowMap.needsUpdate||frame.time-lastShadowAt>=interval){
+        gl.shadowMap.needsUpdate=true;
+        lastShadowAt=frame.time;
+        shadowUpdates++;
+      }
+    }
     const forest=field.id==="forest",clock=frame.still?0:frame.time;
     const floor=environment.floor;
     const directContact=contacts.available&&frame.battle?.expedition!=="observatory";
@@ -1381,7 +1401,8 @@ export function createScene(canvas, worldData) {
   return {setField,draw,qualitySet,available:true,modern:true,
     onContextLost(callback){onContextLost=callback;},
     get hasRoseGlass(){return glass.ready;},
-    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,outlook:outlookScenery?.name,
+    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,shadowUpdates,fieldActors:wildActors.size,starterModels:starterActors.length,
+      ...finish.report,paintedEncounter,outlook:outlookScenery?.name,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,mossBlades:environment?.mossBlades??0,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       guardianArrival,guardianShow:guardianShow.report,
       wildFraming:framingGuard.report,compactFraming:duelFraming.report,forestFraming:duelFraming.scenicReport,

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { PI, seeded, windClock } from "./visual.mjs";
+import { PI, cellAt, seeded, windClock } from "./visual.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
 
 const swatches=[
@@ -97,11 +97,7 @@ function swaySprays(shader){
     `);
 }
 
-export function addLeafSprays(root,rows,shadow=false){
-  const geometry=new T.PlaneGeometry(1,1,1,3);
-  geometry.translate(0,.24,0);
-  const slots=new T.InstancedBufferAttribute(new Float32Array(rows.length),1);
-  geometry.setAttribute("variant",slots);
+export function addLeafSprays(root,rows,shadow=false,primaryCount=rows.length){
   const material=new T.MeshStandardMaterial({map:canopyAtlas(),alphaTest:.35,side:T.DoubleSide,roughness:.86});
   material.customProgramCacheKey=()=>"dew-open-leaf-crowns";
   material.onBeforeCompile=shader=>{
@@ -111,27 +107,49 @@ export function addLeafSprays(root,rows,shadow=false){
       totalEmissiveRadiance+=diffuseColor.rgb*vec3(.065,.074,.052);
     `);
   };
-  const spray=new T.InstancedMesh(geometry,dappledMaterial(material),rows.length);
-  const pose=new T.Object3D(),shade=new T.Color();
-  for(const [i,{x,y,z,width,length,turn,pitch,roll,style,tint}] of rows.entries()){
-    pose.position.set(x,y,z);
-    pose.rotation.set(pitch,turn,roll,"YXZ");
-    pose.scale.set(width,length,length);
-    pose.updateMatrix();
-    spray.setMatrixAt(i,pose.matrix);spray.setColorAt(i,shade.set(tint));
-    slots.setX(i,style);
-  }
-  if(shadow){
-    const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:material.map,alphaTest:material.alphaTest,side:T.DoubleSide});
+  const paint=dappledMaterial(material);
+  const depth=shadow?new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:material.map,alphaTest:material.alphaTest,side:T.DoubleSide}):null;
+  if(depth){
     depth.customProgramCacheKey=()=>"dew-open-leaf-depth";
     depth.onBeforeCompile=swaySprays;
-    spray.customDepthMaterial=depth;
-    spray.castShadow=true;
-    spray.addEventListener("dispose",()=>depth.dispose());
   }
-  spray.receiveShadow=true;
-  spray.computeBoundingSphere();
-  spray.userData={geometry:true,material:true};
-  root.add(spray);
-  return spray;
+  const cells=new Map(),sections=[];
+  rows.forEach((row,i)=>{
+    const key=cellAt(row.x,row.z,14);
+    if(!cells.has(key))cells.set(key,{rows:[],primary:0});
+    const cell=cells.get(key);
+    cell.rows.push(row);
+    if(i<primaryCount)cell.primary++;
+  });
+  const pose=new T.Object3D(),shade=new T.Color();
+  for(const {rows:batch,primary} of cells.values()){
+    const geometry=new T.PlaneGeometry(1,1,1,3);
+    geometry.translate(0,.24,0);
+    const slots=new T.InstancedBufferAttribute(new Float32Array(batch.length),1);
+    geometry.setAttribute("variant",slots);
+    const spray=new T.InstancedMesh(geometry,paint,batch.length);
+    spray.matrixAutoUpdate=false;
+    for(const [i,{x,y,z,width,length,turn,pitch,roll,style,tint}] of batch.entries()){
+      pose.position.set(x,y,z);
+      pose.rotation.set(pitch,turn,roll,"YXZ");
+      pose.scale.set(width,length,length);
+      pose.updateMatrix();
+      spray.setMatrixAt(i,pose.matrix);spray.setColorAt(i,shade.set(tint));
+      slots.setX(i,style);
+    }
+    if(depth)spray.customDepthMaterial=depth;
+    if(depth&&!sections.length)spray.addEventListener("dispose",()=>depth.dispose());
+    spray.castShadow=shadow;
+    spray.receiveShadow=true;
+    spray.computeBoundingSphere();
+    spray.boundingSphere.radius+=.46;
+    spray.userData={geometry:true,material:!sections.length};
+    root.add(spray);
+    sections.push({spray,primary,total:batch.length});
+  }
+  return {
+    reduce(light){for(const {spray,primary,total} of sections)spray.count=light?primary:total;},
+    set castShadow(value){for(const {spray} of sections)spray.castShadow=value;},
+    get count(){return sections.reduce((sum,{spray})=>sum+spray.count,0);}
+  };
 }

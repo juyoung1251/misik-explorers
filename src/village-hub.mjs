@@ -181,7 +181,7 @@ function villageTrees(root,height){
 
 export function villageHub(root,height,field){
   villageGround(root,height,field.outlook);
-  const {add,flush}=batches(root);
+  const {add,flush}=batches(root,undefined,14);
   const random=seeded(19863);
   const care=field.points.map(p=>exhibit(root,p,height)).find(Boolean);
   for(const [x,z,scale] of [[-9,-7,1.04],[6,-8,1.12],[12,-5,.96],[-13,1,.93],[-11.5,-13,.92],[10.2,-14,1.02]]){

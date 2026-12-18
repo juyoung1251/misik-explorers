@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { PI, TAU, batches, joint, mat, put, seeded, smooth, windClock } from "./visual.mjs";
+import { PI, TAU, batches, cellAt, joint, mat, put, seeded, smooth, windClock } from "./visual.mjs";
 import { DEW_WATER_LEVEL, dewPond } from "./dew-pond.mjs";
 import { dappledMaterial } from "./dew-light.mjs";
 import { dewGround } from "./dew-ground.mjs";
@@ -218,15 +218,24 @@ function leafGeometry() {
 }
 
 function instances(root,geometry,material,rows,{shadow=false,receive=true}={}) {
-  const render=new T.InstancedMesh(geometry,material,rows.length);
-  const pose=new T.Object3D(),color=new T.Color();
-  rows.forEach(([x,y,z,sx,sy,sz,turn,pitch,tilt,tint],i)=>{
-    pose.position.set(x,y,z);pose.scale.set(sx,sy,sz);pose.rotation.set(pitch,turn,tilt);pose.updateMatrix();
-    render.setMatrixAt(i,pose.matrix);render.setColorAt(i,color.set(tint));
-  });
-  render.castShadow=shadow;render.receiveShadow=receive;
-  render.userData={geometry:true,material:true};
-  render.computeBoundingSphere();root.add(render);
+  const cells=new Map(),pose=new T.Object3D(),color=new T.Color();
+  for(const row of rows){
+    const key=cellAt(row[0],row[2],13);
+    if(!cells.has(key))cells.set(key,[]);
+    cells.get(key).push(row);
+  }
+  let sharedOwner=true;
+  for(const section of cells.values()){
+    const render=new T.InstancedMesh(geometry,material,section.length);
+    render.matrixAutoUpdate=false;
+    section.forEach(([x,y,z,sx,sy,sz,turn,pitch,tilt,tint],i)=>{
+      pose.position.set(x,y,z);pose.scale.set(sx,sy,sz);pose.rotation.set(pitch,turn,tilt);pose.updateMatrix();
+      render.setMatrixAt(i,pose.matrix);render.setColorAt(i,color.set(tint));
+    });
+    render.castShadow=shadow;render.receiveShadow=receive;
+    render.userData={geometry:sharedOwner,material:sharedOwner};sharedOwner=false;
+    render.computeBoundingSphere();root.add(render);
+  }
 }
 
 function oldClearingTree(root,field,x,z,{bark,moss},obstacles) {
@@ -316,7 +325,21 @@ function oldClearingTree(root,field,x,z,{bark,moss},obstacles) {
 }
 
 function trees(root,field,{bark,moss},rand,obstacles,forest) {
-  const branches={positions:[],uv:[],indices:[],seams:[]},deepBranches={positions:[],uv:[],indices:[]};
+  const trunks=new Map(),distantTrunks=new Map();
+  function treeCell(cells,x,z){
+    const key=cellAt(x,z,15);
+    if(!cells.has(key))cells.set(key,{positions:[],uv:[],indices:[],seams:cells===trunks?[]:undefined});
+    return cells.get(key);
+  }
+  function buildTrunks(cells,material,shade){
+    let first=true;
+    for(const section of cells.values()){
+      const mesh=branchMesh(section,material);
+      mesh.castShadow=mesh.receiveShadow=shade;
+      mesh.userData.material=first;first=false;
+      root.add(mesh);
+    }
+  }
   const crowns=[],baseSprays=[],looseSprays=[];
   let fungi=null;
   const barkMaterial=forestSurface(new T.MeshStandardMaterial({color:"#f4dfc8",map:bark,bumpMap:bark,bumpScale:.125,roughness:.98}),"bark",`
@@ -339,6 +362,7 @@ function trees(root,field,{bark,moss},rand,obstacles,forest) {
       width:width*2.28,length:width*1.43,turn:turn+3.21,pitch:.64+rand()*.37,roll:(rand()-.5)*1.41});
   }
   function groveTree(x,z,s,sign,custom) {
+    const branches=treeCell(trunks,x,z);
     const y=forestHeight(field,x,z)-.06;
     const point=(dx,dy,dz)=>[x+dx*s*sign,y+dy*s,z+dz*s];
     const major=custom?.43:.27;
@@ -385,6 +409,7 @@ function trees(root,field,{bark,moss},rand,obstacles,forest) {
   }
   const nearBase=baseSprays.splice(0),nearLoose=looseSprays.splice(0);
   function distantTree(x,z,i,layer){
+    const deepBranches=treeCell(distantTrunks,x,z);
     const soil=forestHeight(field,x,z)-.13;
     const old=i%4===0;
     const scale=(old?.93:.56)+rand()*.95;
@@ -449,35 +474,34 @@ function trees(root,field,{bark,moss},rand,obstacles,forest) {
       const y=forestHeight(field,x,z),s=.76+rand()*1.29;
       const sway=(rand()-.5)*s*.72,offset=(rand()-.5)*s*.73;
       const crown=[x+sway,y+s*(.92+rand()*.43),z+offset];
-      if(layer<2)treeTube(deepBranches,[[x,y-.07,z],[x+sway*.62,y+s*.53,z+offset*.43],crown],
+      if(layer<2)treeTube(treeCell(distantTrunks,x,z),[[x,y-.07,z],[x+sway*.62,y+s*.53,z+offset*.43],crown],
         [s*.085,.017],x+z,6,6);
       bough(crown,s*(.45+rand()*.23),(i+layer)%4,true);
       bough([x+sway*.75,y+s*.63,z+offset+s*.20],s*.51,(i+1)%4,true);
     }
   }
-  root.add(branchMesh(branches,barkMaterial));
+  buildTrunks(trunks,barkMaterial,true);
   const deepBark=forestSurface(new T.MeshStandardMaterial({color:"#879193",map:bark,roughness:.96}),"deep-trunks",`
     vec3 p=dewPosition;
     float streak=dewNoise(vec2(p.x*3.7+p.z*2.2,p.y*.57))*1.17;
     float baseFade=smoothstep(.21,3.8,p.y);
     diffuseColor.rgb*=mix(vec3(.72,.86,.90),vec3(1.10,1.17,1.15),streak)*mix(.82,1.19,baseFade);
   `);
-  const backwood=branchMesh(deepBranches,deepBark);
-  backwood.castShadow=false;backwood.receiveShadow=false;root.add(backwood);
+  buildTrunks(distantTrunks,deepBark,false);
   const canopy=forestSurface(new T.MeshStandardMaterial({roughness:.95}),"crown",`${closeFoliage}
     vec3 p=dewPosition; vec2 q=p.xz+p.y*vec2(.70,-.44);
     float canopy=dewNoise(q*5.08)*.58+dewNoise(q*16.11)*.42;
     diffuseColor.rgb*=mix(vec3(.60,.75,.84),vec3(1.42,1.44,1.02),canopy);
   `);
   instances(root,bunchedLeaves(),canopy,crowns,{shadow:true});
-  const foreground=addLeafSprays(root,[...nearBase,...nearLoose],true);
-  const background=addLeafSprays(root,[...baseSprays,...looseSprays]);
+  const foreground=addLeafSprays(root,[...nearBase,...nearLoose],true,nearBase.length);
+  const background=addLeafSprays(root,[...baseSprays,...looseSprays],false,baseSprays.length);
   const frontLimit=foreground.count,backLimit=background.count;
   return {
     update(quality,scale) {
       const light=quality==="light"||scale<.80;
-      foreground.count=light?nearBase.length:frontLimit;
-      background.count=light?baseSprays.length:backLimit;
+      foreground.reduce(light);
+      background.reduce(light);
     },
     get report(){return {trees:deepTrees,sprays:foreground.count+background.count,total:frontLimit+backLimit,fungi};}
   };

@@ -56,13 +56,11 @@ function helpScreen(state) {
     </dl>${difficultyOptions(state)}`;
 }
 
-function drawFieldMap(canvas, field, player, fauna, flags, wind) {
+const fieldMapBackdrops = new WeakMap();
+
+function paintFieldMapBase(canvas, field, flags, wind, x, z, ux, uz) {
   const ctx = canvas.getContext("2d");
-  const w = canvas.width, h = canvas.height;
-  const {left=-20,right=20,front=15,back=-21} = field.bounds ?? {};
-  const ux = w/(right-left+4), uz = h/(front-back+4);
-  const x = value => Math.round((value-left+2)*ux);
-  const z = value => Math.round((value-back+2)*uz);
+  const w=canvas.width,h=canvas.height;
   ctx.fillStyle = "#162438";
   ctx.fillRect(0,0,w,h);
   ctx.fillStyle = "#27374b";
@@ -146,6 +144,34 @@ function drawFieldMap(canvas, field, player, fauna, flags, wind) {
     ctx.fillStyle = field.accent;
     ctx.fillRect(x(place.x)-2,z(place.z)-2,5,5);
   }
+}
+
+function drawFieldMap(canvas, field, player, fauna, flags, wind) {
+  const ctx=canvas.getContext("2d");
+  const w=canvas.width,h=canvas.height;
+  const {left=-20,right=20,front=15,back=-21}=field.bounds??{};
+  const ux=w/(right-left+4),uz=h/(front-back+4);
+  const x=value=>Math.round((value-left+2)*ux),z=value=>Math.round((value-back+2)*uz);
+  let key=`${outlookVisible(field,flags)}:${Boolean(flags["outlook:"+field.id])}:${routeProgress(field,flags)}`;
+  if(field.id==="ridge")key+=wind?":wind":":calm";
+  if(field.id==="castle")key+=flags.inkSeal&&flags.ivorySeal?":open":":closed";
+  for(const point of field.points){
+    if(point.seal)key+=flags[point.seal+"Seal"]?"1":"0";
+    else if(!point.flag&&(point.kind==="chest"||point.kind==="tideChest"))key+=flags[chestFlag(field,point)]?"1":"0";
+  }
+  let layer=fieldMapBackdrops.get(canvas);
+  if(!layer){
+    layer={canvas:document.createElement("canvas")};
+    fieldMapBackdrops.set(canvas,layer);
+  }
+  const background=layer.canvas;
+  if(layer.field!==field||layer.key!==key||background.width!==w||background.height!==h){
+    if(background.width!==w)background.width=w;
+    if(background.height!==h)background.height=h;
+    paintFieldMapBase(background,field,flags,wind,x,z,ux,uz);
+    layer.field=field;layer.key=key;
+  }
+  ctx.drawImage(background,0,0);
   for (const wild of fauna) {
     if (!wild.visible) continue;
     ctx.fillStyle = wild.guardian ? "#e9aa93" : "#b3ecaa";

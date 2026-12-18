@@ -324,7 +324,7 @@ function drifting(root,id,site,color){
 
 export function buildOutlook(parent,field,height){
   if(!field.outlook)return null;
-  const root=joint(parent),{add,flush}=batches(root);
+  const root=joint(parent),{add,flush}=batches(root,undefined,12);
   root.name=field.outlook.name;
   const art=colors[field.id],rand=seeded(457333+field.id.length*257);
   const {pool,site,entrance}=field.outlook;

@@ -18,6 +18,7 @@ const impactRoot = document.getElementById("duel-impact");
 const panelRoot = document.getElementById("panel");
 const toastRoot = document.getElementById("toast");
 let canvas = document.getElementById("world");
+let panelBackdrop=null;
 const GRAPHICS = {auto:"자동",high:"고화질",light:"가벼운 화면"};
 
 function renewCanvas() {
@@ -1012,9 +1013,13 @@ function renderField() {
   }
   if (!expeditionRoot.hidden) {
     drawFieldMap(minimap, field, player, fauna, state.flags, gustActive());
-    mapStamp.textContent = field.id === "castle" ? (state.cleared.includes("castle") ? "성주 격파" : "월영성") : `지역 완료 ${state.cleared.length} / ${REGIONS.length}`;
+    const progress=field.id==="castle"?(state.cleared.includes("castle")?"성주 격파":"월영성"):`지역 완료 ${state.cleared.length} / ${REGIONS.length}`;
+    if(mapStamp.textContent!==progress)mapStamp.textContent=progress;
     mapOutlook.hidden = !outlookVisible(field,state.flags);
-    if(!mapOutlook.hidden)mapOutlook.textContent = `${outlook.name} · ${state.flags["outlook:"+field.id] ? "보물 발견" : "샛길"}`;
+    if(!mapOutlook.hidden){
+      const discovery=`${outlook.name} · ${state.flags["outlook:"+field.id]?"보물 발견":"샛길"}`;
+      if(mapOutlook.textContent!==discovery)mapOutlook.textContent=discovery;
+    }
     const unit = state.crew[state.active];
     const max = companionMax(state.active, unit.xp);
     const level = companionLevel(unit.xp);
@@ -1222,6 +1227,22 @@ function closePanelFromTitle() {
   render();
 }
 
+function shouldDrawWorld() {
+  if(panelMode==="title"||document.hidden){
+    panelBackdrop=null;
+    return false;
+  }
+  if(!panelMode||panelMode==="intro"||panelMode==="castle-story"){
+    panelBackdrop=null;
+    return true;
+  }
+  const width=canvas.clientWidth,height=canvas.clientHeight,ratio=window.devicePixelRatio;
+  if(panelBackdrop?.canvas===canvas&&panelBackdrop.mode===panelMode&&panelBackdrop.width===width&&
+    panelBackdrop.height===height&&panelBackdrop.ratio===ratio)return false;
+  panelBackdrop={canvas,mode:panelMode,width,height,ratio};
+  return true;
+}
+
 function loop(now) {
   time = now / 1000;
   const interval = Math.max(0, time - before);
@@ -1243,7 +1264,7 @@ function loop(now) {
     }
   }
   footprints = footprints.filter(item => time - item.time < 3.5);
-  if (panelMode !== "title" && !document.hidden) renderer.draw({
+  if (shouldDrawWorld()) renderer.draw({
     time, dt, interval, player,
     cameraYaw, friend: state.active ? { ...companion, key: state.active, level: companionLevel(state.crew[state.active].xp) } : null,
     intro: panelMode === "intro", story: sceneStory?.kind, battle: state.battle, fx, wild: fauna, flags: state.flags,

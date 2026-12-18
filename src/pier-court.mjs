@@ -137,15 +137,19 @@ function harborWater(root) {
     vertexShader:`uniform float time,level;uniform vec4 wake;varying vec3 atSea;
       void main(){vec3 p=position;
         p.y=level+.019*sin(p.x*1.37+p.z*3.7-time*2.26)+.023*sin(p.x*2.6-p.z*.48-time*1.78);
-        float distanceFromWake=length((p.xz-wake.xy)*vec2(.65,1.));
-        float swell=distanceFromWake-.12-wake.z*2.6;
-        p.y+=.16*exp(-swell*swell*5.4)*wake.w;
+        if(wake.w>0.){
+          float swell=length((p.xz-wake.xy)*vec2(.65,1.))-.12-wake.z*2.6;
+          p.y+=.16*exp(-swell*swell*5.4)*wake.w;
+        }
         atSea=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(atSea,1.);}`,
     fragmentShader:`uniform float time,level;uniform vec4 wake;varying vec3 atSea;
       float riprap(vec2 p,vec4 island,float swell){
         vec2 q=(p-island.xy)/island.zw;
+        float radius2=dot(q,q);
+        // Beyond this band the largest wave offsets still leave the foam at zero.
+        if(radius2<.55||radius2>1.57)return 0.;
         float angle=atan(q.y,q.x);
-        float rim=length(q)+.027*sin(angle*9.)+.021*swell;
+        float rim=sqrt(radius2)+.027*sin(angle*9.)+.021*swell;
         float bore=.051*sin(rim*112.+time*2.37+swell*1.12);
         return (1.-smoothstep(.024,.113,abs(rim-1.0+bore)))*(.43+.57*smoothstep(.24,.96,swell*.5+.5));
       }
@@ -164,14 +168,20 @@ function harborWater(root) {
         float shallow=1.-smoothstep(.10,5.8,bank);
         float caustic=pow(max(0.,a*.54+b*.27+small*.19),3.)*.26*shallow;
         float reflection=pow(max(0.,dot(reflect(-view,n),normalize(vec3(-.45,.52,-.72)))),22.);
-        float slip=bank+level*.76+.098*turbulence;
-        float froth=sin(slip*7.8+time*2.84+a*.62)+.44*sin(p.x*21.3+p.y*13.8+turbulence*2.6);
-        float lace=pow(clamp(froth,0.,1.),4.2)*(1.-smoothstep(.21,2.25,bank));
+        float lace=0.;
+        if(bank<2.25){
+          float slip=bank+level*.76+.098*turbulence;
+          float froth=sin(slip*7.8+time*2.84+a*.62)+.44*sin(p.x*21.3+p.y*13.8+turbulence*2.6);
+          lace=pow(clamp(froth,0.,1.),4.2)*(1.-smoothstep(.21,2.25,bank));
+        }
         float outer=max(riprap(p,vec4(-15.25,-40.,10.4,6.1),turbulence+a*.31),
           max(riprap(p,vec4(7.94,-50.8,13.4,6.4),turbulence),riprap(p,vec4(27.4,-35.3,10.9,6.1),turbulence)));
         float archFoot=max(riprap(p,vec4(.87,-35.6,1.8,1.36),a),riprap(p,vec4(11.14,-34.1,1.53,1.26),b));
-        float edge=length((p-wake.xy)*vec2(.65,1.))-.12-wake.z*2.6;
-        float bayWake=(1.-smoothstep(.032,.30,abs(edge+.038*small)))*wake.w*(.72+.28*small);
+        float bayWake=0.;
+        if(wake.w>0.){
+          float edge=length((p-wake.xy)*vec2(.65,1.))-.12-wake.z*2.6;
+          bayWake=(1.-smoothstep(.032,.30,abs(edge+.038*small)))*wake.w*(.72+.28*small);
+        }
         float glimmer=pow(max(0.,ripple*.62+small*.38),9.)*calm;
         float horizon=smoothstep(9.,63.,distance(cameraPosition,atSea));
         vec3 water=mix(vec3(.014,.092,.183),vec3(.052,.328,.306),shallow*.84+caustic);
