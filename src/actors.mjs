@@ -406,14 +406,19 @@ export function creature(key,spec) {
   else if(groups.soot) soles=soleAnchors(toes(groups.soot.legs),-.055,-.043,.090,.127);
   else if(groups.riverLegs) soles=soleAnchors(toes(groups.riverLegs),0,0,.126,.145);
   let gait=0,guardPose=0,regard=0,forestPlanted=false,acornPlanted=false,waveOtter=null,pebblePose=null,acornPose=null;
+  let walkPhase=0,turnBank=0;
   let elderExpression=null;
   function update({x,y,z,turn,motion=0,run=false,time,dt,still=false,scale=1,level=1,jump=0,strike=0,hurt=0,stage=0,
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
     arrival=null,cutRecoil=0,otterWater=null,otterReceive=null,emberForm=null,springForm=null,galeForm=null,leafForm=null,
-    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel,acornDuel,otterFocus,elderFocus,forgeFocus,coolingAge=-1}) {
-    const phase=time*(run?14:10)+x*.36;
-    gait=blend(gait,motion,Math.min(1,dt*11));
+    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel,acornDuel,otterFocus,elderFocus,forgeFocus,coolingAge=-1,travel,onStep,balance}) {
+    const priorHalf=Math.floor(walkPhase/PI);
+    if(travel&&!still)walkPhase+=travel.distance*(heavy?2.92:3.36);
+    const phase=travel?walkPhase:time*(run?14:10)+x*.36;
+    const targetGait=travel?smooth(.12,3.7,travel.speed):motion;
+    gait=blend(gait,targetGait,still?1:1-Math.exp(-dt*(targetGait>gait?14:9)));
+    turnBank=blend(turnBank,travel?.bank??0,still?1:1-Math.exp(-dt*7.4));
     guardPose=blend(guardPose,Number(guard),still?1:Math.min(1,dt*6.8));
     regard=blend(regard,Number(attention),still?1:Math.min(1,dt*5.6));
     const breathing=still?0:Math.sin(time*2.9+x)*.032;
@@ -433,6 +438,20 @@ export function creature(key,spec) {
     body.scale.set(1+breathing*.4+charge*.072,1+breathing-strike*.075-charge*technique.fold*.67,1+strike*technique.stretch);
     groups.head.rotation.x=-strike*.24+hurt*.15-charge*.10-guardPose*.21+applause*-.15+flinch*.23-counterweight*.15;
     groups.head.rotation.y=twist*.20;
+    if(travel&&!still){
+      const cadence=Math.sin(walkPhase)*gait,lean=turnBank*gait;
+      body.position.y-=.024*gait*(1-Math.abs(cadence));
+      body.rotation.x-=(run?.084:.044)*gait;
+      body.rotation.y+=cadence*.069;
+      body.rotation.z+=lean*.16-cadence*.04;
+      groups.head.rotation.y-=lean*.17+cadence*.048;
+    }
+    if(balance){
+      body.rotation.x-=balance.tip*.28;
+      body.rotation.z+=balance.tip*.29;
+      body.position.y-=balance.plant*.058;
+      groups.head.rotation.x+=balance.tip*.38;
+    }
     if(cutRecoil){
       body.rotation.z+=cutRecoil*(spec.guardian?.20:.36);
       body.rotation.y-=cutRecoil*.16;
@@ -442,6 +461,7 @@ export function creature(key,spec) {
     groups.tail.rotation.x=tailPitch+hurt*.36-strike*technique.tail+charge*technique.fold;
     for(let i=0;i<groups.legs.length;i++) {
       groups.legs[i].rotation.x=still?0:Math.sin(phase+i*PI)*gait*.51+(i%2?.33:-.26)*strike-hurt*.12+flinch*(i%2?.12:-.18);
+      if(balance)groups.legs[i].rotation.x+=balance.plant*(i%2?-.19:.11);
     }
     for(let i=0;i<groups.wings.length;i++) {
       const side=i?1:-1,theater=spec.guardian?1:0;
@@ -801,7 +821,7 @@ export function creature(key,spec) {
       const {windA=0,windB=0,throwA=0,throwB=0,rest=0}=leafForm??{};
       const send=Math.max(throwA,throwB),ready=Math.max(windA,windB),pivot=throwA-throwB;
       const cover=guardPose*.78+(otterReceive?.shield??0)*.33;
-      const stepTime=time*(run?17.2:13.6)+phase*.12;
+      const stepTime=travel?phase*1.28:time*(run?17.2:13.6)+phase*.12;
       const walk=still?0:gait;
       body.position.y-=ready*.078+send*.055+flinch*.072;
       body.position.z-=send*.091;
@@ -937,7 +957,14 @@ export function creature(key,spec) {
       acornPlanted=grounded;
     }
     reefFeet?.plant(reefDuel?terrain:null,turn,1-smooth(.03,.23,jump));
-    sootFeet?.({x,y,z,turn,dt,time,terrain,motion:Math.max(motion,strike*.58),still,arrival,hurt,charge,strike});
+    sootFeet?.({x,y,z,turn,dt,time,terrain,motion:Math.max(targetGait,strike*.58),still,arrival,hurt,charge,strike});
+    if(onStep&&terrain&&soles&&!air&&!still&&gait>.38&&Math.floor(walkPhase/PI)!==priorHalf){
+      let lowest=Infinity,stepX=x,stepZ=z;
+      soles(point=>{
+        if(point.y<lowest){lowest=point.y;stepX=point.x;stepZ=point.z;}
+      });
+      if(Math.abs(lowest-terrain(stepX,stepZ))<.20)onStep(stepX,stepZ);
+    }
     shadow.material.opacity=Math.max(.13,.31-(jump+hover)*.25);
   }
   function waterAnchor(out) {

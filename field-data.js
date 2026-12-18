@@ -149,7 +149,7 @@ const REGIONS = [
     route:[[0,16],[-6.6,8],[-3.6,4],[-2.8,-1],[4,-7],[6,-14],[0,-22]],
     goal:"서낭종 두 개를 울려 길잡이의 노래를 완성해요.",
     trail:{sequence:["ridge-south","ridge-north"],hint:"입구 작은 종 → 고개 큰 종"},
-    props:[["grove",-12,8],["rock",5,9],["ridgeGrass",-8,2],["ridgeGrass",10,-4],["lantern",3,5],["ridgeArch",0,-19],["ridgeCliff",-11,-16],["ridgeCliff",13,-14],["ridgeCliff",14,-22],["ridgeGrass",-9,-11],["flowers",6,3],["rock",-8,-12]],
+    props:[["grove",-12,8],["rock",5,9],["ridgeGrass",-8,2],["ridgeGrass",10,-4],["lantern",3,5],["ridgeArch",0,-26.7],["ridgeCliff",-11,-16],["ridgeCliff",13,-14],["ridgeCliff",14,-22],["ridgeGrass",-9,-11],["flowers",6,3],["rock",-8,-12]],
     points:[
       {kind:"routeMark",mark:"ridge-south",x:-6.6,z:8,label:"입구 작은 종",action:"작은 종 울리기"},
       {kind:"routeMark",mark:"ridge-north",x:6,z:-14,label:"고개 큰 종",action:"큰 종 울리기"},
@@ -165,7 +165,7 @@ const REGIONS = [
     route:[[0,16],[0,9],[-9,4],[0,1],[9,-2],[1,-7],[-5,-12],[0,-22]],
     goal:"매화, 물결, 달 순서로 문양 옹기를 조사해요.",
     trail:{sequence:["jar-plum","jar-wave","jar-moon"],hint:"매화 → 물결 → 달"},
-    props:[["jarCourt",-9,4],["jarCourt",9,-2],["jarCourt",-5,-12],["jarCourt",10,-13],["jarCourt",-13,-4],["jarCourt",3,8],["stall",-7,8],["stall",7,8],["lantern",-2,9],["lantern",2,9],["lantern",-5,-9],["lantern",5,-10],["ridgeArch",0,-19]],
+    props:[["jarCourt",-9,4],["jarCourt",9,-2],["jarCourt",-5,-12],["jarCourt",10,-13],["jarCourt",-13,-4],["jarCourt",3,8],["stall",-7,8],["stall",7,8],["lantern",-2,9],["lantern",2,9],["lantern",-5,-9],["lantern",5,-10],["ridgeArch",0,-26.7]],
     points:[
       {kind:"routeMark",mark:"jar-plum",x:-9,z:4,label:"매화 옹기",action:"매화 옹기 조사"},
       {kind:"routeMark",mark:"jar-wave",x:9,z:-2,label:"물결 옹기",action:"물결 옹기 조사"},
