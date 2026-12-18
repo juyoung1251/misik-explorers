@@ -99,6 +99,7 @@ let currentIndicator = "";
 let footprints = [];
 let impactAnimation = null;
 let queuedTurn = null;
+let guardianRise = null;
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 const music = createSoundtrack();
 const battle = createBattle(state, {
@@ -113,6 +114,7 @@ const battle = createBattle(state, {
     }
   },
   effect: cueEffect,
+  counterPending: () => fx?.side==="enemy"&&fx.guardianPhase===2&&pendingImpact(fx,(time-fx.time)*1000)>0,
   impact: () => {
     if(!fx?.amount || time-fx.time>=1.18)return null;
     const elapsed=(time-fx.time)*1000;
@@ -140,7 +142,7 @@ function toast(message) {
   toastTimeout = setTimeout(() => { toastRoot.hidden = true; }, 3000);
 }
 
-function cueEffect(side, effect, color, amount, element, finisher) {
+function cueEffect(side, effect, color, amount, element, finisher, phase=1, attackName) {
   const name=element ?? effect;
   const animate=!motionPreference.matches;
   const delay=animate?(renderer.modern?BistroWorld3D.impactDelay(name):effect==="glassFall"?300:210):0;
@@ -148,8 +150,8 @@ function cueEffect(side, effect, color, amount, element, finisher) {
   const second=follow?Math.floor(amount/2):0;
   const departure=animate&&renderer.modern&&side==="friend"&&name==="water"&&state.active==="current"
     ?BistroWorld3D.WATER_RELEASE*1000:0;
-  fx = { side, effect, color, time, amount, element, finisher, delay, follow, second, departure, inFlight:false, healthRemaining:amount };
-  music.accent(name,delay,amount,finisher);
+  fx = { side, effect, color, time, amount, element, finisher, guardianPhase:phase, attackName, delay, follow, second, departure, inFlight:false, healthRemaining:amount };
+  music.accent(name,delay,amount,finisher,phase);
   impactAnimation?.cancel();
   impactRoot.hidden = true;
   impactRoot.style.removeProperty("--damage-x");
@@ -203,6 +205,16 @@ function finishImpactHealth() {
     }
     return;
   }
+  const reshapes=fx.side==="friend"&&guardianPhase(state.battle,fx.healthRemaining)===1&&guardianPhase(state.battle,pending)===2;
+  if(reshapes){
+    guardianRise={battle:state.battle,time};
+    const phase=gameRoot.querySelector("[data-guardian-phase]");
+    if(phase){
+      phase.dataset.guardianPhase="2";
+      phase.textContent="2페이즈";
+    }
+    music.play("phaseRise");
+  }
   if(!motionPreference.matches)showImpactNumber(fx.healthRemaining-pending,pending?.36:.65);
   fx.healthRemaining=pending;
   const target=fx.side==="enemy"?"friend":"enemy";
@@ -233,6 +245,10 @@ function finishImpactHealth() {
     if(attackResult)attackResult.textContent=attackFlightText(fx,state.active,pending);
   }
   if(!pending) {
+    for(const button of gameRoot.querySelectorAll("[data-guardian-lock]")){
+      button.disabled=false;
+      delete button.dataset.guardianLock;
+    }
     const attackResult=gameRoot.querySelector("[data-attack-result]");
     if(attackResult) {
       attackResult.textContent=state.battle.log;
@@ -289,7 +305,8 @@ function createSoundtrack() {
     miss: [330, 247], win: [392, 493, 587, 784],
     sealPulse: [196, 587.33, 783.99, 1174.66], sealFinal: [233.08, 349.23, 523.25, 698.46, 1046.5],
     inkWave: [164.81, 146.83, 73.42], ivoryArc: [440, 554.37, 138.59],
-    glassFall: [783.99, 622.25, 415.30, 103.83], stanceShift: [293.66, 220, 349.23, 440]
+    glassFall: [783.99, 622.25, 415.30, 103.83], stanceShift: [293.66, 220, 349.23, 440],
+    phaseRise: [130.81, 196, 277.18, 392]
   };
 
   function tone(frequency, at, length, peak, type) {
@@ -345,7 +362,7 @@ function createSoundtrack() {
     });
   }
 
-  function accent(effect,delay,impact,finisher) {
+  function accent(effect,delay,impact,finisher,phase) {
     if(!audio||!state.sound||audio.state!=="running"||document.hidden||!impact)return;
     const accents={
       water:[660,2870,196],double:[910,3210,226],ember:[248,1460,102],forgeSlam:[186,2190,77],tideSweep:[360,2510,112],lanternGust:[530,3010,147],
@@ -383,7 +400,8 @@ function createSoundtrack() {
       gJangyard:[196,247,392],gObservatory:[293,440,740,880]
     };
     if(finisher&&delay>=280){
-      finishChords[finisher]?.forEach((pitch,i)=>tone(pitch,when-.23+i*.073,.23,.025,i===0?"triangle":"sine"));
+      const chord=finishChords[finisher]??[];
+      chord.forEach((pitch,i)=>tone(phase===2?pitch*[1,.84,1.19,1.33][i]:pitch,when-.23+i*.073,.23,.025,i===0?"triangle":"sine"));
     }
     if(effect==="sporeGust"&&delay>=240) whoosh(when-.244,true,.185,.19);
     else if(effect==="tideSweep"&&delay>=240) whoosh(when-.231,true,.092,.24);
@@ -1196,6 +1214,8 @@ function loop(now) {
     time, dt, interval, player,
     cameraYaw, friend: state.active ? { ...companion, key: state.active, level: companionLevel(state.crew[state.active].xp) } : null,
     intro: panelMode === "intro", story: sceneStory?.kind, battle: state.battle, fx, wild: fauna, flags: state.flags,
+    guardianPhase: guardianPhase(state.battle,fx?.side==="friend"&&fx.amount?pendingImpact(fx,(time-fx.time)*1000):0),
+    guardianRise: guardianRise?.battle===state.battle?time-guardianRise.time:-1,
     steamActive: steamActive(), lowTide: lowTide(), gustActive: gustActive(), routeStep: routeProgress(field,state.flags),
     castleSeals: shownCastleSeals(state.battle),
     gardenSeals: state.battle?.garden ? shownGardenSeals(state.battle,fx?.effect==="gardenBloom"&&fx.healthRemaining>0)

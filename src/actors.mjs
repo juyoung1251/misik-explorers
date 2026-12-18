@@ -173,7 +173,7 @@ export function creature(key,spec) {
     charge=0,recover=0,twist=0,applause=0,guard=false,attention=false,element,flinch=0,counterweight=0,
     firstCut=0,secondCut=0,landing=0,celebrate=0,collapse=0,yielding=0,alert=0,curiosity=0,relief=0,stanceTint,age=0,
     arrival=null,cutRecoil=0,otterWater=null,otterReceive=null,emberForm=null,springForm=null,galeForm=null,leafForm=null,
-    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel,acornDuel,otterFocus,elderFocus,forgeFocus,coolingAge=-1,travel,onStep,balance,accent,guardianArrival}) {
+    forgePlant=0,terrain,forestStance,reefDuel,pebbleDuel,acornDuel,otterFocus,elderFocus,forgeFocus,coolingAge=-1,travel,onStep,balance,accent,guardianArrival,phaseRise=0}) {
     const priorHalf=Math.floor(walkPhase/PI);
     if(travel&&!still)walkPhase+=travel.distance*(heavy?2.92:3.36);
     const phase=travel?walkPhase:time*(run?14:10)+x*.36;
@@ -741,6 +741,20 @@ export function creature(key,spec) {
         arm.rotation.z+=side*display*.48;
       }
       if(groups.crown)groups.crown.rotation.x-=display*.23;
+    }
+    if(phaseRise){
+      body.scale.x+=phaseRise*.066;
+      body.rotation.x-=phaseRise*.174;
+      groups.head.rotation.x+=phaseRise*.21;
+      groups.tail.rotation.x-=phaseRise*.29;
+      for(const [i,arm] of groups.arms.entries()){
+        arm.rotation.x-=phaseRise*.52;
+        arm.rotation.z+=(i%2?1:-1)*phaseRise*.42;
+      }
+      for(const [i,wing] of groups.wings.entries()){
+        wing.rotation.z+=(i%2?1:-1)*phaseRise*.55;
+      }
+      if(groups.crown)groups.crown.rotation.x-=phaseRise*.18;
     }
     techniqueReport=accent||balance?{accent:accent?.name,hit:balance?.name,beat:balance?.hit,
       travel:balance?.travel,side:balance?.side,cover:balance?.cover,twist:body.rotation.y,lean:body.rotation.x}:null;

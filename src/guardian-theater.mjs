@@ -14,6 +14,19 @@ const theaters={
   gObservatory: {form:"stars",    title:"orbit",     colors:["#b4d8ff","#fff4cf","#a4ece3"],length:1.46}
 };
 
+const secondForms={
+  gForest:{shape:"crown",colors:["#d39dee","#9fdaad","#ffdaa3"]},
+  gForge:{shape:"anvil",colors:["#ffad60","#f5593f","#fff1b9"]},
+  gPier:{shape:"cage",colors:["#b9fff2","#2aabda","#a9caff"]},
+  gMarket:{shape:"drift",colors:["#ffbf91","#d790df","#fff2ad"]},
+  gValley:{shape:"fountains",colors:["#99ffde","#8edaff","#fff0b2"]},
+  gGarden:{shape:"vortex",colors:["#ff9ad1","#f1bad8","#ffdb9d"]},
+  gCastle:{shape:"eclipse",colors:["#e8d8ff","#a19bef","#fff1b5"]},
+  gRidge:{shape:"cyclone",colors:["#ffe59d","#d3fff6","#efb688"]},
+  gJangyard:{shape:"rupture",colors:["#f6aa7a","#d27c84","#fddeaa"]},
+  gObservatory:{shape:"cross",colors:["#a9d9ff","#d7caff","#ffefa4"]}
+};
+
 const crest=(age,a,b)=>Math.sin(clamp((age-a)/(b-a),0,1)*PI);
 
 export function guardianOpening(id,age){
@@ -125,6 +138,24 @@ function ribbonPoint(form,u,layer,age,range,course,casterFloor,targetFloor){
   }
 }
 
+function phaseRibbon(style,u,lane,t,range,course,point) {
+  const direction=lane%2?1:-1,remaining=1-course;
+  const angle=u*TAU+t*6+lane*.92;
+  switch(style){
+    case "crown":return [range*course+.84*Math.cos(angle),.32+(u+remaining)*.68,1.13*Math.sin(angle)*(.45+course*.88)];
+    case "anvil":return [range*(course-.19+lane*.09)+u*1.22,.11+.64*Math.sin(u*PI)**2,.92*direction*(1-u)];
+    case "cage":return [range*course+.76*Math.cos(angle),.17+Math.sin(u*PI)*(1.04+lane*.17),direction*(.91+u*.29)+Math.sin(angle)*.47];
+    case "drift":return [point[0]+.51*Math.sin(angle),.24+(1-u)*(1.19+lane*.20),1.17*Math.cos(angle)*(.48+u*.54)];
+    case "fountains":return [range*(course-.29+lane*.13)+.61*Math.cos(u*PI),.14+(1-remaining*.69)*Math.sin(u*PI)*(1.45+lane*.11),direction*.66*Math.sin(u*TAU)];
+    case "vortex":return [point[0]+Math.cos(angle)*.37,.20+u*(1.12+lane*.20),Math.sin(angle)*(.93+u*.55)];
+    case "eclipse":return [range*course+direction*Math.cos(u*PI)*1.25,.36+Math.sin(u*PI)*(1.65-.19*lane),direction*Math.cos(u*PI)*1.22];
+    case "cyclone":return [range*course+.72*Math.cos(angle),.11+u*(.89+lane*.16),1.13*Math.sin(angle)*(.52+u*.55)];
+    case "rupture":return [range*(course-.13)+.92*Math.cos(angle),.12+Math.sin(u*PI)*(.84+.14*lane),1.12*Math.sin(angle)*(.56+u*.48)];
+    case "cross":return [range*course+(u-.57)*(2.83+.19*lane),.26+(1-u)*(2.19+lane*.22),direction*(u-.48)*(2.26+lane*.13)];
+    default:return point;
+  }
+}
+
 export function guardianTheater(parent){
   const trails=Array.from({length:4},()=>rail(parent));
   const flares=grains.map(geometry=>swarm(parent,geometry));
@@ -141,20 +172,23 @@ export function guardianTheater(parent){
     clear();
     if(!duel||frame.still)return;
     const opening=duel.guardianArrival;
-    const id=fx?.finisher??(opening?frame.battle.enemy:null);
+    const shift=!fx?.finisher&&frame.guardianRise>=0&&frame.guardianRise<.76;
+    const id=fx?.finisher??(opening||shift?frame.battle.enemy:null);
     const theme=theaters[id];
     if(!theme)return;
-    const age=fx?.finisher?frame.time-fx.time:opening.t*theme.length;
-    const contact=fx?.finisher?fx.delay*.001:theme.length*.68;
+    const second=shift||fx?.guardianPhase===2?secondForms[id]:null;
+    const colors=second?.colors??theme.colors;
+    const age=shift?frame.guardianRise:fx?.finisher?frame.time-fx.time:opening.t*theme.length;
+    const contact=shift?.24:fx?.finisher?fx.delay*.001:theme.length*.68;
     if(age<0||age>contact+.73)return;
     const isOpening=Boolean(opening&&!fx?.finisher);
-    const ignition=isOpening?crest(age,0,theme.length):smooth(.018,contact*.66,age)*(1-smooth(contact+.23,contact+.64,age));
+    const ignition=shift?crest(age,0,.76):isOpening?crest(age,0,theme.length):smooth(.018,contact*.66,age)*(1-smooth(contact+.23,contact+.64,age));
     if(ignition<.015)return;
     const after=age-contact,course=smooth(.05,contact+.035,age),flash=crest(age,contact,contact+.27);
     const {A,B}=duel,range0=Math.hypot(A[0]-B[0],A[2]-B[2])||1;
     const dx=(A[0]-B[0])/range0,dz=(A[2]-B[2])/range0;
-    const range=isOpening?.85:range0;
-    const pieces=lightMode?34:72,railCount=lightMode?2:theme.form==="stars"?4:3;
+    const range=shift?.1:isOpening?.85:range0;
+    const pieces=lightMode?38:second?84:72,railCount=lightMode?2:(second||theme.form==="stars")?4:3;
     const primary=theme.form==="forge"||theme.form==="pottery"?2:theme.form==="moons"||theme.form==="stars"?1:0;
     const counts=[0,0,0];
     for(let i=0;i<pieces;i++){
@@ -163,7 +197,10 @@ export function guardianTheater(parent){
       const t=clamp((age-lag)/(.47+u*.47),0,1);
       if(t<=0||t>=1)continue;
       const travel=course*(.54+u*.49)*smooth(.018,.42,t);
-      const [along,h,side]=coordinates(theme.form,u,spin,seed,t,travel,range);
+      const particle=coordinates(theme.form,u,spin,seed,t,travel,range);
+      const [along,h,side]=shift?
+        [Math.cos(spin)*(u+t*1.23),.18+t*(.56+u*.96),Math.sin(spin)*(u+t*1.23)]:
+        second?[particle[0],particle[1]+.31*Math.sin(t*PI),particle[2]*1.28]:particle;
       const x=B[0]+dx*along-dz*side,z=B[2]+dz*along+dx*side;
       const y=terrain(x,z)+h+(isOpening?.057:0);
       const growth=(.048+.071*seed)*Math.max(.15,ignition)*(1-smooth(.75,1,t))*.85;
@@ -174,7 +211,7 @@ export function guardianTheater(parent){
       transform.updateMatrix();
       const mesh=flares[shape],j=counts[shape]++;
       mesh.setMatrixAt(j,transform.matrix);
-      mesh.setColorAt(j,color.set(theme.colors[i%3]).multiplyScalar(1+flash*.66));
+      mesh.setColorAt(j,color.set(colors[i%3]).multiplyScalar(1+flash*.66));
     }
     for(const [i,mesh] of flares.entries()){
       mesh.count=counts[i];mesh.visible=counts[i]>0;
@@ -183,7 +220,10 @@ export function guardianTheater(parent){
     for(let j=0;j<railCount;j++){
       const trail=trails[j],width=(theme.form==="surf"?.29:theme.form==="forge"?.123:.115)*ignition;
       for(let i=0;i<=links;i++){
-        const u=i/links,[along,h,side]=ribbonPoint(theme.form,u,j,age,range,course,duel.footB,duel.footA);
+        const u=i/links,base=ribbonPoint(theme.form,u,j,age,range,course,duel.footB,duel.footA);
+        const a=u*TAU+age*3+j*.7,ring=.29+age*(1.4+j*.42);
+        const [along,h,side]=shift?[Math.cos(a)*ring,.15+age*(.32+j*.31),Math.sin(a)*ring]:
+          second?phaseRibbon(second.shape,u,j,age,range,course,base):base;
         const x=B[0]+along*dx-side*dz,z=B[2]+along*dz+side*dx;
         const y=terrain(x,z)+h;
         const span=width*(.18+.82*Math.sin(u*PI));
@@ -191,14 +231,15 @@ export function guardianTheater(parent){
         trail.positions.setXYZ(i*2+1,x-dz*span*.30,y+span,z+dx*span*.30);
       }
       trail.positions.needsUpdate=true;trail.mesh.visible=true;
-      trail.uniforms.ink.value.set(theme.colors[j%3]);
+      trail.uniforms.ink.value.set(colors[j%3]);
       trail.uniforms.visibility.value=ignition*(isOpening?.73:.88);
       trail.uniforms.time.value=age;
     }
-    light.position.set(blend(B[0],A[0],course*.83),blend(duel.footB,duel.footA,course*.83)+1.08,blend(B[2],A[2],course*.83));
+    const focus=shift?0:course*.83;
+    light.position.set(blend(B[0],A[0],focus),blend(duel.footB,duel.footA,focus)+1.08,blend(B[2],A[2],focus));
     light.intensity=(ignition*(lightMode?2:6)+flash*11)*(isOpening?.53:1);
-    light.color.set(theme.colors[0]);
-    report={id,form:theme.form,phase:isOpening?"entrance":after<0?"windup":"impact",
+    light.color.set(colors[0]);
+    report={id,form:shift?"phase-change":second?.shape??theme.form,phase:shift?"transition":isOpening?"entrance":after<0?"windup":"impact",
       strands:railCount,motes:counts.reduce((sum,n)=>sum+n,0),worldX:light.position.x};
   }
   return {draw,clear,get report(){return report;}};

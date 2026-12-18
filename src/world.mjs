@@ -41,6 +41,7 @@ const blendTurn=(from,to,amount)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-
 const rotateView=(x,z,yaw)=>[x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw)];
 const wildView=(forest)=>forest?{distance:8.08,height:2.67}:{distance:7.44,height:2.42};
 const forgeWarm=new T.Color("#ffd394"),forgeSteam=new T.Color("#bce5ed");
+const phaseRim=new T.Color("#ffd3a5");
 
 function explorerGesture(pose,hostile,amount) {
   const {age,element,strike,charge,recover,flinch,firstCut,secondCut}=pose;
@@ -716,6 +717,8 @@ export function createScene(canvas, worldData) {
     const pose=combatPose(frame.fx,frame.time,frame.still);
     const effect=frame.fx?.effect;
     const hostile=frame.fx?.side==="enemy";
+    const second=frame.guardianPhase===2;
+    const onRise=!frame.still&&frame.guardianRise>=0?Math.sin(clamp(frame.guardianRise/.72,0,1)*PI):0;
     const metalHit=forge&&!hostile&&!frame.still&&pose.element==="water"&&frame.fx?.amount>0;
     const coolingAge=metalHit?(frame.time-frame.fx.time)-frame.fx.delay/1000:-1;
     if(frame.still||pose.live||f.turns)dewChallengeAt=null;
@@ -769,7 +772,7 @@ export function createScene(canvas, worldData) {
     const liquid=!frame.still&&pose.element==="water";
     const ember=pose.emberForm;
     const acorn=frame.friend.key==="acorn";
-    const step=acorn&&ember&&pose.forward<0?pose.forward*.47:pose.forward;
+    const step=(acorn&&ember&&pose.forward<0?pose.forward*.47:pose.forward)*(hostile&&second?1.14:1);
     const balance=impactWeight(frame.fx,frame.time,!hostile&&f.guardian,frame.still);
     const accent=techniqueAccent(frame.fx,pose,frame.still);
     const recoil=forest?pose.hurt*(liquid?.48:ember?.48:.35)-pose.counterweight*.068:balance?.travel??0;
@@ -825,7 +828,7 @@ export function createScene(canvas, worldData) {
     const groundedCast=pebble&&pose.leafForm ? .27 : forest&&otter&&liquid ? .29 : 1;
     const groundedGust=forest&&pose.element==="sporeGust"?.21:1;
     const riseA=(hostile?0:pose.lift*groundedCast)+arrivalHop*.09;
-    const riseB=(hostile?pose.lift*groundedGust:0)+(arrival?.height??0)+(guardianArrival?.lift??0);
+    const riseB=(hostile?pose.lift*groundedGust:0)+(arrival?.height??0)+(guardianArrival?.lift??0)+onRise*.136;
     const homeX=x-(arena?3.86:observatory?4.32:forest?3.31:theater?3.42:4.05);
     const homeZ=z+(arena?1.73:observatory?2.55:forest?1.79:theater?2.16:1.68);
     const exchange=otter&&!ending&&!frame.still?
@@ -853,7 +856,7 @@ export function createScene(canvas, worldData) {
       scale:enemyScale,stage:garden?frame.gardenSeals:castleStage,stanceTint:stance?.ink,
       motion:Math.max((arrival?.stride??0)*.92,stepTrust,guardianArrival?.step??0),alert:Math.max((arrival?.watch??0)*.61,flinchAway*.87),
       curiosity:invitation?.48:Math.max(trust*(1-joinView*.67),(arrival?.caution??0)*.91),relief:joinView,
-      guard:f.guard,yielding:victory?reveal:0,...(hostile?acting:receiving),jump:riseB,
+      guard:f.guard,yielding:victory?reveal:0,...(hostile?acting:receiving),jump:riseB,phaseRise:onRise,
       terrain:arena?null:actorSurface,
       reefDuel:pier&&!ending?{direction:fightDirection+PI}:null,
       elderFocus:forest&&!ending?fightActors[0].faceAnchor(elderTarget):null,
@@ -958,6 +961,10 @@ export function createScene(canvas, worldData) {
       hue.color.set("#ffae6e");
       hue.intensity=10.8+11.2*(arrival?.land??0)+pose.contact*9.4;
     }
+    if(second){
+      portraitRim.color.lerp(phaseRim,.30+onRise*.30);
+      portraitRim.intensity+=grade*(2.7+onRise*11.3);
+    }
     const A=[movedA,footA+(frame.friend.key==="current"?.92:.76)*friendlyScale+riseA,arcA];
     const B=[movedB,footB+(theater?.center??(stance?1.15:f.enemy==="gForest"?1.09:f.enemy==="gObservatory"?1.12:.75))*enemyScale+riseB,arcB];
     const caster=hostile?1:0,receiver=hostile?0:1;
@@ -979,7 +986,7 @@ export function createScene(canvas, worldData) {
     const breaking=!hostile&&!frame.still&&pose.element==="break"&&pose.age*1000<(frame.fx?.delay??0);
     ward.draw(f.guard||breaking,B,footB,wardRadius,theater?.light??"#dfe99a",frame);
     return {origin:{x,z},wildYaw:duelOrigin.yaw??0,castleStage,stance,pose,hostile,observatory,forest,forge,pier,market,valley,theater,pebble,acorn,A,B,footA,footB,wardRadius,
-      waterStart,waterEnd,waterNormal:wetMantle?.normal,sockets,strikeGround,reveal,defeat,liftFrame,arrival,guardianArrival,attempt,refused,joined,elapsed,joinView,metalHit,coolingAge,
+      waterStart,waterEnd,waterNormal:wetMantle?.normal,sockets,strikeGround,reveal,defeat,liftFrame,arrival,guardianArrival,attempt,refused,joined,elapsed,joinView,metalHit,coolingAge,onRise,
       opening:openingInDew,elderPlant:forest?fightActors[1].elderPlant:null,
       treads:arrival&&f.enemy==="soot"?fightActors[1].groundAnchors(waterOrigin):null,
       offer:(attempt||arrival?.amber)&&hero.root.visible?hero.handAnchor(offerPoint).toArray():null};
@@ -1121,6 +1128,10 @@ export function createScene(canvas, worldData) {
       desired.z+=camera*.82;
       desired.x+=side*.18;
       focus.y+=lift*.30;
+    }
+    if(isDuel?.onRise){
+      desired.z+=isDuel.onRise*.47;
+      focus.y+=isDuel.onRise*.20;
     }
     if(isDuel?.joinView&&!frame.still){
       const {A,B,footA,footB,joinView,wildYaw}=isDuel;
