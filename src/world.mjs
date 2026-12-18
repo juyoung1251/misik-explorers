@@ -9,6 +9,7 @@ import { battleSpectacle, combatPose, guardWard, impactDelay, SPRING_PLANT } fro
 import { encounterVisuals } from "./encounter-visuals.mjs";
 import { moonArena } from "./moon-arena.mjs";
 import { sceneFinish } from "./scene-finish.mjs";
+import { buildOutlook } from "./outlook-scenery.mjs";
 import { dewLightFrame } from "./dew-light.mjs";
 import { dewPortraitFrame,dewPortraitReport } from "./dew-portrait.mjs";
 import { dewCameraBeat, dewChallenge, dewPerformance } from "./dew-duel-motion.mjs";
@@ -149,7 +150,7 @@ function bootTread() {
 
 export function createScene(canvas, worldData) {
   const {
-    species,materialForStance,expeditionStance,lamps,castleLayout,castleHeight,glassData,starterIds,impactAnchor
+    species,materialForStance,expeditionStance,lamps,castleLayout,castleHeight,glassData,starterIds,impactAnchor,chestFlag
   }=worldData;
   const context=canvas.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"high-performance"});
   if(!context) return null;
@@ -202,7 +203,7 @@ export function createScene(canvas, worldData) {
   let lost=false;
   let onContextLost=null;
   const desired=vector(),focus=vector(),projected=vector(),ray=new T.Ray(),collision=vector();
-  const cameraProbe=vector(),safeView=vector(),cameraBox=new T.Box3();
+  const cameraProbe=vector(),safeView=vector(),fieldEyeAnchor=vector(),cameraBox=new T.Box3();
   const portraitFriend=vector(),portraitHero=vector();
   const waterOrigin=vector(),waterContact=vector();
   const offerPoint=vector(),otterOpponent=vector(),otterExplorer=vector(),elderTarget=vector(),forgeTarget=vector();
@@ -217,7 +218,7 @@ export function createScene(canvas, worldData) {
   const furnaceVapor=forgeVapor(ambientParticles);
   const surfaceMotion=stageSurface(ambientParticles);
   const guardianShow=guardianTheater(ambientParticles);
-  let fieldDetail=null,arenaDetail=null;
+  let fieldDetail=null,arenaDetail=null,outlookScenery=null;
   const contacts=groundContactMap();
   const framingGuard=wildCamera(accessibleView);
   const duelFraming=duelCamera();
@@ -402,6 +403,7 @@ export function createScene(canvas, worldData) {
       }
     }
     fieldDetail=buildRegionalScenery(staticRoot,field,actorSurface);
+    outlookScenery=buildOutlook(staticRoot,field,fieldHeight);
     contacts.bind(staticRoot);
     clocks=[...environment.waterClocks,...(arenaEnvironment?.waterClocks??[])];
     markers=makeMarkers(staticRoot);
@@ -445,6 +447,7 @@ export function createScene(canvas, worldData) {
     clocks.forEach(clock=>{clock.value=t;});
     environment.update?.(quality,scaleFactor,frame);
     (arenaRoot.visible?arenaDetail:fieldDetail)?.update(t,frame.still,quality==="light");
+    outlookScenery?.update(t,quality==="light"||scaleFactor<.77);
     if(clouds) clouds.position.x=Math.sin(t*.036)*3.4;
     starCourt?.update(t,frame.battle?.expedition===field.id?frame.battle.seal:frame.routeStep,frame.still);
     if(field.id==="castle") {
@@ -455,7 +458,7 @@ export function createScene(canvas, worldData) {
     for(const {node,gem,ring,point,baseY} of markers) {
       const solved=point.seal&&frame.flags[point.seal+"Seal"];
       const bagged=point.kind==="ingredient"&&frame.flags.ingredient;
-      const found=point.kind.toLowerCase().includes("chest")&&frame.flags["chest:"+field.id];
+      const found=point.kind.toLowerCase().includes("chest")&&frame.flags[chestFlag(field,point)];
       const nearby=field.id!=="village"||(!frame.intro&&Math.hypot(frame.player.x-point.x,frame.player.z-point.z)<8.3);
       node.visible=nearby&&!bagged&&!found&&(!point.seal||!solved);
       const marked=point.kind==="routeMark"&&field.trail.sequence.indexOf(point.mark)<frame.routeStep;
@@ -1073,7 +1076,7 @@ export function createScene(canvas, worldData) {
       desired.set(x+Math.sin(angle)*radius-Math.cos(angle)*lean,y+elevation,z+Math.cos(angle)*radius+Math.sin(angle)*lean);
       const lead=castle?2.65:4.1;
       focus.set(x-Math.sin(angle)*lead,y+(castle?.8:1.03),z-Math.cos(angle)*lead);
-      if(!castle) clipField(player,y);
+      if(!castle) clipField(player,y,desired);
     }
     if(isDuel?.pose.camera&&!frame.still) {
       const bias=isDuel.hostile?-1:1;
@@ -1173,6 +1176,7 @@ export function createScene(canvas, worldData) {
     const easing=1-Math.exp(-frame.dt*(mode==="field"?6.45:4.79));
     view.lerp(desired,easing);
     look.lerp(focus,easing);
+    if(mode==="field"&&!castle&&field.outlook)clipField(player,y,view);
     if(wildDuel){
       framingGuard.protect(view,look);
       framingGuard.read(view,environment.cameraProps,frame.dt);
@@ -1209,10 +1213,34 @@ export function createScene(canvas, worldData) {
     return nearest;
   }
 
-  function clipField(player,y) {
-    const anchor=vector(player.x,y+1.59,player.z),length=anchor.distanceTo(desired);
-    const nearest=accessibleView(anchor,desired,.68);
-    if(nearest<length) desired.copy(anchor).addScaledVector(ray.direction,Math.max(2.0,nearest-.30));
+  function clipField(player,y,eye) {
+    const anchor=fieldEyeAnchor.set(player.x,y+1.48,player.z);
+    const length=anchor.distanceTo(eye);
+    const expanded=Boolean(field.outlook);
+    const guard=expanded?.29:0;
+    const nearest=accessibleView(anchor,eye,expanded?.09:.68,guard);
+    if(nearest>=length)return;
+    if(!expanded){
+      eye.copy(anchor).addScaledVector(ray.direction,Math.max(2,nearest-.30));
+      return;
+    }
+    let fit=nearest/length;
+    if(nearest<4.65){
+      const dx=eye.x-anchor.x,dz=eye.z-anchor.z,ground=Math.max(.01,Math.hypot(dx,dz));
+      safeView.copy(eye);
+      for(const [side,lift,back] of [[-.92,.15,1],[.92,.15,1],[-1.86,.48,1],[1.86,.48,1],[-3.50,1.38,.78],[3.50,1.38,.78],[0,3.4,.47],[-2.76,2.55,.42],[2.76,2.55,.42]]){
+        cameraProbe.set(anchor.x+dx*back+dz/ground*side,eye.y+lift,anchor.z+dz*back-dx/ground*side);
+        const clear=accessibleView(anchor,cameraProbe,.09,guard)/anchor.distanceTo(cameraProbe);
+        if(clear>fit+.012){fit=clear;safeView.copy(cameraProbe);}
+        if(fit>.997)break;
+      }
+      eye.copy(safeView);
+    }
+    if(fit<.997){
+      const reach=eye.distanceTo(anchor);
+      if(reach*fit>2.85)eye.lerp(anchor,1-(fit-.040));
+      else eye.set(anchor.x+(eye.x-anchor.x)*.21,anchor.y+3.45,anchor.z+(eye.z-anchor.z)*.21);
+    }
   }
 
   function clipBattle({A,footA,defeat}) {
@@ -1351,7 +1379,7 @@ export function createScene(canvas, worldData) {
   return {setField,draw,qualitySet,available:true,modern:true,
     onContextLost(callback){onContextLost=callback;},
     get hasRoseGlass(){return glass.ready;},
-    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,
+    get report(){return {mode:quality,pixelRatio:size[2],shadow:shadowMode,...finish.report,paintedEncounter,outlook:outlookScenery?.name,
       woodlandAtlas:environment?.hasWoodlandAtlas??false,mossBlades:environment?.mossBlades??0,pond:environment?.pond?.report(),encounter:moments.report,moonCourt:moonCourt.report,
       guardianArrival,guardianShow:guardianShow.report,
       wildFraming:framingGuard.report,compactFraming:duelFraming.report,forestFraming:duelFraming.scenicReport,

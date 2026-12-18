@@ -10,6 +10,7 @@ import { dock, dockHeight, pierBed, pierCourt } from "./pier-court.mjs";
 import { marketCourt } from "./market-court.mjs";
 import { gardenCourt } from "./garden-court.mjs";
 import { palaceMarble } from "./palace-marble.mjs";
+import { outlookHeight, trackDistance } from "./outlook-ground.mjs";
 
 export const ART = {
   village:{sky:"#6eadd1",horizon:"#c1d7be",ground:"#729954",stone:"#dac098",sun:"#ffdfad",shade:"#b7d4ea",fog:52,light:3.04,ambient:1.61,villageSky:true},
@@ -33,7 +34,7 @@ function groundAt(field,x,z) {
   const hill=(Math.sin(x*.16+z*.15)*1.17+Math.cos(z*.27)*.64)*smooth(14,33,Math.abs(x));
   const back=(Math.sin(z*.17+x*.20)*1.12+1.01)*smooth(18,38,-z);
   const rise=field.tier ? smooth(6,27,-z)*(field.id==="ridge"?2.0:field.id==="observatory"?1.15:.48) : 0;
-  const elevation=ripple+hill+back+rise;
+  const elevation=outlookHeight(field.outlook,x,z,ripple+hill+back+rise);
   if(field.id==="pier")return pierBed(x,z,elevation);
   if(field.id!=="observatory") return elevation;
   const flat=courtBlend(x,z);
@@ -46,15 +47,8 @@ export function heightAt(field,x,z) {
 }
 
 function trailDistance(field,x,z) {
-  if(!field.route) return Math.abs(x-Math.sin((z+5)*.19)*1.35);
-  let nearest=Infinity;
-  for(let i=1;i<field.route.length;i++) {
-    const [ax,az]=field.route[i-1], [bx,bz]=field.route[i];
-    const dx=bx-ax, dz=bz-az;
-    const along=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
-    nearest=Math.min(nearest,Math.hypot(x-ax-dx*along,z-az-dz*along));
-  }
-  return nearest;
+  const main=field.route?trackDistance(x,z,field.route):Math.abs(x-Math.sin((z+5)*.19)*1.35);
+  return field.outlook?Math.min(main,trackDistance(x,z,field.outlook.path)):main;
 }
 
 export function dreamSky(art) {
@@ -192,7 +186,7 @@ function earth(group, field, art,forgeHeat) {
   group.add(ground);
 }
 
-function water(group,x,y,z,w,d,palette) {
+export function water(group,x,y,z,w,d,palette) {
   const geom=new T.CircleGeometry(.5,64);
   const material=new T.ShaderMaterial({
     uniforms:{time:{value:0}, base:{value:new T.Color(palette[0])},foam:{value:new T.Color(palette[1])}},
@@ -363,7 +357,10 @@ export function outdoor(root,field,art) {
     const x=(rand()<.5?-1:1)*(16+rand()*31),z=18-rand()*74;
     if(harbor&&(x>0||z<-18.7) || art.night&&z<-14) continue;
     if(field.id==="market"&&Math.abs(z)<22&&Math.abs(x)<26) continue;
-    tree(add,field,art,x,z,1.9+rand()*4.8,field.id==="garden"&&i%5===0?"#d393a8":field.trees,i%3===0?"fir":"oak",rand()*TAU);
+    const size=1.9+rand()*4.8,twist=rand()*TAU;
+    if(field.outlook&&((field.id==="garden"&&x>23&&x<38&&z>-22&&z<1)||
+      (field.id==="observatory"&&x>24&&x<39&&z>-22&&z<-7)))continue;
+    tree(add,field,art,x,z,size,field.id==="garden"&&i%5===0?"#d393a8":field.trees,i%3===0?"fir":"oak",twist);
   }
   for(let i=0;i<2900;i++) {
     const x=(rand()-.5)*51,z=14-rand()*53;

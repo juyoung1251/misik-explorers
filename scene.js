@@ -306,6 +306,21 @@ function createFieldScene(canvas) {
       for (const vertex of [left,right,backRight,left,backRight,backLeft]) batch.push(...vertex, 0,1,0, ...pathTint);
       if (i % 3 === 1) add("rock", x + (random() - .5) * 3, .01, z, .27, .08, .21, "#bcb18f");
     }
+    if(field.outlook){
+      const {path,site,pool}=field.outlook;
+      for(let i=1;i<path.length;i++){
+        const [ax,az]=path[i-1],[bx,bz]=path[i];
+        const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
+        add("box",(ax+bx)*.5,-.023,(az+bz)*.5,2.72,.035,length+.49,field.path,Math.atan2(dx,dz));
+        if(i%2===0)lamp(bx+dz/length*1.87,bz-dx/length*1.87);
+      }
+      if(pool)waterPonds.push({x:pool.x,z:pool.z,width:pool.rx*2,depth:pool.rz*2,color:"#578f9b"});
+      for(let i=0;i<8;i++){
+        const a=i*2.399,r=6+random()*2.9;
+        tree(site[0]+Math.sin(a)*r,site[1]+Math.cos(a)*r,2.8+random()*2.8,field.id==="garden");
+      }
+      lamp(site[0]+1.7,site[1]+.28);
+    }
 
     for (const [kind, x, z, width, depth] of field.props) {
       switch (kind) {
@@ -763,7 +778,7 @@ function createFieldScene(canvas) {
         piece("rock",point.x,1.17+Math.sin(frame.time*2)*.13,point.z,.34,.46,.34,tint,frame.time*1.8);
         continue;
       }
-      if (point.kind.toLowerCase().includes("chest") && !frame.flags["chest:" + field.id]) {
+      if (point.kind.toLowerCase().includes("chest") && !frame.flags[chestFlag(field,point)]) {
         piece("box", point.x, .24, point.z, .64, .48, .48, "#8f5542", .28);
         piece("box", point.x, .49, point.z, .72, .13, .53, "#e4ae59", .28);
         piece("disk", point.x, .63 + Math.sin(frame.time * 4) * .08, point.z, .22, .13, .22, "#fbe4a1");
@@ -1141,6 +1156,16 @@ function createFallbackScene(canvas) {
     } else {
       ctx.fillStyle = field.path;
       ctx.fillRect(road-cameraScale*2,0,cameraScale*4,h);
+    }
+    if(field.outlook){
+      const {pool,path,site}=field.outlook;
+      ctx.strokeStyle=field.path;ctx.lineWidth=cameraScale*1.6;
+      ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();
+      path.forEach(([x,z],i)=>i?ctx.lineTo(...map(x,z)):ctx.moveTo(...map(x,z)));
+      ctx.stroke();
+      if(pool)ellipse(...map(pool.x,pool.z),pool.rx*cameraScale,pool.rz*cameraScale*.6,"#68a4b3");
+      const reward=field.points.find(point=>point.flag===`outlook:${field.id}`);
+      if(reward&&!frame.flags[chestFlag(field,reward)])ellipse(...map(...site),cameraScale*.35,cameraScale*.29,field.accent);
     }
     for (const [kind,x,z] of field.props) {
       const [px,py] = map(x,z);

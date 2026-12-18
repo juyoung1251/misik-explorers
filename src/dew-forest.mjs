@@ -8,25 +8,15 @@ import { addLeafSprays } from "./dew-leaf-sprays.mjs";
 import { stoneMoss } from "./dew-moss.mjs";
 import { placeWoodlandFungi } from "./dew-fungi.mjs";
 import { growFernBanks } from "./dew-fern-banks.mjs";
+import { outlookHeight, trackDistance } from "./outlook-ground.mjs";
 import woodlandAtlas from "../assets/dew-forest-materials.webp";
 
 export const DEW_ENCOUNTER_Z = -13;
 const trail = [[0,16],[.23,8],[-.75,2],[-2.3,-4],[-4.4,-8.9],[-4.95,-13.6],[-6.35,-21.1],[-9.43,-30]];
 const treasureTrail = [[-2.3,-4],[-5.9,-5.7],[-8.7,-5.1],[-11,-7.2],[-12.3,-11]];
 
-function walkDistance(x,z,points) {
-  let nearest=Infinity;
-  for(let i=1;i<points.length;i++) {
-    const [ax,az]=points[i-1], [bx,bz]=points[i];
-    const dx=bx-ax,dz=bz-az;
-    const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
-    nearest=Math.min(nearest,Math.hypot(x-ax-dx*t,z-az-dz*t));
-  }
-  return nearest;
-}
-
 function trailDistance(x,z) {
-  return Math.min(walkDistance(x,z,trail),walkDistance(x,z,treasureTrail)*1.42);
+  return Math.min(trackDistance(x,z,trail),trackDistance(x,z,treasureTrail)*1.42);
 }
 
 function waterDist(x,z,pond) {
@@ -39,8 +29,8 @@ export function forestHeight(field,x,z) {
   const uneven=.18*Math.sin(x*.61+z*.17)+.18*Math.cos(z*.43-x*.11)+.14*Math.sin(z*.66+x*.36);
   const hillside=(Math.sin(x*.31+z*.12)*.36+.52)*smooth(5,18,Math.abs(x))+
     (Math.cos(z*.19+x*.2)*.50+.47)*smooth(16,37,-z);
-  return uneven*(.36+.64*smooth(2.9,8.0,clearing))+hillside
-    - .61*(1-smooth(.72,1.12,dist));
+  const ground=uneven*(.36+.64*smooth(2.9,8.0,clearing))+hillside-.61*(1-smooth(.72,1.12,dist));
+  return outlookHeight(field.outlook,x,z,ground);
 }
 
 const woodlandTileSize=512;
@@ -404,6 +394,13 @@ function trees(root,field,{bark,moss},rand,obstacles,forest) {
     const tap=(old?.51:.28)*scale;
     const center=[here(0,0,0),here(.12,.78,.20),here(-.21,2.04,.089),
       here(crook*.28,3.27,.12),here(crook*.70,4.46,-.29),here(crook,5.71,-.63),here(crook*1.36,6.88,-.39)];
+    if(field.outlook&&Math.abs(x)>16&&x>field.bounds.left-4&&z>field.bounds.back-5){
+      for(let j=1;j<center.length;j++){
+        const [ax,ay,az]=center[j-1],[bx,by,bz]=center[j];
+        const r=tap*(1-j*.11);
+        obstacles.push([(ax+bx)*.5,ay,(az+bz)*.5,Math.abs(ax-bx)*.5+r,Math.abs(az-bz)*.5+r,by-ay+.10]);
+      }
+    }
     treeTube(deepBranches,center,[tap,.032],a,old?18:13,old?11:8);
     if(layer===0){
       for(const side of [-1,1])treeTube(deepBranches,[here(.03,.45,.02),here(side*.39,.19,.43),here(side*.87,-.015,.68)],
@@ -434,7 +431,14 @@ function trees(root,field,{bark,moss},rand,obstacles,forest) {
       const x=((i+.38+rand()*.24)/count-.50)*width;
       const z=back+(rand()-.56)*(layer===0?3.36:7.21);
       if(layer===0&&x>-2.8&&x<1.9)continue;
+      if(field.outlook&&x<-15&&trackDistance(x,z,field.outlook.path)<2.10)continue;
       distantTree(x,z,i,layer);
+      deepTrees++;
+    }
+  }
+  if(field.outlook)for(let layer=0;layer<2;layer++){
+    for(let i=0;i<8;i++){
+      distantTree(-39.0-layer*3.35+(rand()-.5)*2.3,-6.1-i*4.3+rand()*1.61,i,layer+1);
       deepTrees++;
     }
   }
@@ -721,7 +725,8 @@ export function buildDewForest(root,field) {
   const textures=forestTextures();
   const floor=dewGround(root,{
     center:DEW_ENCOUNTER_Z,soil:textures.soil,moss:textures.moss,
-    height:(x,z)=>forestHeight(field,x,z),path:trailDistance,bank:(x,z)=>waterDist(x,z,field.pond)
+    height:(x,z)=>forestHeight(field,x,z),
+    path:(x,z)=>Math.min(trailDistance(x,z),field.outlook?trackDistance(x,z,field.outlook.path):Infinity),bank:(x,z)=>waterDist(x,z,field.pond)
   });
   const crowns=["#3a583e","#4a6646","#658350","#849653","#a5a356","#738452","#34594d"];
   const canopy=trees(root,field,textures,rand,obstacles,crowns);

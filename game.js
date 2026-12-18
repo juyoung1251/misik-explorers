@@ -11,6 +11,7 @@ const gameRoot = document.getElementById("game");
 const expeditionRoot = document.getElementById("expedition");
 const minimap = document.getElementById("mini-map");
 const mapStamp = document.getElementById("map-stamp");
+const mapOutlook = document.getElementById("map-outlook");
 const partyStatus = document.getElementById("party-status");
 const battleRoot = document.getElementById("battle");
 const impactRoot = document.getElementById("duel-impact");
@@ -29,7 +30,7 @@ function makeRenderer(modern) {
     try {
       const created = BistroWorld3D.createScene(canvas,{
         species: SPECIES,starterIds: STARTERS,castleLayout: buildCastle,
-        castleHeight: castleElevation,glassData: CASTLE_GLASS_DATA,materialForStance: castleStance,expeditionStance,lamps: CASTLE_LAMPS,
+        castleHeight: castleElevation,glassData: CASTLE_GLASS_DATA,materialForStance: castleStance,expeditionStance,lamps: CASTLE_LAMPS,chestFlag,
         impactAnchor(x,y) {
           if(impactRoot.hidden) return;
           impactRoot.style.setProperty("--damage-x", x+"px");
@@ -776,7 +777,7 @@ function updateFauna(dt) {
 
 function getNearest() {
   const locations = field.points.filter(point => {
-    if (["chest","tideChest"].includes(point.kind)) return !state.flags["chest:" + field.id] && (point.kind !== "tideChest" || lowTide());
+    if (["chest","tideChest"].includes(point.kind)) return !state.flags[chestFlag(field,point)] && (point.kind !== "tideChest" || lowTide());
     if (point.kind === "ingredient") return !state.flags.ingredient;
     if (point.kind === "rescue") return !state.flags.rescue;
     if (point.kind === "seal") return !state.flags[point.seal + "Seal"];
@@ -828,7 +829,7 @@ function interact() {
       break;
     case "chest":
     case "tideChest":
-      state.flags["chest:" + field.id] = true;
+      state.flags[chestFlag(field,nearest)] = true;
       state.coins += 6;
       state.items.potion += 1;
       toast("보물 발견! 잎코인 6개와 회복차를 얻었어요.");
@@ -877,6 +878,16 @@ function interact() {
 
 function blocked(x, z) {
   if (field.id === "castle") return castleBoundary(x,z,state.flags);
+  const pool=field.outlook?.pool;
+  if(pool){
+    const distance=Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz);
+    const previous=Math.hypot((player.x-pool.x)/pool.rx,(player.z-pool.z)/pool.rz);
+    if(distance<.98&&distance<=previous)return "연못은 돌 가장자리로 돌아가요.";
+  }
+  if(field.outlook?.blockers?.some(([px,pz,r])=>{
+    const distance=Math.hypot(x-px,z-pz);
+    return distance<r&&distance<=Math.hypot(player.x-px,player.z-pz);
+  }))return "장애물 옆으로 돌아가요.";
   if (field.pond) {
     const {x:px,z:pz,rx,rz}=field.pond;
     const pondDistance = Math.hypot((x-px)/rx,(z-pz)/rz);
@@ -954,6 +965,8 @@ function renderField() {
   chapterRibbon.hidden = field.id !== "castle" || fieldGuide.hidden;
   if (fieldGuide.hidden) return;
   const palace = field.id === "castle" ? castlePlace(player.z) : null;
+  const outlook = field.outlook;
+  const atOutlook = outlook && Math.hypot(player.x-outlook.site[0],player.z-outlook.site[1]) < 9.0;
   if (palace && chapterRibbon.dataset.place !== palace.name) {
     chapterRibbon.dataset.place = palace.name;
     chapterRibbon.innerHTML = `<span class="chapter-card"><small>월영성</small><strong>${palace.name}</strong></span>`;
@@ -964,8 +977,8 @@ function renderField() {
     : field.id === "forge" ? (steamActive() ? "증기 분출 중" : "지금 통로가 열렸어요")
     : field.id === "pier" ? (lowTide() ? "썰물 · 모래톱 열림" : "밀물 · 모래톱 닫힘")
     : field.id === "castle" ? `봉인 해제 ${Number(Boolean(state.flags.inkSeal))+Number(Boolean(state.flags.ivorySeal))}/2` : "";
-  const guide = `<span class="field-tag"><span aria-hidden="true">${FIELD_MARKS[field.id]}</span>${palace ? field.name : field.area ? AREA_LABELS[field.area] : "탐험 거점"}</span>
-    <h1>${palace?.name ?? field.name}</h1><p>${palace?.note ?? field.goal}</p>${condition ? `<p class="scene-status">${html(condition)}</p>` : ""}`;
+  const guide = `<span class="field-tag"><span aria-hidden="true">${FIELD_MARKS[field.id]}</span>${palace || atOutlook ? field.name : field.area ? AREA_LABELS[field.area] : "탐험 거점"}</span>
+    <h1>${palace?.name ?? (atOutlook ? outlook.name : field.name)}</h1><p>${palace?.note ?? (atOutlook ? outlook.note : field.goal)}</p>${condition ? `<p class="scene-status">${html(condition)}</p>` : ""}`;
   if (fieldGuide.dataset.current !== guide) {
     fieldGuide.dataset.current = guide;
     fieldGuide.innerHTML = guide;
@@ -983,6 +996,8 @@ function renderField() {
   if (!expeditionRoot.hidden) {
     drawFieldMap(minimap, field, player, fauna, state.flags, gustActive());
     mapStamp.textContent = field.id === "castle" ? (state.cleared.includes("castle") ? "성주 격파" : "월영성") : `지역 완료 ${state.cleared.length} / ${REGIONS.length}`;
+    mapOutlook.hidden = !outlook;
+    if(outlook)mapOutlook.textContent = `${outlook.name} · ${state.flags["outlook:"+field.id] ? "보물 발견" : "샛길"}`;
     const unit = state.crew[state.active];
     const max = companionMax(state.active, unit.xp);
     const level = companionLevel(unit.xp);

@@ -93,6 +93,21 @@ function drawFieldMap(canvas, field, player, fauna, flags, wind) {
     : field.route ?? [[0,14],[0,7],[-1,2],[1,-4],[0,-10],[0,-18]];
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
+  if(field.outlook){
+    ctx.beginPath();
+    field.outlook.path.forEach(([px,pz],i) => i ? ctx.lineTo(x(px),z(pz)) : ctx.moveTo(x(px),z(pz)));
+    ctx.lineWidth=9;ctx.strokeStyle="#0e1826";ctx.stroke();
+    ctx.lineWidth=3.4;ctx.strokeStyle=field.accent;ctx.stroke();
+    const pool=field.outlook.pool;
+    if(pool){
+      ctx.fillStyle="#5d9eb5a0";ctx.beginPath();
+      ctx.ellipse(x(pool.x),z(pool.z),pool.rx*ux,pool.rz*uz,0,0,Math.PI*2);ctx.fill();
+    }
+    const [px,pz]=field.outlook.site;
+    ctx.fillStyle=flags["outlook:"+field.id]?"#84e2c3":field.accent;
+    ctx.font="bold 14px sans-serif";
+    ctx.fillText(flags["outlook:"+field.id]?"✓":"◆",x(px)-6,z(pz)+5);
+  }
   ctx.beginPath();
   route.forEach(([px,pz],i) => i ? ctx.lineTo(x(px),z(pz)) : ctx.moveTo(x(px),z(pz)));
   ctx.strokeStyle = "#0e1826";ctx.lineWidth = 12;ctx.stroke();
@@ -116,7 +131,7 @@ function drawFieldMap(canvas, field, player, fauna, flags, wind) {
   }
   for (const place of field.points) {
     if (place.seal && flags[place.seal+"Seal"]) continue;
-    if (place.kind === "chest" && flags["chest:"+field.id]) continue;
+    if (["chest","tideChest"].includes(place.kind) && (place.flag || flags[chestFlag(field,place)])) continue;
     if (place.kind === "routeMark") {
       const done = field.trail.sequence.indexOf(place.mark) < routeProgress(field,flags);
       ctx.fillStyle = done ? "#84e2c3" : field.accent;

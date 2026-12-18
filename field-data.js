@@ -80,15 +80,21 @@ const REGIONS = [
   {
     id: "forest", name: "이슬숲", area: "hygiene", number: "01", sky: "#a0c7bb", grass: "#638b59", path: "#a6966d", trees: "#426a50", accent: "#d9bc75",
     goal: "풀숲을 살피고, 버섯이 줄지은 길에서 작은 보물함을 찾아요.",
+    bounds:{left:-37,right:25,front:17,back:-32},
+    outlook:{name:"달이끼 샛숲",note:"이끼 등잔과 뿌리 아치 사이에 우산버섯이 숨어 있어요.",site:[-31,-20.8],
+      path:[[-5.9,-5.7],[-11,-7.2],[-16,-9],[-19,-13],[-24,-16],[-29,-17],[-31,-21],[-27,-26],[-20,-25],[-14,-20],[-10.3,-15.2],[-8.9,-13.6],[-4.95,-13.6]],
+      pool:{x:-26.3,z:-20.9,rx:3.1,rz:2.5,level:.48}},
     pond:{x:5.37,z:-10.45,rx:2.78,rz:2.67},
     forestTrees:[[-6.2,-11.98,2.26,1,true],[-9.0,-15.6,1.29,1],[-8.8,-5.21,1.06,-1],[-12.4,-8.92,1.22,1],
       [8.6,-14.22,1.74,-1],[9.79,-5.57,1.21,1],[10.8,-20.4,1.31,-1],[4.20,-22.96,1.18,1],
       [-4.64,-21.16,.97,-1],[-8.5,-22.44,1.18,1],[-6.9,4.81,1.30,1],[5.72,4.52,1.04,-1],
-      [-6.23,-.10,1.07,1],[5.87,-3.34,1.11,1],[-1.85,-24.41,1.26,1],[10.4,.43,1.12,-1]],
+      [-6.23,-.10,1.07,1],[5.87,-3.34,1.11,1],[-1.85,-24.41,1.26,1],[10.4,.43,1.12,-1],
+      [-17.8,-6.2,1.10,-1],[-21.1,-11.0,1.41,1],[-25.3,-13.2,1.17,-1],[-33.1,-14.8,1.42,1],
+      [-34.1,-23.5,1.26,-1],[-30.6,-27.8,1.48,1],[-24.6,-29.7,1.21,-1],[-16.6,-24.2,1.24,1]],
     route:[[0,14],[.23,8],[-.75,2],[-2.3,-4],[-5.9,-5.7],[-11,-7.2],[-4.4,-8.9],[-4.95,-13.6],[0,-13]],
     props: [["grove",-9,1],["grove",9,-8],["grove",-12,-10],["grove",12,3],["mushrooms",-7,-6],["mushrooms",-9,-1],["mushrooms",-11,-4],["rock",7.15,-14.56],["pond",5.37,-10.45,5.56,5.34],["flowers",3,5]],
-    wild: [{ key:"sprig",x:3,z:1,mode:"hide" }, { key:"spore",x:-8,z:-5,mode:"hide" }, { key:"sprig",x:7,z:-6,mode:"roam" }],
-    points: [{ kind:"chest",x:-11,z:-7,label:"버섯길 보물함",action:"보물함 열기" }],
+    wild: [{ key:"sprig",x:3,z:1,mode:"hide" }, { key:"spore",x:-8,z:-5,mode:"hide" }, { key:"sprig",x:7,z:-6,mode:"roam" },{key:"spore",x:-28.8,z:-24.55,mode:"hide"}],
+    points: [{ kind:"chest",x:-11,z:-7,label:"버섯길 보물함",action:"보물함 열기" },{kind:"chest",flag:"outlook:forest",x:-31.2,z:-20.8,label:"달이끼 보물함",action:"달이끼 보물함 열기"}],
     boss: { key:"gForest",x:0,z:-13,area:"safety" }
   },
   {
@@ -119,17 +125,25 @@ const REGIONS = [
   {
     id: "valley", name: "옹달샘 계곡", area: "basics", number: "05", sky: "#abbfcf", grass: "#7d9b89", path: "#8faaa0", trees: "#527b76", accent: "#9adfda",
     goal: "돌기둥 사이 갈림길과 폭포 뒤쪽의 숨은 길을 살펴요.",
+    bounds:{left:-38,right:22,front:17,back:-32},
+    outlook:{name:"물안개 벼랑",note:"서쪽 오솔길을 따라 내려가면 세 갈래 폭포와 돌등을 만나요.",site:[-29.2,-17.1],
+      path:[[-5,1],[-10.5,0],[-16,-3],[-21,-7],[-26,-10],[-29,-13],[-30,-19],[-30,-23.3],[-27.4,-26.5],[-21.2,-26.5],[-14,-22],[-9,-17],[-6,-13]],
+      pool:{x:-23.8,z:-17.2,rx:3.7,rz:4.5,level:.80},blockers:[[-23.85,-22.4,1.87],[-25.9,-21.9,1.23]]},
     props: [["grove",-13,-8],["grove",13,4],["rock",-4,-1],["rock",5,-3],["rock",-6,-8],["rock",8,-9],["rock",12,-12],["falls",6,-14],["pond",6,-11,7,4],["flowers",-5,3],["lantern",-11.67,-12.0]],
-    wild: [{ key:"finch",x:-5,z:1,mode:"roam" }, { key:"finch",x:4,z:-4,mode:"hide" }, { key:"stream",x:7,z:-17,mode:"hidden" }],
-    points: [{ kind:"waterfall",x:9,z:-12,label:"폭포 옆 틈새",action:"폭포 뒤로 들어가기" }],
+    wild: [{ key:"finch",x:-5,z:1,mode:"roam" }, { key:"finch",x:4,z:-4,mode:"hide" }, { key:"stream",x:7,z:-17,mode:"hidden" },{key:"stream",x:-28.8,z:-21.4,mode:"roam"}],
+    points: [{ kind:"waterfall",x:9,z:-12,label:"폭포 옆 틈새",action:"폭포 뒤로 들어가기" },{kind:"chest",flag:"outlook:valley",x:-29.2,z:-17.1,label:"물안개 보물함",action:"물안개 보물함 열기"}],
     boss: { key:"gValley",x:-5,z:-14,area:"menu" }
   },
   {
     id: "garden", name: "한상차림 정원", area: "menu", number: "06", sky: "#d1bac6", grass: "#929969", path: "#c4a98c", trees: "#847a92", accent: "#f7bdad", sealCount: MENU_SEALS.length,
     goal: "정원 가장 안쪽에서 열한 가지 한식 조리 봉인을 차례로 풀어요.",
+    bounds:{left:-23,right:39,front:17,back:-31},
+    outlook:{name:"겹꽃 물정원",note:"분홍 꽃길 끝에서 연꽃 연못과 작은 정자를 찾아요.",site:[33,-14.35],
+      path:[[5,3],[11,2],[16,-.5],[21,-3],[25,-7],[29,-9.8],[33,-13],[31.45,-15.3],[31.0,-17.6],[31.3,-19.45],[28,-22],[22,-22],[16,-20],[11,-17],[7,-12]],
+      pool:{x:27.4,z:-14.9,rx:3.45,rz:3.18,level:.38},blockers:[[34.5,-19.3,2.67]]},
     props: [["blossom",-8,-5],["blossom",8,-5],["blossom",-12,-10],["blossom",12,-10],["blossom",-6.8,-14],["blossom",6.9,-14.9],["flowers",-5,3],["flowers",5,3],["garden",-8,-3],["garden",8,-3],["pond",-10,-7,5,4],["lantern",4,-9],["lantern",-4,-9]],
-    wild: [{ key:"petal",x:-6,z:0,mode:"hide" },{ key:"basket",x:4,z:-5,mode:"chase" },{ key:"petal",x:7,z:-9,mode:"lure" }],
-    points: [{ kind:"chest",x:-9,z:2,label:"꽃잎 보물함",action:"보물함 열기" }],
+    wild: [{ key:"petal",x:-6,z:0,mode:"hide" },{ key:"basket",x:4,z:-5,mode:"chase" },{ key:"petal",x:7,z:-9,mode:"lure" },{key:"petal",x:29,z:-20.4,mode:"roam"}],
+    points: [{ kind:"chest",x:-9,z:2,label:"꽃잎 보물함",action:"보물함 열기" },{kind:"chest",flag:"outlook:garden",x:33,z:-14.35,label:"겹꽃 보물함",action:"겹꽃 보물함 열기"}],
     boss: { key:"gGarden",x:0,z:-15,area:"menu" }
   },
   {
@@ -178,7 +192,10 @@ const REGIONS = [
   {
     id:"observatory",name:"별솥 전당",number:"10",area:"menu",tier:3,
     sky:"#344d87",grass:"#40567a",path:"#779caf",trees:"#3a567b",accent:"#d7f8de",
-    bounds:{left:-25,right:25,front:19,back:-30},entry:15,
+    bounds:{left:-26,right:43,front:19,back:-35},entry:15,
+    outlook:{name:"달마루 전망대",note:"전당 동쪽 비탈을 오르면 달의 궤도를 살피는 청동 관측기가 보여요.",site:[35.5,-21.4],
+      path:[[8,-9],[12,-10.25],[17.5,-9.5],[24,-10],[28,-13],[33,-16],[36,-20],[33.5,-21.4],[33.25,-25.3],[30,-28],[23,-26],[17,-23],[11,-20]],
+      rise:{x:34.6,z:-21.5,height:4.25,radius:12.5},blockers:[[35.9,-24.1,1.82]]},
     route:[[0,17],[-6,8],[-8,4],[0,-4],[8,-9],[3,-16],[0,-24]],
     goal:"별등 두 개를 켜고 전당에서 여섯 영역의 결전에 도전해요.",
     trail:{sequence:["star-west","star-east"],hint:"서쪽 별등 → 동쪽 별등"},
@@ -186,14 +203,17 @@ const REGIONS = [
     props:[["starPlinth",-8,4],["starPlinth",8,-9],["starPlinth",-10,-14],["starPlinth",11,-18],["ridgeCliff",-16,-15],["ridgeCliff",15,-16],["pond",-13,1,8,6],["pond",12,-6,8,6],["lantern",-2,11],["lantern",2,11]],
     points:[
       {kind:"routeMark",mark:"star-west",x:-8,z:4,label:"서쪽 별등",action:"서쪽 별등 밝히기"},
-      {kind:"routeMark",mark:"star-east",x:8,z:-9,label:"동쪽 별등",action:"동쪽 별등 밝히기"}
+      {kind:"routeMark",mark:"star-east",x:8,z:-9,label:"동쪽 별등",action:"동쪽 별등 밝히기"},
+      {kind:"chest",flag:"outlook:observatory",x:35.5,z:-21.4,label:"달마루 보물함",action:"달마루 보물함 열기"}
     ],
-    wild:[{key:"cometFox",x:-12,z:7,mode:"roam"},{key:"cometFox",x:14,z:-16,mode:"hide"}],
+    wild:[{key:"cometFox",x:-12,z:7,mode:"roam"},{key:"cometFox",x:14,z:-16,mode:"hide"},{key:"cometFox",x:33.6,z:-24.2,mode:"roam"}],
     boss:{key:"gObservatory",x:0,z:-24,area:"menu"}
   }
 ];
 
 const FIELDS = Object.fromEntries([VILLAGE, ...REGIONS].map(region => [region.id, region]));
+
+const chestFlag = (field, point) => point.flag ?? "chest:" + field.id;
 
 const EXPEDITION_STYLES = {
   ridge:[

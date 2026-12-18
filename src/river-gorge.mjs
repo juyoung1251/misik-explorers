@@ -64,6 +64,10 @@ function instances(root,shape,material,entries,shadows=true) {
   return parts;
 }
 
+export function gorgeStone(root,parts){
+  return instances(root,cliffShape(),wetStone(),parts);
+}
+
 function boulders(root,heightAt,rand) {
   const parts=[];
   const tones=["#a9b6b7","#76868b","#889a9b","#8f8b78"];
@@ -86,7 +90,7 @@ function boulders(root,heightAt,rand) {
     [4.44,-15.14,1.63,1.12,1.75],[8.12,-15.21,1.22,1.12,1.72],[7.97,-14.07,.21,1.01,.53]]) {
     parts.push([x,heightAt(x,z)+y,z,w,h,.97,rand()*TAU,.10,.22,"#8d9c9c"]);
   }
-  instances(root,cliffShape(),wetStone(),parts);
+  gorgeStone(root,parts);
 }
 
 function pineNeedles() {
